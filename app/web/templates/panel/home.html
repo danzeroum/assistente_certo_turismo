@@ -9,7 +9,7 @@
   <div><p class="acima">{{ hoje }}</p><h1>Para resolver</h1></div>
   {% if o.fila %}<span class="dica">{{ o.fila | length }} {{ "item" if o.fila | length == 1 else "itens" }} · do mais urgente para o menos</span>{% endif %}
 </header>
-{% if o.tenant.is_demo %}<p class="aviso alerta">{{ icone_aviso("alerta") }}<span>Imobiliária de demonstração: dados fictícios.</span></p>{% endif %}
+{% if o.tenant.is_demo %}<p class="aviso alerta">{{ icone_aviso("alerta") }}<span>Agência de demonstração: dados fictícios.</span></p>{% endif %}
 
 {% if o.fila %}
 <section class="fila" aria-label="Itens que precisam de ação">

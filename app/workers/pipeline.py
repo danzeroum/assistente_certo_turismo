@@ -207,7 +207,21 @@ def search_rows(result: TurnResult) -> list[dict[str, Any]] | None:
         ]
     if result.listing is not None:
         return listing_results(result)
+    if result.tours is not None:
+        return tour_results(result)
     return None
+
+
+def tour_results(result: TurnResult) -> list[dict[str, Any]]:
+    """Passeios (D106): preço por pessoa do cadastro e o total do grupo calculado."""
+    if result.tours is None:
+        return []
+    return [
+        {"code": o.property.code, "price_per_person_cents": o.price_per_person_cents,
+         "people": o.people, "total_cents": o.total_cents,
+         **({"over_budget": True} if o.over_budget else {})}
+        for o in result.tours.offers
+    ]  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -375,6 +389,13 @@ class ResponsePipeline:
                 "modality": str(result.listing.modality),
                 "over_budget": result.listing.over_budget,
                 "results": listing_results(result),
+            }
+        if result.tours is not None:
+            search = {
+                "query": result.search_query,
+                "modality": "passeio",
+                "over_budget": result.tours.over_budget,
+                "results": tour_results(result),
             }
         decision = result.decision
         return {

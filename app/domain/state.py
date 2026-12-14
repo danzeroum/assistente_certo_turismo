@@ -11,14 +11,16 @@ from typing import Any, Final
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.domain.catalog import PropertyType, SortOrder
+from app.domain.catalog import PropertyType, SortOrder, TourCategory
 from app.domain.extraction import Extraction
-from app.domain.modality import LISTING_MODALITIES, Modality
+from app.domain.modality import LISTING_MODALITIES, TOUR_MODALITIES, Modality
 from app.domain.pricing import InvalidStayError, Stay
 from app.domain.search import Attribute
 
 SEARCH_SLOTS: Final = ("check_in", "check_out", "guests")
 """Temporada. Venda e locação anual não pedem nada antes de buscar (D052)."""
+TOUR_SEARCH_SLOTS: Final = (("tour_date", "check_in"), ("tour_people", "guests"))
+"""Passeio (D106): data do passeio (guardada em `check_in`) e número de pessoas (`guests`)."""
 MAX_PENDING_QUESTIONS: Final = 10
 MAX_PRESENTED: Final = 6
 
@@ -46,6 +48,8 @@ class Slots(BaseModel):
     """ "Pelo menos 2 vagas" (D080): filtro pelo número de vagas do cadastro."""
     suites_min: int | None = Field(default=None, ge=1)
     """ "Que tenha suíte" (D080): filtro pelo número de suítes do cadastro."""
+    tour_category: TourCategory | None = None
+    """Passeio (D106): barco, trilha, city tour, transfer, pacote, aventura ou cultural."""
 
 
 class ConversationState(BaseModel):
@@ -115,6 +119,7 @@ def merge_extraction(state: ConversationState, extraction: Extraction) -> Conver
         slots = slots.model_copy(update={
             "budget_max_cents": None, "neighborhood": None, "required": [], "pets": None,
             "property_type": None, "bedrooms_min": None, "sort_order": None,
+            "tour_category": None,
         })  # fmt: skip
     required = _merge_required(slots.required, list(update.required))
     budget = (
@@ -134,6 +139,7 @@ def merge_extraction(state: ConversationState, extraction: Extraction) -> Conver
             "property_type": update.property_type or slots.property_type,
             "bedrooms_min": update.bedrooms_min or slots.bedrooms_min,
             "sort_order": update.sort_order or slots.sort_order,
+            "tour_category": update.tour_category or slots.tour_category,
         }
     )
     return state.model_copy(update={"slots": new_slots})
@@ -149,6 +155,8 @@ def missing_for_search(state: ConversationState) -> list[str]:
         return ["modality"]
     if modality in LISTING_MODALITIES:
         return []
+    if modality in TOUR_MODALITIES:
+        return [name for name, slot in TOUR_SEARCH_SLOTS if getattr(state.slots, slot) is None]
     return [name for name in SEARCH_SLOTS if getattr(state.slots, name) is None]
 
 

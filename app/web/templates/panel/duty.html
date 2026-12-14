@@ -5,10 +5,10 @@
 <header class="cabecalho"><div><p class="acima"><a href="/painel/equipe">← Equipe e plantão</a></p><h1>Plantão de {{ person.display_name }}</h1></div></header>
 <form method="post" class="cartao">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <p class="dica">As passagens vão em rodízio só para quem está de plantão naquele momento. Fora do horário da imobiliária
+  <p class="dica">As passagens vão em rodízio só para quem está de plantão naquele momento. Fora do horário da agência
   ninguém é avisado: a passagem espera o próximo plantão.</p>
   <label class="opcao"><input type="checkbox" name="follows_tenant" value="sim" {% if follows_tenant %}checked{% endif %}>
-    Seguir o horário da imobiliária</label>
+    Seguir o horário da agência</label>
   <p class="dica">Ou desmarque e defina a escala abaixo (deixe vazio o dia de folga):</p>
   <div class="tabela"><table class="horario">
     <thead><tr><th>Dia</th><th>Início</th><th>Fim</th></tr></thead>

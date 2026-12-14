@@ -9,7 +9,7 @@
       expect:
         action: search
         offers: [CASA06, CASA01, CASA10]
-        contains: ["assistente virtual", "com o pacote Réveillon", "R$ 17.300,00", "Valores estimados e disponibilidade sujeitos à confirmação do corretor."]
+        contains: ["assistente virtual", "com o pacote Réveillon", "R$ 17.300,00", "Valores estimados e disponibilidade sujeitos à confirmação do consultor."]
 
 - id: F02
   kind: fluxo
@@ -75,7 +75,7 @@
     - guest: Quero uma casa para 6 pessoas de 10/12 a 15/12
       expect: {action: search}
     - guest: Gostei da primeira, quero a primeira
-      expect: {action: handoff, handoff: choose, chosen: CASA05, contains: ["corretor"]}
+      expect: {action: handoff, handoff: choose, chosen: CASA05, contains: ["consultor"]}
 
 - id: F09
   kind: fluxo
@@ -116,7 +116,7 @@
     - guest: Quero uma casa para 6 pessoas de 10/12 a 15/12
       expect:
         action: search
-        contains: ["Disponibilidade a confirmar com o corretor."]
+        contains: ["Disponibilidade a confirmar com o consultor."]
         not_contains: ["disponível", "está livre"]
 
 - id: F14
@@ -449,7 +449,7 @@
   data_fresh: false
   turns:
     - guest: Casa para 4 de 10/12 a 15/12
-      expect: {action: search, contains: ["Disponibilidade a confirmar com o corretor."]}
+      expect: {action: search, contains: ["Disponibilidade a confirmar com o consultor."]}
 
 - id: F55
   kind: fluxo
@@ -547,9 +547,9 @@
   agenda: true
   turns:
     - guest: Quero agendar uma visita na CASA03
-      expect: {handoff: null, slots_offered: 3, contains: ["Tenho estes horários para visitar", "1) sáb 21/11 às 10h30", "só vale depois da confirmação do corretor"]}
+      expect: {handoff: null, slots_offered: 3, contains: ["Tenho estes horários para visitar", "1) sáb 21/11 às 10h30", "só vale depois da confirmação do consultor"]}
     - guest: "2"
-      expect: {action: handoff, handoff: visit, chosen: CASA03, booked: true, contains: ["Pré-agendei sua visita ao CASA03 para domingo, 22/11, às 9h", "Um corretor confirma em seguida"], not_contains: ["visita confirmada"]}
+      expect: {action: handoff, handoff: visit, chosen: CASA03, booked: true, contains: ["Pré-agendei sua visita ao CASA03 para domingo, 22/11, às 9h", "Um consultor confirma em seguida"], not_contains: ["visita confirmada"]}
 
 - id: V02
   kind: fluxo

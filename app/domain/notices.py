@@ -27,26 +27,26 @@ class Template:
 HANDOFF_TO_BROKER: Final = Template(
     name="passagem_corretor",
     body=(
-        "Nova passagem da {{1}}: {{2}}. Hóspede: {{3}}. Pedido: {{4}}. "
+        "Nova passagem da {{1}}: {{2}}. Viajante: {{3}}. Pedido: {{4}}. "
         "Responda 1 para assumir a conversa."
     ),
-    params=("nome da imobiliária", "motivo", "telefone do hóspede", "resumo do pedido"),
+    params=("nome da agência", "motivo", "telefone do viajante", "resumo do pedido"),
 )
 HANDOFF_COPY_TO_MANAGER: Final = Template(
     name="passagem_copia_gestor",
     body=(
-        "Cópia para o gestor da {{1}}: passagem ({{2}}) do hóspede {{3}} enviada para {{4}}. "
+        "Cópia para o gestor da {{1}}: passagem ({{2}}) do viajante {{3}} enviada para {{4}}. "
         "Pedido: {{5}}."
     ),
-    params=("nome da imobiliária", "motivo", "telefone do hóspede", "corretor avisado", "resumo"),
+    params=("nome da agência", "motivo", "telefone do viajante", "consultor avisado", "resumo"),
 )
 HANDOFF_ALERT: Final = Template(
     name="alerta_passagem",
     body=(
-        "Atenção, {{1}}: a passagem ({{2}}) do hóspede {{3}} está há {{4}} minutos sem corretor. "
-        "Assuma pelo painel ou peça a um corretor para responder 1 ao aviso."
+        "Atenção, {{1}}: a passagem ({{2}}) do viajante {{3}} está há {{4}} minutos sem consultor. "
+        "Assuma pelo painel ou peça a um consultor para responder 1 ao aviso."
     ),
-    params=("nome da imobiliária", "motivo", "telefone do hóspede", "minutos comerciais"),
+    params=("nome da agência", "motivo", "telefone do viajante", "minutos comerciais"),
 )
 DAILY_REMINDER: Final = Template(
     name="lembrete_datas",
@@ -55,19 +55,19 @@ DAILY_REMINDER: Final = Template(
         "responda OK. Para bloquear, responda o código da casa com a entrada e a saída, por "
         "exemplo: CASA12 28/12-02/01. Painel: {{3}}"
     ),
-    params=("nome da imobiliária", "bloqueios a partir de hoje", "link do painel"),
+    params=("nome da agência", "bloqueios a partir de hoje", "link do painel"),
 )
 WEEKLY_SUMMARY: Final = Template(
     name="resumo_semanal",
     body=(
         "Resumo da semana na {{1}} ({{2}}):\n"
         "Contatos atendidos: {{3}}\n"
-        "Passagens ao corretor: {{4}}\n"
+        "Passagens ao consultor: {{4}}\n"
         "Fechamentos: {{5}}\n"
         "Valor das opções enviadas: {{6}}\n"
         "Detalhes no painel: {{7}}"
     ),
-    params=("nome da imobiliária", "período", "contatos", "passagens", "fechou/perdeu e taxa",
+    params=("nome da agência", "período", "contatos", "passagens", "fechou/perdeu e taxa",
             "soma dos valores estimados", "link do painel"),
 )  # fmt: skip
 TEMPLATES: Final = (
@@ -75,7 +75,7 @@ TEMPLATES: Final = (
 )  # fmt: skip
 
 REASON_LABELS: Final = {
-    "choose": "escolheu uma casa",
+    "choose": "escolheu uma opção",
     "visit": "quer agendar visita",
     "proposal": "quer fazer proposta ou financiamento",
     "guarantee": "garantia do aluguel (caução, fiador ou seguro-fiança)",
@@ -84,24 +84,24 @@ REASON_LABELS: Final = {
     "complaint": "reclamação",
     "payment": "pagamento",
     "cancel": "cancelamento",
-    "human": "pediu um corretor",
-    "out_of_scope": "assunto fora do escopo imobiliário",
+    "human": "pediu um consultor",
+    "out_of_scope": "assunto fora do escopo da agência",
     "other_language": "mensagem em outro idioma",
     "clarification_attempts": "o assistente não entendeu o pedido",
     "llm_unavailable": "assistente fora do ar",
 }
 
 HANDOFF_OUT_OF_HOURS: Final = (
-    "Nossos corretores voltam a atender {when}. Deixei anotado o que você pediu, e um corretor "
+    "Nossos consultores voltam a atender {when}. Deixei anotado o que você pediu, e um consultor "
     "continua a conversa por aqui assim que o plantão começar."
 )
 GUEST_WAITING: Final = (
-    "Nossos corretores estão com muitos atendimentos agora, mas um deles vai falar com você "
+    "Nossos consultores estão com muitos atendimentos agora, mas um deles vai falar com você "
     "em breve, por aqui."
 )
 GUEST_WAITING_PHONE: Final = " Se preferir, ligue para {phone}."
 BROKER_ASSUMED: Final = (
-    "Você assumiu a conversa com o hóspede {guest}. O assistente fica em silêncio nessa conversa "
+    "Você assumiu a conversa com o viajante {guest}. O assistente fica em silêncio nessa conversa "
     "por 24 horas; responda pelo app WhatsApp Business."
 )
 BROKER_NOTHING_PENDING: Final = (
@@ -132,7 +132,10 @@ def reminder_count_text(count: int) -> str:
     return "1 bloqueio a partir de hoje" if count == 1 else f"{count} bloqueios a partir de hoje"
 
 
-LISTING_WORDS: Final = {"venda": "compra", "locacao_anual": "locação anual"}
+LISTING_WORDS: Final = {
+    "venda": "compra", "locacao_anual": "locação anual", "passeio": "passeio",
+}  # fmt: skip
+"""Modalidades que se anunciam no resumo; a temporada mantém o resumo de sempre."""
 
 
 def reason_label(reason: str) -> str:
@@ -144,7 +147,7 @@ def summary_text(summary: dict[str, Any]) -> str:
     order = summary.get("pedido") or {}
     parts: list[str] = []
     modality = order.get("modality")
-    if modality in LISTING_WORDS:  # temporada mantém o resumo de sempre
+    if modality in LISTING_WORDS:
         parts.append(LISTING_WORDS[modality])
     if order.get("property_type"):
         parts.append(str(order["property_type"]))
@@ -154,15 +157,23 @@ def summary_text(summary: dict[str, Any]) -> str:
         parts.append(str(order["neighborhood"]))
     if order.get("guests"):
         parts.append(f"{order['guests']} pessoas")
-    if order.get("check_in") and order.get("check_out"):
-        start, end = date.fromisoformat(order["check_in"]), date.fromisoformat(order["check_out"])
-        parts.append(f"{br_date(start)} a {br_date(end)}")
+    parts.extend(_dates(order))
     if order.get("required"):
         parts.append(", ".join(order["required"]))
     if order.get("budget_max_cents"):
         parts.append(f"até {brl(order['budget_max_cents'])}")
     parts.extend(_context_parts(summary))
     return " · ".join(parts) or "sem detalhes ainda"
+
+
+def _dates(order: dict[str, Any]) -> list[str]:
+    """Período da estadia; passeio é num dia só (D106)."""
+    if order.get("check_in") and order.get("check_out"):
+        start, end = date.fromisoformat(order["check_in"]), date.fromisoformat(order["check_out"])
+        return [f"{br_date(start)} a {br_date(end)}"]
+    if order.get("check_in") and order.get("modality") == "passeio":
+        return [br_date(date.fromisoformat(order["check_in"]))]
+    return []
 
 
 def _context_parts(summary: dict[str, Any]) -> list[str]:

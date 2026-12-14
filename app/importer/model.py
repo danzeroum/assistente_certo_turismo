@@ -9,7 +9,7 @@ from datetime import date
 from enum import StrEnum
 from typing import Any
 
-from app.domain.catalog import PRIVATE_FIELDS, BlockData, PropertyData, RateData
+from app.domain.catalog import OPTIONAL_HASH_FIELDS, BlockData, PropertyData, RateData
 
 
 class Severity(StrEnum):
@@ -81,9 +81,9 @@ class WorkbookData:
 
 
 def _hashable(prop: PropertyData) -> dict[str, Any]:
-    """D101: campos novos e vazios ficam fora (planilha antiga mantém o mesmo hash)."""
+    """D101/D106: campos novos e vazios ficam fora (planilha antiga mantém o mesmo hash)."""
     data = asdict(prop)
-    for name in PRIVATE_FIELDS:
+    for name in OPTIONAL_HASH_FIELDS:
         if data.get(name) is None:
             data.pop(name, None)
     return data

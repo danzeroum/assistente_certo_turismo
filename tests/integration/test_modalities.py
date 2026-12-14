@@ -153,7 +153,7 @@ async def test_refused_season_is_shown_as_requested(
     state = _state(panel, CLIENT_3.phone)
     assert "não temos opções de aluguel por temporada" in state["messages"][-1]["text"]
     assert state["handoffs"] == [] and state["decision"]["action"] == (
-        "Informar o que a imobiliária atende"
+        "Informar o que a agência atende"
     )
     # O resumo mostra o que o cliente pediu, como a linha do tempo (não "A definir").
     facts = {f["label"]: f["value"] for f in state["facts"]}
@@ -292,8 +292,8 @@ async def test_session_memory_resume_after_lateral_questions(
     assert reasons == ["quer agendar visita", "quer fazer proposta ou financiamento"]
     assert f"escolheu {first}" in state["handoffs"][0]["summary"]
     facts = {f["label"]: f["value"] for f in state["facts"]}
-    assert facts["Imóvel em foco"] == first
-    assert any(f"Imóvel em foco: {first}" in d for e in state["timeline"] for d in e["details"])
+    assert facts["Opção em foco"] == first
+    assert any(f"Opção em foco: {first}" in d for e in state["timeline"] for d in e["details"])
     async with tenant_session(app_sessions, tenant_id) as session:
         conversation = await session.scalar(
             select(Conversation).order_by(Conversation.created_at.desc())

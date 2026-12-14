@@ -9,7 +9,7 @@
 <header class="cabecalho"><div><p class="acima">Configurações</p><h1>Assistente e horário</h1></div></header>
 {{ abas([("assistente", "/painel/configuracoes", "Assistente"),
          ("horario", "/painel/configuracoes/horario", "Horário e modalidades"),
-         ("perfil", "/painel/configuracoes/perfil", "Perfil da imobiliária"),
+         ("perfil", "/painel/configuracoes/perfil", "Perfil da agência"),
          ("menu", "/painel/configuracoes/menu", "Menu de atendimento")], aba, "Seções") }}
 
 {% if aba == "assistente" %}
@@ -26,7 +26,7 @@
     {% endfor %}
     </div>
   </fieldset>
-  <label>Telefone de contato da imobiliária <input name="contact_phone" value="{{ tenant.contact_phone or '' }}" inputmode="tel" placeholder="(11) 3333-4444">
+  <label>Telefone de contato da agência <input name="contact_phone" value="{{ tenant.contact_phone or '' }}" inputmode="tel" placeholder="(11) 3333-4444">
     <span class="dica">Vai para o cliente quando a espera por alguém da equipe passa de 1 hora.</span></label>
   <label>Quando alguém da equipe responde pelo app do WhatsApp, o assistente fica em silêncio nessa conversa por
     <select name="human_takeover_minutes">
@@ -51,9 +51,9 @@
     {% endfor %}
     </tbody>
   </table></div>
-  <h2>O que a imobiliária atende</h2>
+  <h2>O que a agência atende</h2>
   <p class="dica">O assistente só oferece o que estiver marcado. Com uma modalidade só, ele não pergunta;
-    com mais de uma, pergunta ao cliente se ele quer comprar, alugar por ano ou por temporada. Cada imóvel
+    com mais de uma, pergunta ao cliente se ele quer comprar, alugar por ano ou por temporada. Cada passeio
     da planilha diz em quais modalidades entra (coluna <code>modalidades</code>).</p>
   <div class="acoes">
   {% for value, label, active in modalities %}
@@ -66,9 +66,9 @@
 {% elif aba == "perfil" %}
 <form method="post" action="/painel/configuracoes/perfil" class="cartao">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>Perfil da imobiliária</h2>
-  <p class="dica">Quando o cliente pergunta onde fica a imobiliária, o horário, o telefone, o CRECI ou a
-    região atendida, o assistente responde com estes textos, sem chamar o corretor. Campo vazio: ele
+  <h2>Perfil da agência</h2>
+  <p class="dica">Quando o cliente pergunta onde fica a agência, o horário, o telefone, o CRECI ou a
+    região atendida, o assistente responde com estes textos, sem chamar o consultor. Campo vazio: ele
     responde que confirma com a equipe.</p>
   <div class="grade-2">
   {% for field, label, value in profile_fields %}

@@ -14,9 +14,9 @@ from app.importer.workbook import MAX_FILE_BYTES, build_workbook
 TODAY = date(2026, 11, 21)
 
 
-def test_template_has_the_four_sheets_and_headers() -> None:
+def test_template_has_the_five_sheets_and_headers() -> None:
     wb = load_workbook(io.BytesIO(build_workbook()))
-    assert wb.sheetnames == ["Imoveis", "Tarifas", "Bloqueios", "Regras"]
+    assert wb.sheetnames == ["Passeios", "Imoveis", "Tarifas", "Bloqueios", "Regras"]  # D106
     for sheet in SHEETS:
         header = [cell.value for cell in wb[sheet.name][1]]
         assert header == [c.name for c in sheet.columns]

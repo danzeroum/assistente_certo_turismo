@@ -23,20 +23,20 @@ MAX_ROWS: Final = 500
 MAX_EXPORT: Final = 20_000
 
 EVENT_LABELS: Final = {
-    "message_received": "Mensagem recebida do hóspede",
+    "message_received": "Mensagem recebida do viajante",
     "response_sent": "Resposta enviada pelo assistente",
     "shadow_response": "Resposta registrada (modo sombra, não enviada)",
     "delivery_status": "Status de entrega (Meta)",
     "business_app_message": "Mensagem enviada pelo app WhatsApp Business",
-    "broker_reply": "Resposta ao corretor",
+    "broker_reply": "Resposta ao consultor",
     "rate_limit_notice": "Aviso de excesso de mensagens",
-    "opt_out_confirmed": "Hóspede pediu PARAR",
-    "handoff_notified": "Passagem avisada ao corretor",
+    "opt_out_confirmed": "Viajante pediu PARAR",
+    "handoff_notified": "Passagem avisada ao consultor",
     "handoff_alerted": "Passagem: alerta de demora",
-    "handoff_guest_waiting": "Passagem: hóspede avisado da espera",
+    "handoff_guest_waiting": "Passagem: viajante avisado da espera",
     "handoff_assumed": "Passagem assumida",
     "handoff_outcome": "Desfecho da passagem",
-    "status_changed": "Situação da imobiliária alterada",
+    "status_changed": "Situação da agência alterada",
     "assistant_paused": "Assistente pausado/retomado",
     "settings_changed": "Configurações alteradas",
     "snapshot_imported": "Planilha enviada",
@@ -50,7 +50,7 @@ EVENT_LABELS: Final = {
     "trace_exported": "Rastreio exportado",
     "subject_erased": "Dados do titular apagados (LGPD)",
     "subject_erasure_replayed": "Exclusões reaplicadas após restaurar backup",
-    "tenant_created": "Imobiliária criada",
+    "tenant_created": "Agência criada",
     "whatsapp_connected": "Número de WhatsApp conectado",
     "whatsapp_linked": "Número de WhatsApp vinculado pelo operador",
     "whatsapp_migrated": "Número de WhatsApp trocado pelo operador",
@@ -60,7 +60,7 @@ EVENT_LABELS: Final = {
     "member_added": "Pessoa adicionada à equipe",
     "member_removed": "Pessoa removida da equipe",
     "consent_changed": "Aceite de avisos alterado",
-    "duty_hours_changed": "Plantão do corretor alterado",
+    "duty_hours_changed": "Plantão do consultor alterado",
     "weekly_email_changed": "Relatório semanal por e-mail alterado",
     "weekly_report": "Relatório semanal enviado",
     "weekly_report_whatsapp": "Resumo semanal por WhatsApp",
@@ -92,7 +92,7 @@ GROUPS: Final = {
 GROUP_LABELS: Final = {
     "conversas": "Conversas (recebidas, respostas, entregas)",
     "entregas": "Status de entrega da Meta",
-    "passagens": "Passagens ao corretor",
+    "passagens": "Passagens ao consultor",
     "painel": "Ações no painel",
     "acessos": "Acessos (quem consultou e por quê)",
 }
@@ -191,7 +191,7 @@ def _access(payload: dict[str, Any]) -> str:
     if payload.get("view") == "conversa":
         parts.append("linha do tempo de uma conversa")
     elif payload.get("phone"):
-        parts.append(f"hóspede {payload['phone']}")
+        parts.append(f"viajante {payload['phone']}")
     return " · ".join(parts)
 
 

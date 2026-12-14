@@ -45,8 +45,8 @@ def home_for(data: PanelSession) -> str:
 
 
 LANDING_SUBTITLE = (
-    "Responde hóspedes no WhatsApp a qualquer hora com as datas e valores do seu catálogo. "
-    "Quando o hóspede quer fechar, a conversa vai para a sua equipe com o resumo pronto."
+    "Responde viajantes no WhatsApp a qualquer hora com as datas e valores do seu catálogo. "
+    "Quando o viajante quer fechar, a conversa vai para a sua equipe com o resumo pronto."
 )
 
 

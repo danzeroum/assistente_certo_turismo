@@ -109,8 +109,8 @@
   function avisoPrivacidade(info) {
     var aviso = el("p", { "class": "aviso" });
     aviso.appendChild(document.createTextNode(
-      "Você está falando com " + (info.assistente || "o assistente virtual") + ", da " + (info.imobiliaria || "imobiliária") +
-      ". As respostas sobre imóveis vêm do cadastro e podem passar por um corretor. Não envie documentos ou dados bancários por aqui. "));
+      "Você está falando com " + (info.assistente || "o assistente virtual") + ", da " + (info.imobiliaria || "agência") +
+      ". Valores e opções vêm do cadastro da agência e a reserva é confirmada por um consultor. Não envie documentos ou dados bancários por aqui. "));
     if (info.privacidade && /^https:\/\//.test(info.privacidade)) {
       aviso.appendChild(el("a", { href: info.privacidade, target: "_blank", rel: "noopener noreferrer" }, "Aviso de privacidade"));
     }
@@ -142,7 +142,7 @@
       return r.ok ? r.blob() : null;
     }).then(function (blob) {
       if (!blob || !/^image\/(jpeg|png|webp)$/.test(blob.type)) return;
-      var foto = el("img", { "class": "imagem", alt: "Imagem enviada pela imobiliária" });
+      var foto = el("img", { "class": "imagem", alt: "Imagem enviada pela agência" });
       foto.src = URL.createObjectURL(blob);
       bolha.insertBefore(foto, bolha.firstChild);
       lista.scrollTop = lista.scrollHeight;

@@ -1,4 +1,4 @@
-"""Modalidades de negócio: temporada, locação anual e venda (D052). Puro, sem I/O.
+"""Modalidades de negócio: temporada, locação anual, venda (D052) e passeio (D106). Puro, sem I/O.
 
 Cada imobiliária atende uma ou mais modalidades (`tenant.modalities`); cada imóvel do catálogo
 diz em quais modalidades é oferecido (`property.modalities`). Quem resolve a modalidade de uma
@@ -18,26 +18,32 @@ class Modality(StrEnum):
     TEMPORADA = "temporada"
     LOCACAO_ANUAL = "locacao_anual"
     VENDA = "venda"
+    PASSEIO = "passeio"
+    """Turismo (D106): passeio, pacote ou roteiro com preço por pessoa."""
 
 
 UNDEFINED: Final = "indefinido"
 """Valor da extração quando o cliente não disse a modalidade (vira `None` no estado)."""
 DEFAULT_MODALITIES: Final = (Modality.TEMPORADA,)
 """Imobiliárias e imóveis de antes das modalidades: só temporada (comportamento original)."""
-ORDER: Final = (Modality.TEMPORADA, Modality.LOCACAO_ANUAL, Modality.VENDA)
+ORDER: Final = (Modality.TEMPORADA, Modality.LOCACAO_ANUAL, Modality.VENDA, Modality.PASSEIO)
 LABELS: Final = {
     Modality.TEMPORADA: "Temporada",
     Modality.LOCACAO_ANUAL: "Locação anual",
     Modality.VENDA: "Venda",
+    Modality.PASSEIO: "Passeios",
 }
 CLIENT_WORDS: Final = {
     Modality.TEMPORADA: "temporada (aluguel por dias)",
     Modality.LOCACAO_ANUAL: "locação anual",
     Modality.VENDA: "compra",
+    Modality.PASSEIO: "passeios e pacotes",
 }
 """Como a modalidade aparece na pergunta ao cliente."""
 LISTING_MODALITIES: Final = frozenset({Modality.LOCACAO_ANUAL, Modality.VENDA})
 """Modalidades sem datas nem hóspedes: o preço vem direto do cadastro do imóvel."""
+TOUR_MODALITIES: Final = frozenset({Modality.PASSEIO})
+"""Turismo (D106): data do passeio e número de pessoas; preço por pessoa do cadastro."""
 
 _ALIASES: Final = {
     "temporada": Modality.TEMPORADA,
@@ -49,6 +55,11 @@ _ALIASES: Final = {
     "anual": Modality.LOCACAO_ANUAL,
     "venda": Modality.VENDA,
     "compra": Modality.VENDA,
+    "passeio": Modality.PASSEIO,
+    "passeios": Modality.PASSEIO,
+    "turismo": Modality.PASSEIO,
+    "roteiro": Modality.PASSEIO,
+    "roteiros": Modality.PASSEIO,
 }
 
 
@@ -123,8 +134,9 @@ def rental_in_text(
     aluguel continua; senão locação anual (ou temporada, se a imobiliária só tem temporada).
     `None`: o texto não fala em aluguel ou também fala em compra (ambíguo, decide a IA)."""
     folded = _fold(text)
-    if not _RENT.search(folded) or _BUY.search(folded):
-        return None
+    tours_only = bool(enabled) and set(enabled) <= TOUR_MODALITIES
+    if not _RENT.search(folded) or _BUY.search(folded) or tours_only:
+        return None  # D106: numa agência só de passeios, "alugar um barco" não é imóvel
     if _ANNUAL.search(folded):
         return Modality.LOCACAO_ANUAL
     if _SEASON.search(folded):

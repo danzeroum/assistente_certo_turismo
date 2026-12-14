@@ -5,13 +5,13 @@
 {% block title %}Rastreio{% endblock %}
 {% block content %}
 <header class="cabecalho"><div><h1>Rastreio</h1>
-  <p class="dica">Tudo o que aconteceu numa imobiliária, na trilha imutável (cada evento leva o hash do anterior:
+  <p class="dica">Tudo o que aconteceu numa agência, na trilha imutável (cada evento leva o hash do anterior:
   nada pode ser alterado nem apagado sem quebrar a cadeia). Cada consulta fica registrada com o motivo.</p></div></header>
 
 <form method="post" action="/operador/rastreio" class="cartao filtros">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="grade-2">
-  <label>Imobiliária
+  <label>Agência
     <select name="imobiliaria" required>
       <option value="">Escolha…</option>
       {% set escolhida = filters.tenant_id | string if filters.tenant_id else session_tenant %}
@@ -40,7 +40,7 @@
 
 {% if missing_reason %}
 <p class="aviso alerta" role="status">{{ icone_aviso("alerta") }}<span>Escolha o <strong>motivo da consulta</strong> e clique em Consultar. O motivo fica registrado na
-  trilha da imobiliária, e o gestor dela vê quem consultou e por quê.</span></p>
+  trilha da agência, e o gestor dela vê quem consultou e por quê.</span></p>
 {% elif filters.tenant_id %}
 <section class="cartao">
   {% set total, broken = chain %}

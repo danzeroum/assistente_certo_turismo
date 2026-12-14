@@ -411,13 +411,13 @@ class AuthService:
             (m for m in await self.memberships(data.user_uuid) if m.tenant_id == tenant_id), None
         )
         if member is None and not data.is_operator:
-            raise AuthError("Você não tem acesso a essa imobiliária.")
+            raise AuthError("Você não tem acesso a essa agência.")
         if member is None and reason is None:
             raise MissingReasonError("Escolha o motivo do acesso de suporte.")
         async with tenant_session(self.db, tenant_id, user_id=data.user_uuid) as session:
             tenant = await session.get(Tenant, tenant_id)
             if tenant is None:
-                raise AuthError("Imobiliária não encontrada.")
+                raise AuthError("Agência não encontrada.")
             if member is None:
                 await append_audit(
                     session, tenant_id=tenant_id, event_type="support_access",

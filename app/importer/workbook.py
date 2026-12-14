@@ -19,13 +19,16 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.worksheet import Worksheet
 
-from app.domain.catalog import TYPE_LABELS
-from app.domain.modality import LABELS
+from app.domain.catalog import TOUR_CATEGORY_LABELS, TYPE_LABELS
+from app.domain.modality import LABELS, Modality
 from app.importer.model import Issue, RawRow, Severity, WorkbookData
 from app.importer.schema import (
     BLOQUEIOS,
+    CATALOG_SHEETS,
     DEFAULT_RULE_KEYS,
     IMOVEIS,
+    PASSEIOS,
+    PROPERTY_ONLY_SHEETS,
     REGRAS,
     SHEETS,
     TARIFAS,
@@ -38,8 +41,8 @@ from app.importer.schema import (
 MAX_FILE_BYTES: Final = 5 * 1024 * 1024
 MAX_UNCOMPRESSED_BYTES: Final = 100 * 1024 * 1024
 MAX_ZIP_ENTRIES: Final = 500
-REQUIRED_SHEETS: Final = (IMOVEIS.name,)
-"""Tarifas é só da temporada: quem só vende ou aluga por ano pode não ter a aba (D052)."""
+REQUIRED_SHEETS: Final = CATALOG_SHEETS
+"""Imoveis ou Passeios (D106): basta uma. Tarifas é só da temporada (D052)."""
 TEMPLATE_ROWS: Final = 1000
 XLSX_MIME: Final = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -174,6 +177,16 @@ def _fill(wb: Workbook, data: WorkbookData | None) -> None:
             rules.cell(row=row, column=1, value=key)
         return
     imoveis, tarifas, bloqueios = wb[IMOVEIS.name], wb[TARIFAS.name], wb[BLOQUEIOS.name]
+    tours = [p for p in data.properties if p.offers(Modality.PASSEIO)]
+    _write_rows(wb[PASSEIOS.name], [
+            [
+                p.code, p.title, p.neighborhood, p.meeting_point,
+                TOUR_CATEGORY_LABELS[p.tour_category] if p.tour_category else None,
+                p.duration, _reais(p.price_per_person_cents), p.max_guests, p.includes,
+                p.requirements, p.photos_url, "Sim",
+            ]
+            for p in tours
+    ])  # fmt: skip
     _write_rows(imoveis, [
             [
                 p.code, p.title, p.neighborhood, p.photos_url, p.max_guests, p.bedrooms,
@@ -187,6 +200,7 @@ def _fill(wb: Workbook, data: WorkbookData | None) -> None:
                 p.address, p.postal_code,
             ]
             for p in data.properties
+            if p not in tours
     ])  # fmt: skip
     _write_rows(tarifas, [
             [
@@ -284,13 +298,32 @@ def read_workbook(content: bytes) -> tuple[dict[str, list[RawRow]], list[Issue]]
     raw: dict[str, list[RawRow]] = {}
     try:
         by_name = {normalize_name(name): name for name in wb.sheetnames}
+        present = {s.name for s in SHEETS if normalize_name(s.name) in by_name}
         for sheet in SHEETS:
             actual = by_name.get(normalize_name(sheet.name))
             if actual is None:
-                severity = Severity.ERROR if sheet.name in REQUIRED_SHEETS else Severity.WARNING
-                issues.append(Issue(severity, sheet.name, f"aba '{sheet.name}' não encontrada"))
+                issue = _missing_sheet(sheet.name, present)
+                if issue is not None:
+                    issues.append(issue)
                 continue
             raw[sheet.name] = _read_sheet(wb[actual], sheet, issues)
     finally:
         wb.close()
     return raw, issues
+
+
+def _missing_sheet(name: str, present: set[str]) -> Issue | None:
+    """Aba ausente (D106): falta Imoveis E Passeios = erro; numa planilha só de passeios, a
+    falta de Imoveis, Tarifas e Bloqueios é esperada e não gera aviso."""
+    tours_only = PASSEIOS.name in present and IMOVEIS.name not in present
+    if name in REQUIRED_SHEETS:
+        if any(other in present for other in REQUIRED_SHEETS):
+            return None
+        if name != IMOVEIS.name:
+            return None  # um erro só, na aba Imoveis (mensagem de sempre)
+        return Issue(
+            Severity.ERROR, name, f"aba '{name}' não encontrada (ou a aba '{PASSEIOS.name}')"
+        )
+    if tours_only and name in PROPERTY_ONLY_SHEETS:
+        return None
+    return Issue(Severity.WARNING, name, f"aba '{name}' não encontrada")

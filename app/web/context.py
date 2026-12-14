@@ -30,10 +30,10 @@ READ_ONLY_ALLOWED: Final = frozenset({"/painel/titular"})
 """Imobiliária suspensa (D084) fica só para consulta, menos os direitos do titular: pedido de
 acesso ou exclusão de dados (LGPD, art. 18) é obrigação legal e não para com a suspensão."""
 SUSPENDED_MESSAGE: Final = (
-    "Imobiliária suspensa pelo operador: o painel está só para consulta. Fale com o suporte."
+    "Agência suspensa pelo operador: o painel está só para consulta. Fale com o suporte."
 )
 ARCHIVED_MESSAGE: Final = (
-    "Imobiliária arquivada pelo operador: o painel está só para consulta. Fale com o suporte."
+    "Agência arquivada pelo operador: o painel está só para consulta. Fale com o suporte."
 )
 MANAGER_ROLES: Final = frozenset({MemberRole.GESTOR.value, OPERATOR_ROLE})
 

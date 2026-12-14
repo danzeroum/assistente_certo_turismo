@@ -157,7 +157,7 @@ async def test_operator_menu_and_tenant_choice(
     menu = panel.get("/operador").text
     assert "Demonstração ao Vivo" in menu and "Simulador WhatsApp" not in menu
     choose = panel.get("/operador/simulador")
-    assert choose.status_code == 200 and "Escolha a imobiliária da demonstração" in choose.text
+    assert choose.status_code == 200 and "Escolha a agência da demonstração" in choose.text
     assert str(tenant_id) in choose.text
     no_reason = panel.post("/operador/simulador/entrar", {"tenant_id": str(tenant_id)})
     assert no_reason.status_code == 400  # o acesso de suporte sempre tem motivo
@@ -205,11 +205,11 @@ async def test_send_runs_real_pipeline_and_stores_simulated_reply(
     assert reply["status"] == "simulada · não enviada ao WhatsApp"
     facts = {f["label"]: f["value"] for f in state["facts"]}
     assert facts["Entrada"] == "10/12/2026" and facts["Saída"] == "15/12/2026"
-    assert facts["Hóspedes"] == "6" and facts["Noites"] == "5"
-    assert state["intent"] == "Procura imóvel"
+    assert facts["Viajantes"] == "6" and facts["Noites"] == "5"
+    assert state["intent"] == "Procura opção"
     assert state["decision"]["action"] == "Buscar no catálogo"
     assert "Busca no catálogo aprovado" in state["decision"]["explanation"]
-    assert state["search"]["criteria"].startswith("10/12/2026 a 15/12/2026 · 6 hóspedes")
+    assert state["search"]["criteria"].startswith("10/12/2026 a 15/12/2026 · 6 viajantes")
     cards = state["search"]["properties"]
     assert cards and all(c["code"].startswith("CASA") for c in cards)
     assert all(c["price_label"].startswith("Total: R$") for c in cards)
@@ -243,8 +243,8 @@ async def test_handoff_shows_up_and_operator_assumes_it(
     state = _state(panel, CLIENT_1.phone)
     (handoff,) = state["handoffs"]
     assert handoff["status_label"] == "Aguardando" and handoff["can_assume"]
-    assert handoff["reason"] == "escolheu uma casa" and "6 pessoas" in handoff["summary"]
-    assert state["decision"]["action"] == "Passar ao corretor"
+    assert handoff["reason"] == "escolheu uma opção" and "6 pessoas" in handoff["summary"]
+    assert state["decision"]["action"] == "Passar ao consultor"
     assert worker.gateway.sent == []  # nem resposta, nem aviso ao corretor pelo WhatsApp
     async with tenant_session(app_sessions, tenant_id) as session:
         stored = await session.scalar(select(Handoff))
@@ -270,7 +270,7 @@ async def test_handoff_shows_up_and_operator_assumes_it(
     await worker.drain()
     final = _state(panel, CLIENT_1.phone)
     assert final["messages"][-1]["text"] == "Alô?" and not final["typing"]
-    assert "corretor assumiu" in final["warning"]
+    assert "consultor assumiu" in final["warning"]
     async with tenant_session(app_sessions, tenant_id) as session:
         stored = await session.scalar(select(Handoff))
     assert stored is not None and stored.status == HandoffStatus.ASSUMED

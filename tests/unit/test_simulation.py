@@ -62,7 +62,7 @@ def test_slot_facts_and_required() -> None:
     facts = {f.label: f.value for f in sim.slot_facts(slots)}
     assert facts == {
         "Modalidade": "Temporada", "Entrada": "20/12/2026", "Saída": "24/12/2026",
-        "Noites": "4", "Hóspedes": "4", "Bairro": "Maitinga", "Orçamento máximo": "R$ 5.000,00",
+        "Noites": "4", "Viajantes": "4", "Bairro": "Maitinga", "Orçamento máximo": "R$ 5.000,00",
         "Leva pet": "sim",
     }  # fmt: skip
     assert sim.required_labels(slots) == ["piscina", "ar nos quartos"]
@@ -141,9 +141,9 @@ def test_decision_explanations() -> None:
     assert explain(decision={"action": "ask", "missing": ["guests"]}).startswith("Falta número")
     search = {"results": [{"code": "A"}], "data_stale": True, "over_budget": True}
     found = explain(decision={"action": "search"}, search=search)
-    assert "1 imóvel disponível" in found and "desatualizada" in found and "orçamento" in found
+    assert "1 opção disponível" in found and "desatualizada" in found and "orçamento" in found
     assert explain(decision={"action": "handoff", "reason": "negotiate"}) == (
-        "Passa ao corretor: quer negociar valor."
+        "Passa ao consultor: quer negociar valor."
     )
     assert "IA fora do ar" in explain(llm_unavailable=True, decision={"action": None})
     assert "recusada pelo esquema" in explain(decision={"action": None})
@@ -175,8 +175,8 @@ def test_extraction_summary_and_search_criteria() -> None:
                          "required": ["churrasqueira", "pet"]},
     })  # fmt: skip
     assert lines == [
-        "Intenção: Procura imóvel",
-        "Anotado: entrada 20/12/2026; saída 24/12/2026; 4 hóspedes; bairro Indaiá; "
+        "Intenção: Procura opção",
+        "Anotado: entrada 20/12/2026; saída 24/12/2026; 4 viajantes; bairro Indaiá; "
         "até R$ 3.000,00; exige churrasqueira, aceita pet",
         "Refere-se a: CASA1",
         "Perguntou sobre: piscina aquecida",
@@ -184,12 +184,12 @@ def test_extraction_summary_and_search_criteria() -> None:
     criteria = sim.search_criteria({"check_in": "2026-12-20", "check_out": "2026-12-24",
                                     "guests": 1, "required": ["wifi"],
                                     "budget_max_cents": 100000})  # fmt: skip
-    assert criteria == "20/12/2026 a 24/12/2026 · 1 hóspede · wi-fi · até R$ 1.000,00"
+    assert criteria == "20/12/2026 a 24/12/2026 · 1 viajante · wi-fi · até R$ 1.000,00"
 
 
 def test_event_details_never_show_raw_data() -> None:
     assumed = sim.event_details("handoff_assumed", {"via": "panel", "handoff_id": "x"}, "{...}")
-    assert assumed == ["Corretor assumiu pelo painel."]
+    assert assumed == ["Consultor assumiu pelo painel."]
     assert sim.event_details("simulator_reset", {}, "") == ["Conversa de teste apagada."]
     assert sim.event_details("rate_limit_notice", {}, '{"reason": "anti_abuso"}') == []
     assert sim.event_details("opt_out_confirmed", {}, "PARAR") == ["PARAR"]

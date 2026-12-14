@@ -24,17 +24,17 @@ from app.workers.tenant_admin import AdminError, InviteResult
 router = APIRouter(prefix="/operador/imobiliarias")
 NOTICES: Final = {
     "dados": "Dados salvos.",
-    "suspensa": "Imobiliária suspensa: o assistente parou de responder e o painel dela ficou "
+    "suspensa": "Agência suspensa: o assistente parou de responder e o painel dela ficou "
     "só para consulta.",
-    "reativada": "Imobiliária reativada.",
-    "arquivada": "Imobiliária arquivada: saiu da lista de ativas e segue sem atender. "
+    "reativada": "Agência reativada.",
+    "arquivada": "Agência arquivada: saiu da lista de ativas e segue sem atender. "
     "Nada foi apagado.",
-    "desarquivada": "Imobiliária desarquivada: voltou como suspensa. Reative quando quiser.",
+    "desarquivada": "Agência desarquivada: voltou como suspensa. Reative quando quiser.",
     "numero": "Número desconectado. Para ligar outro, use “Vincular número” abaixo (ou Canais, "
     "pelo gestor).",
     "teste": "Marcação do número salva.",
     tenant_admin.LINKED: "Número vinculado. As mensagens que chegarem a ele já vão para esta "
-    "imobiliária.",
+    "agência.",
     tenant_admin.MIGRATED: "Número trocado. O anterior deixou de receber mensagens por aqui; "
     "catálogo, equipe, conversas e agenda continuam.",
     tenant_admin.RENEWED: "Credencial do número atualizada.",
@@ -78,7 +78,7 @@ async def create(request: Request, operator: Operator) -> Response:
             {"error": f"Não criei: {exc}.", "form": values, "modalities": _modalities(chosen)},
             status_code=400,
         )  # fmt: skip
-    notice = f"Imobiliária criada. {_invite_notice(created.invite, values['gestor_email'])}"
+    notice = f"Agência criada. {_invite_notice(created.invite, values['gestor_email'])}"
     return await _detail_page(
         request, operator, created.tenant_id, notice=notice, invite_link=created.invite.link
     )
@@ -91,7 +91,7 @@ async def _detail_page(
     try:
         info = await tenant_admin.detail(request.app.state.sessions, operator.user_uuid, tenant_id)
     except AdminError:
-        return render(request, "error.html", {"heading": "Imobiliária não encontrada",
+        return render(request, "error.html", {"heading": "Agência não encontrada",
                                               "message": ""}, status_code=404)  # fmt: skip
     tenant = info.tenant
     extra.setdefault(

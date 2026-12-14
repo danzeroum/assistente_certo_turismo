@@ -90,7 +90,7 @@ async def test_panel_saves_profile_and_simulator_answers_with_it(
     demo = await seed_listing_demo(ops_sessions, app_sessions, now=NOW)
     _enter(panel, await _operator(app_sessions), demo.tenant_id)
     page = panel.get("/painel/configuracoes/perfil").text
-    assert "Perfil da imobiliária" in page and 'name="office_address" value=""' in page
+    assert "Perfil da agência" in page and 'name="office_address" value=""' in page
     long = panel.post("/painel/configuracoes/perfil", {"office_address": "x" * 201})
     assert long.status_code == 400 and "até 200 caracteres" in long.text
     before = await _changes(app_sessions, demo.tenant_id)

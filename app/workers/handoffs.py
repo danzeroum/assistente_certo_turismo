@@ -318,8 +318,8 @@ class HandoffService:
             try:
                 await self.mailer.send(
                     email,
-                    f"[{snap.tenant_name}] passagem sem corretor há {minutes} min",
-                    f"A passagem ({snap.reason}) está sem corretor há {minutes} minutos "
+                    f"[{snap.tenant_name}] passagem sem consultor há {minutes} min",
+                    f"A passagem ({snap.reason}) está sem consultor há {minutes} minutos "
                     f"comerciais. Pedido: {snap.summary}.",
                 )
                 sent += 1

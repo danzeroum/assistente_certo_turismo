@@ -41,7 +41,7 @@ MAX_NAME: Final = 60
 CONSENT_TEXT_VERSION: Final = 1
 CONSENT_EVIDENCE: Final = f"aceite no painel pelo próprio usuário, texto v{CONSENT_TEXT_VERSION}"
 PURPOSE_LABELS: Final = {
-    ConsentPurpose.HANDOFF_ALERT.value: "Avisos de passagem de hóspede (com resumo do pedido)",
+    ConsentPurpose.HANDOFF_ALERT.value: "Avisos de passagem de viajante (com resumo do pedido)",
     ConsentPurpose.DAILY_REMINDER.value: "Lembrete diário das 9h para confirmar as datas",
     ConsentPurpose.WEEKLY_REPORT.value: "Resumo semanal de resultados",
 }

@@ -117,9 +117,7 @@ async def connect_whatsapp(request: Request, ctx: ManagerCtx) -> Response:
                 payload={"user_id": str(ctx.user_id), "phone_number_id": pnid},
             )  # fmt: skip
     except IntegrityError:
-        return await _whatsapp_error(
-            request, ctx, "Esse número já está ligado a outra imobiliária."
-        )
+        return await _whatsapp_error(request, ctx, "Esse número já está ligado a outra agência.")
     return redirect("/painel/canais?ok=whatsapp-conectado")
 
 

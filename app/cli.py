@@ -44,11 +44,13 @@ from app.core.logging import configure_logging
 from app.core.redis import create_redis
 from app.core.rls import global_session, scoped_session_factory, tenant_session
 from app.demo import (
+    TOUR_DEMOS,
     DemoError,
     convert_demo_listings,
     existing_tenant,
     seed_demo,
     seed_listing_demo,
+    seed_tour_demo,
 )
 from app.domain.institutional import (
     INFO_TOPICS,
@@ -222,6 +224,11 @@ async def _seed_demo(service: AuthService, phone_number_id: str | None) -> str:
         )  # fmt: skip
         sales = await seed_sales_demos(ops, service.db, service.keyring, now=datetime.now(UTC))
         listing = await seed_listing_demo(ops, service.db, now=datetime.now(UTC))
+        base = get_settings().public_base_url.rstrip("/")
+        tours = [
+            await seed_tour_demo(ops, service.db, demo, now=datetime.now(UTC), public_base_url=base)
+            for demo in TOUR_DEMOS
+        ]
     except DemoError as exc:
         raise CliError(str(exc)) from exc
     finally:
@@ -234,6 +241,11 @@ async def _seed_demo(service: AuthService, phone_number_id: str | None) -> str:
         f"Venda e locação anual: {listing.slug} pronta "
         f"(planilha versão {listing.snapshot_version}).",
         "Links do kit de vendas: crie e revogue em /operador/demo.",
+        *(
+            f"Turismo: {t.name} pronta (planilha versão {t.demo.snapshot_version}); chat de "
+            f"demonstração em {base}/experimente/{t.web_key}"
+            for t in tours
+        ),
     ]
     return "\n".join(lines)
 

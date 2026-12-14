@@ -93,7 +93,7 @@ def test_below_min_nights() -> None:
 
 def test_stale_data_never_claims_availability() -> None:
     text = render_offers(outcome(offer(confirmed=False), stale=True), IN, OUT)
-    assert "Disponibilidade a confirmar com o corretor." in text
+    assert "Disponibilidade a confirmar com o consultor." in text
     assert "ainda não foi atualizado hoje" not in text  # D079: o card já avisa, sem culpar ninguém
     for claim in ("disponível", "livre", "está vaga"):
         assert claim not in text.lower()
@@ -131,7 +131,7 @@ def test_attribute_answers_come_from_data(asked: str, expected: str) -> None:
 def test_unknown_attribute_has_no_answer(asked: str | None) -> None:
     """RF09: vazio ou desconhecido → lacuna honesta, com o corretor como opção (D080)."""
     assert answer_attribute(PROP, asked) is None
-    assert "não consta na ficha" in ATTRIBUTE_UNKNOWN and "corretor" in ATTRIBUTE_UNKNOWN
+    assert "não consta na ficha" in ATTRIBUTE_UNKNOWN and "consultor" in ATTRIBUTE_UNKNOWN
 
 
 @pytest.mark.parametrize(

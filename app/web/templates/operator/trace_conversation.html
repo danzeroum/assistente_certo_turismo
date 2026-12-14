@@ -13,7 +13,7 @@
   {% if item.who == "trilha" %}
   <p class="evento-trilha dica">{{ local(item.at, "%d/%m %H:%M:%S") }} · {{ item.text }}</p>
   {% else %}
-  <p class="fala {{ 'cliente' if item.who == 'hóspede' else 'assistente' }}">{{ item.text }}<span class="meta">{{ local(item.at, "%d/%m %H:%M:%S") }} · {{ "cliente" if item.who == "hóspede" else item.who }}{% if item.delivery %} · <span class="selo {{ 'erro' if item.failed else 'sem-ponto' }}">{{ item.delivery }}</span>{% endif %}</span></p>
+  <p class="fala {{ 'cliente' if item.who == 'viajante' else 'assistente' }}">{{ item.text }}<span class="meta">{{ local(item.at, "%d/%m %H:%M:%S") }} · {{ "cliente" if item.who == "viajante" else item.who }}{% if item.delivery %} · <span class="selo {{ 'erro' if item.failed else 'sem-ponto' }}">{{ item.delivery }}</span>{% endif %}</span></p>
   {% endif %}
   {% else %}
   <p class="dica">Nenhuma mensagem nesta conversa.</p>

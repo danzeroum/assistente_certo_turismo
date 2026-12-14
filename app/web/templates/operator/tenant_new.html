@@ -2,13 +2,13 @@
 {#- Nova imobiliária (D084): nome, modalidades e gestor. O gestor recebe o convite por e-mail;
     o link também aparece uma vez na página seguinte, para envio por outro meio. -#}
 {% set atual = "saude" %}
-{% block title %}Nova imobiliária{% endblock %}
+{% block title %}Nova agência{% endblock %}
 {% block content %}
-<header class="cabecalho"><div><p class="acima"><a href="/operador">Saúde</a></p><h1>Nova imobiliária</h1>
+<header class="cabecalho"><div><p class="acima"><a href="/operador">Saúde</a></p><h1>Nova agência</h1>
   <p class="dica">Ela começa em implantação: o assistente só responde depois da planilha aprovada, do número conectado e do modo sombra.</p></div></header>
 <form method="post" action="/operador/imobiliarias" class="cartao">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>Nome da imobiliária <input name="name" maxlength="120" required value="{{ form.name if form else '' }}"></label>
+  <label>Nome da agência <input name="name" maxlength="120" required value="{{ form.name if form else '' }}"></label>
   <fieldset class="sem-borda"><legend>Modalidades</legend>
     {% for value, label, checked in modalities %}
     <label class="opcao"><input type="checkbox" name="modalities" value="{{ value }}" {% if checked %}checked{% endif %}> {{ label }}</label>

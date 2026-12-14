@@ -254,7 +254,7 @@ async def test_whatsapp_window_offers_only_approved_templates(
     assume(panel, chat)
     page = panel.get(f"/painel/passagens/{chat.handoff_id}")
     assert "Janela de 24 h encerrada" in page.text and 'name="text"' not in page.text
-    assert "retomada_atendimento" in page.text and "retomada_visita" in page.text
+    assert "retomada_atendimento" in page.text and "retomada_reserva" in page.text
     refused = send(panel, chat, "Ainda quer a casa?", htmx=True)
     assert refused.status_code == 422
     assert "só modelo aprovado" in refused.text

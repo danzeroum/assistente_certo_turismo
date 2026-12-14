@@ -69,7 +69,7 @@ async def test_trace_shows_chain_delivery_and_conversation(
     assert page.status_code == 200, page.text
     assert "Cadeia íntegra" in page.text
     assert (
-        "Mensagem recebida do hóspede" in page.text
+        "Mensagem recebida do viajante" in page.text
         and "NÃO ENTREGUE: código 130497: a Meta bloqueou" in page.text
     )
     assert GUEST not in page.text.split("<tbody>")[1]  # nos resultados, nunca o número completo
@@ -81,7 +81,7 @@ async def test_trace_shows_chain_delivery_and_conversation(
     )
     assert "Comprovação pedida pelo cliente" in accesses.text  # o motivo aparece na trilha
     assert "Rastreio consultado" in accesses.text
-    assert "Mensagem recebida do hóspede" not in accesses.text
+    assert "Mensagem recebida do viajante" not in accesses.text
 
     other = panel.post("/operador/rastreio", {**search, "telefone": "11900000000"})
     assert "Nenhum evento nesse filtro" in other.text

@@ -199,7 +199,7 @@ async def test_handoff_is_recorded_with_summary(
     assert handoff.reason == "choose"
     assert handoff.summary["casa_escolhida"] == "CASA05"
     assert handoff.summary["pedido"]["guests"] == 6
-    assert "corretor" in world.gateway.sent[-1].body
+    assert "consultor" in world.gateway.sent[-1].body
 
 
 async def test_open_handoff_is_not_duplicated(
@@ -289,7 +289,7 @@ async def test_stale_dates_never_claim_availability(
     world = World(app_sessions, redis, keyring, FakeLLM())
     await world.say(pnid, "Casa para 4 de 10/12 a 15/12")
     body = world.gateway.sent[0].body
-    assert "Disponibilidade a confirmar com o corretor." in body
+    assert "Disponibilidade a confirmar com o consultor." in body
     assert "disponível" not in body.lower()
 
 

@@ -16,7 +16,7 @@ from app.domain.phones import InvalidPhoneError, to_e164
 
 RETURN_HERE_CHANNELS: Final = frozenset({"whatsapp"})
 """Canais em que o corretor alcança o cliente pela própria conversa."""
-PURPOSE: Final = "retorno do corretor ao atendimento solicitado"
+PURPOSE: Final = "retorno do consultor ao atendimento solicitado"
 
 _CANDIDATE = re.compile(r"\+?\(?\d[\d\s().\-]{6,20}\d")
 _MIN_DIGITS: Final = 8
@@ -33,16 +33,17 @@ _DECLINE: Final = (
 # com "por aqui" num canal sem retorno.
 _WITHOUT_RETURN: Final = (
     (", que continua o atendimento por aqui.", "."),
-    (" Um corretor vai continuar a conversa com você por aqui.",
-     " Um corretor vai continuar o atendimento."),
+    (" Um consultor vai continuar a conversa com você por aqui.",
+     " Um consultor vai continuar o atendimento."),
     (", que continua por aqui.", "."),
     (" e continua por aqui.", "."),
-    ("um corretor continua a conversa por aqui assim que o plantão começar.",
-     "um corretor continua o atendimento assim que o plantão começar."),
-    ("um corretor responde por aqui assim que assumir.",
-     "um corretor fala com você assim que assumir."),
-    ("um corretor vai confirmar com você por aqui.", "um corretor vai confirmar com você."),
-    ("Seu pedido está com um corretor, que responde por aqui.", "Seu pedido está com um corretor."),
+    ("um consultor continua a conversa por aqui assim que o plantão começar.",
+     "um consultor continua o atendimento assim que o plantão começar."),
+    ("um consultor responde por aqui assim que assumir.",
+     "um consultor fala com você assim que assumir."),
+    ("um consultor vai confirmar com você por aqui.", "um consultor vai confirmar com você."),
+    ("Seu pedido está com um consultor, que responde por aqui.",
+     "Seu pedido está com um consultor."),
     ("um deles vai falar com você em breve, por aqui.", "um deles vai falar com você em breve."),
 )  # fmt: skip
 

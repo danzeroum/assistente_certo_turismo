@@ -256,7 +256,7 @@ async def test_window_closed_blocks_text_but_template_goes(
     assert text.status_code == 422
     assert _code(text) == "WHATSAPP_WINDOW_EXPIRED"
     templates = client.get(f"/conversas/{chat.conversation_id}/templates").json()
-    assert {t["name"] for t in templates} == {"retomada_atendimento", "retomada_visita"}
+    assert {t["name"] for t in templates} == {"retomada_atendimento", "retomada_reserva"}
     sent = client.post(
         f"/conversas/{chat.conversation_id}/mensagens", {"template": "retomada_atendimento"}
     )

@@ -32,13 +32,14 @@ class MenuOption:
 
 
 MENU_ITEMS: Final = (
-    MenuOption(1, "Buscar imóveis", "search", "Diga o tipo, o bairro e a faixa que procura."),
+    MenuOption(1, "Buscar passeios e pacotes", "search",
+               "Diga o destino, o tipo de passeio, a data e quantas pessoas."),
     MenuOption(2, "Minhas opções recentes", "options", "Relembro o que busquei até agora."),
-    MenuOption(3, "Ver detalhes de um imóvel", "details", "Me diga qual imóvel quer conhecer."),
-    MenuOption(4, "Corretor / atendimento humano", "human", "Passo seu pedido para uma pessoa."),
-    MenuOption(9, "Informações da imobiliária", "info", "Endereço, horário, telefone e região."),
+    MenuOption(3, "Ver detalhes de uma opção", "details", "Me diga qual opção quer conhecer."),
+    MenuOption(4, "Consultor / atendimento humano", "human", "Passo seu pedido para uma pessoa."),
+    MenuOption(9, "Informações da agência", "info", "Endereço, horário, telefone e região."),
 )  # fmt: skip
-"""Cardápio padrão (fallback quando a imobiliária não configura o próprio menu)."""
+"""Cardápio padrão (fallback quando a agência não configura o próprio menu; D106: turismo)."""
 
 
 def options_for(config: Mapping[str, Any] | None) -> tuple[MenuOption, ...]:

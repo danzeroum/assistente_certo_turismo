@@ -52,7 +52,7 @@ def _persona(phone: str | None) -> Persona:
 
 def _tenant_id(operator: PanelSession) -> uuid.UUID:
     if operator.tenant_uuid is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Escolha a imobiliária da demonstração.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Escolha a agência da demonstração.")
     return operator.tenant_uuid
 
 
@@ -113,7 +113,7 @@ async def enter(request: Request, operator: Operator) -> Response:
             request.cookies[SESSION_COOKIE], operator, tenant_id, reason
         )
     except (ValueError, KeyError, AuthError) as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Imobiliária não encontrada.") from exc
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Agência não encontrada.") from exc
     return redirect("/operador/simulador")
 
 

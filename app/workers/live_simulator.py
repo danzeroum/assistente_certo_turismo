@@ -453,7 +453,7 @@ def _timeline_entry(event: AuditLog) -> TimelineEntry:
         details = [
             *sim.extraction_summary(payload.get("extraction")),
             sim.decision_explanation(payload),
-            *([f"Imóvel em foco: {payload['active_listing_code']}"]
+            *([f"Opção em foco: {payload['active_listing_code']}"]
               if payload.get("active_listing_code") else []),
             *(["Cardápio apresentado"] if payload.get("menu_presented") else []),
             *([f"Opção escolhida: {payload['menu_choice']}"]

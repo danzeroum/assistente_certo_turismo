@@ -7,7 +7,9 @@ Modalidades (D052), pelas modalidades ativas da imobiliária (`enabled`):
 - uma só: vale ela quando o cliente não disser outra;
 - o cliente pede uma que a imobiliária não atende: resposta fixa com as que ela atende;
 - várias e o cliente não disse: pergunta só a modalidade (nada de datas ou hóspedes);
-- temporada pede entrada, saída e hóspedes; venda e locação anual buscam na hora.
+- temporada pede entrada, saída e hóspedes; venda e locação anual buscam na hora;
+- passeio (D106) pede a data do passeio e o número de pessoas; escolher, "reservar", visitar ou
+  propor sobre um passeio é sempre passagem ao consultor (motivo `choose`), nunca agenda de visita.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from enum import StrEnum
 from typing import Final
 
 from app.domain.extraction import Extraction, IntentKind, SlotsUpdate
-from app.domain.modality import DEFAULT_MODALITIES, LISTING_MODALITIES, Modality
+from app.domain.modality import DEFAULT_MODALITIES, LISTING_MODALITIES, TOUR_MODALITIES, Modality
 from app.domain.state import (
     ConversationState,
     focus,
@@ -145,13 +147,15 @@ def _presumed_season(
     merged: ConversationState, missing: tuple[str, ...], enabled: Sequence[Modality]
 ) -> Decision | None:
     """Datas ou grupo no pedido são de temporada (D080): presume e segue, perguntando o resto,
-    em vez de perguntar a modalidade a quem já disse "para o Carnaval, para 4 pessoas"."""
+    em vez de perguntar a modalidade a quem já disse "para o Carnaval, para 4 pessoas". Agência
+    sem temporada e com passeios (D106): datas e grupo são de passeio."""
     slots = merged.slots
-    if missing != ("modality",) or Modality.TEMPORADA not in enabled:
+    dated = next((m for m in (Modality.TEMPORADA, Modality.PASSEIO) if m in enabled), None)
+    if missing != ("modality",) or dated is None:
         return None
-    if not (slots.check_in or slots.check_out or slots.guests):
+    if not (slots.check_in or slots.check_out or slots.guests or slots.tour_category):
         return None
-    presumed = with_modality(merged, Modality.TEMPORADA, implicit=True)
+    presumed = with_modality(merged, dated, implicit=True)
     still = tuple(missing_for_search(presumed))
     if still:
         return Decision(Action.ASK, _with_attempts(presumed, 0), missing=still)
@@ -247,9 +251,16 @@ def _decide_handoff(
     reason = HANDOFF_INTENTS.get(extraction.intent)
     if reason is None:
         return None
+    if reason in TOUR_BOOKING_REASONS and _default_modality(merged, enabled).slots.modality in (
+        TOUR_MODALITIES
+    ):
+        reason = HandoffReason.CHOOSE  # D106: reservar passeio é com o consultor
     code = focus(merged, extraction.refers_to)
     return Decision(Action.HANDOFF, with_focus(merged, code), reason=reason, property_code=code)
 
+
+TOUR_BOOKING_REASONS: Final = frozenset({HandoffReason.VISIT, HandoffReason.PROPOSAL})
+"""Passeio (D106): "quero ir/visitar/fechar" vira pedido de reserva (motivo `choose`)."""
 
 PROPERTY_INTENTS: Final = frozenset({
     IntentKind.CHOOSE, IntentKind.VISIT, IntentKind.PROPOSAL, IntentKind.ASK_ATTRIBUTE,
@@ -333,7 +344,7 @@ def _decide_request(
     enabled: Sequence[Modality],
 ) -> Decision:
     """Modalidade já resolvida (ou a perguntar): datas, atributo ou busca."""
-    if merged.slots.modality is Modality.TEMPORADA:
+    if merged.slots.modality in (Modality.TEMPORADA, Modality.PASSEIO):
         merged, past = _drop_past_dates(merged, today)
         if past:
             return Decision(

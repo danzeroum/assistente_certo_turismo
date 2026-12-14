@@ -29,7 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.domain.catalog import PropertyData, PropertyType
+from app.domain.catalog import PropertyData, PropertyType, TourCategory
 from app.domain.modality import Modality
 from app.models.base import Base, CreatedAt, TenantScoped, UuidPk, check_in
 from app.models.enums import BlockSource, SnapshotSource, SnapshotStatus, values
@@ -105,6 +105,16 @@ class Property(TenantScoped, Base):
             "coalesce(condo_fee_cents, 0) >= 0 AND coalesce(iptu_cents, 0) >= 0",
             name="money_non_negative",
         ),
+        CheckConstraint(
+            "price_per_person_cents IS NOT NULL OR NOT ('passeio' = ANY(modalities))",
+            name="tour_has_price",
+        ),
+        CheckConstraint(
+            "tour_category IS NULL OR tour_category IN "
+            "('barco', 'trilha', 'city_tour', 'transfer', 'pacote', 'aventura', 'cultural')",
+            name="tour_category",
+        ),
+        CheckConstraint("coalesce(price_per_person_cents, 0) >= 0", name="tour_price_non_negative"),
     )
 
     id: Mapped[UuidPk]
@@ -145,6 +155,14 @@ class Property(TenantScoped, Base):
     usa; ficha e respostas ao cliente seguem só com o bairro."""
     postal_code: Mapped[str | None] = mapped_column(String(9))
     """D101: CEP opcional (`00000-000`), só para a equipe e o mapa da visita."""
+    # Passeio (D106): destino em `neighborhood`, vagas máximas em `max_guests`.
+    meeting_point: Mapped[str | None] = mapped_column(String(200))
+    """Ponto de encontro/embarque: público (ficha e link do mapa)."""
+    tour_category: Mapped[str | None] = mapped_column(String(20))
+    duration: Mapped[str | None] = mapped_column(String(60))
+    price_per_person_cents: Mapped[int | None] = mapped_column(BigInteger)
+    includes: Mapped[str | None] = mapped_column(Text)
+    requirements: Mapped[str | None] = mapped_column(Text)
 
     def to_data(self) -> PropertyData:
         """Linha do banco → dado puro do domínio (busca, cartões, hash do catálogo)."""
@@ -161,6 +179,10 @@ class Property(TenantScoped, Base):
             sale_price_cents=self.sale_price_cents, monthly_rent_cents=self.monthly_rent_cents,
             condo_fee_cents=self.condo_fee_cents, iptu_cents=self.iptu_cents,
             furnished=self.furnished, address=self.address, postal_code=self.postal_code,
+            meeting_point=self.meeting_point,
+            tour_category=TourCategory(self.tour_category) if self.tour_category else None,
+            duration=self.duration, price_per_person_cents=self.price_per_person_cents,
+            includes=self.includes, requirements=self.requirements,
         )  # fmt: skip
 
 

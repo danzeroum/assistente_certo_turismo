@@ -109,7 +109,7 @@ async def test_new_agency_reaches_active_following_the_panel(
     world = World(app_sessions, redis, keyring, FakeLLM())  # um hóspede escreve de verdade
     await world.say(pnid, "Casa para 4 de 10/12 a 15/12")
     assert world.gateway.sent == []  # sombra: nada sai
-    assert "Hóspede:</strong> Casa para 4 de 10/12 a 15/12" in panel.get("/painel/sombra").text
+    assert "Viajante:</strong> Casa para 4 de 10/12 a 15/12" in panel.get("/painel/sombra").text
     assert panel.post("/painel/situacao", {"target": "active", "early": "sim"}).status_code == 303
     assert _progress(panel) == "7" and "Concluída" in panel.get("/painel/implantacao").text
     async with tenant_session(app_sessions, created.tenant_id) as session:
@@ -142,4 +142,4 @@ async def test_number_of_other_agency_is_refused(
     panel.post("/sair")
     panel.login(emails[1])
     refused = panel.post("/painel/whatsapp", form)
-    assert refused.status_code == 400 and "outra imobiliária" in refused.text
+    assert refused.status_code == 400 and "outra agência" in refused.text

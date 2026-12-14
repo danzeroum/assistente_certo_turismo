@@ -211,7 +211,7 @@ async def test_handoff_in_hours_notifies_broker_and_copies_manager(world: World)
     notice = next(m for m in world.gateway.templates if m.to == ANA.removeprefix("+"))
     assert notice.params[2] == f"+{GUEST}"
     guest_reply = world.gateway.texts[-1].body
-    assert "Vou passar sua conversa para um corretor" in guest_reply
+    assert "Vou passar sua conversa para um consultor" in guest_reply
 
 
 async def test_rotation_spreads_new_handoffs(world: World) -> None:

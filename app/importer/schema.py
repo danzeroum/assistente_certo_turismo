@@ -155,6 +155,105 @@ IMOVEIS: Final = Sheet(
     ),
 )
 
+PASSEIOS: Final = Sheet(
+    name="Passeios",
+    max_rows=1000,
+    help=(
+        "Uma linha por passeio, pacote, roteiro ou transfer (D106). O valor é por pessoa; o "
+        "assistente calcula o total do grupo e sempre avisa que vagas, horários e clima são "
+        "confirmados pelo consultor."
+    ),
+    columns=(
+        Column(
+            "codigo",
+            Kind.CODE,
+            True,
+            "Código único do passeio, ex.: ILHA01. Letras, números, - ou _.",
+            max_length=20,
+        ),
+        Column(
+            "titulo",
+            Kind.TEXT,
+            True,
+            "Nome que o viajante vê, ex.: Escuna Volta à Ilha.",
+            aliases=("nome", "passeio", "titulo_curto"),
+        ),
+        Column(
+            "destino",
+            Kind.TEXT,
+            True,
+            "Cidade, praia ou região do passeio, ex.: Ilhabela.",
+            aliases=("cidade", "regiao"),
+        ),
+        Column(
+            "ponto_encontro",
+            Kind.TEXT,
+            False,
+            "Onde o grupo se encontra ou embarca, ex.: Píer da Vila. Vai na ficha e no mapa.",
+            max_length=200,
+            aliases=("ponto_de_encontro", "embarque", "local_de_saida"),
+        ),
+        Column(
+            "categoria",
+            Kind.TEXT,
+            False,
+            "Barco, Trilha, City tour, Transfer, Pacote, Aventura ou Cultural.",
+            max_length=40,
+            aliases=("tipo",),
+        ),
+        Column(
+            "duracao",
+            Kind.TEXT,
+            False,
+            "Duração em texto livre, ex.: 4 horas, Dia inteiro, 3 dias e 2 noites.",
+            max_length=60,
+        ),
+        Column(
+            "preco_por_pessoa",
+            Kind.MONEY,
+            True,
+            "Valor por pessoa em reais, ex.: 180,00.",
+            aliases=("valor_por_pessoa", "preco", "valor"),
+        ),
+        Column(
+            "vagas_maximas",
+            Kind.INT,
+            False,
+            "Máximo de pessoas por saída (vazio = sem limite cadastrado).",
+            min_value=1,
+            aliases=("vagas", "capacidade"),
+        ),
+        Column(
+            "inclui",
+            Kind.TEXT,
+            False,
+            "Resumo do que está incluso, ex.: guia, lanche e seguro.",
+            max_length=500,
+        ),
+        Column(
+            "requisitos",
+            Kind.TEXT,
+            False,
+            "Idade mínima, nível de esforço, o que levar.",
+            max_length=500,
+        ),
+        Column(
+            "link_fotos",
+            Kind.URL,
+            False,
+            "Link público das fotos ou da página do passeio (começa com https://).",
+            max_length=500,
+            aliases=("link", "fotos", "url"),
+        ),
+        Column(
+            "ativo",
+            Kind.BOOL,
+            False,
+            "Sim = oferecido pelo assistente; Não = fica fora (vazio = Sim).",
+        ),
+    ),
+)
+
 TARIFAS: Final = Sheet(
     name="Tarifas",
     max_rows=20000,
@@ -215,7 +314,11 @@ REGRAS: Final = Sheet(
     ),
 )
 
-SHEETS: Final = (IMOVEIS, TARIFAS, BLOQUEIOS, REGRAS)
+SHEETS: Final = (PASSEIOS, IMOVEIS, TARIFAS, BLOQUEIOS, REGRAS)
+CATALOG_SHEETS: Final = (PASSEIOS.name, IMOVEIS.name)
+"""Pelo menos uma das duas abas (D106): agência só de passeios não precisa da aba Imoveis."""
+PROPERTY_ONLY_SHEETS: Final = (TARIFAS.name, BLOQUEIOS.name)
+"""Abas que só fazem sentido com a aba Imoveis (temporada)."""
 DEFAULT_RULE_KEYS: Final = ("check-in", "check-out", "caução", "pagamento", "cancelamento")
 
 TRUE_WORDS: Final = frozenset({"sim", "s", "yes", "true", "verdadeiro", "1"})

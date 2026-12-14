@@ -13,7 +13,7 @@ def rate_limit_notice(silence_seconds: int) -> str:
     return (
         "Recebi muitas mensagens em sequência e pausei o atendimento automático por cerca de "
         f"{duration}, para não te responder fora de contexto. Suas mensagens ficaram guardadas. "
-        "Depois da pausa, é só escrever de novo; se preferir, peça para falar com um corretor, "
+        "Depois da pausa, é só escrever de novo; se preferir, peça para falar com um consultor, "
         "que continua o atendimento por aqui."
     )
 

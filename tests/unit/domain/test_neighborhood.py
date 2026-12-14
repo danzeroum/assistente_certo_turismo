@@ -44,8 +44,8 @@ def test_season_search_filters_strictly_by_neighborhood() -> None:
 def test_none_in_neighborhood_text() -> None:
     text = render.none_in_neighborhood("Riviera", ["Centro", "Indaiá"])
     assert text.startswith("Não encontrei opções disponíveis em Riviera para esse pedido.")
-    assert "tenho opções em Centro e Indaiá" in text and "corretor" in text
-    assert "corretor" in render.none_in_neighborhood("Riviera", [])
+    assert "tenho opções em Centro e Indaiá" in text and "consultor" in text
+    assert "consultor" in render.none_in_neighborhood("Riviera", [])
 
 
 async def test_engine_warns_instead_of_listing_another_neighborhood() -> None:

@@ -6,7 +6,7 @@
 <form method="post" action="/painel/avisos" class="cartao">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>Seu WhatsApp <input name="phone" value="{{ member.whatsapp_phone if member and member.whatsapp_phone else '' }}" placeholder="(11) 98888-7777"></label>
-  <p>Quero receber, neste número, mensagens do número da imobiliária com:</p>
+  <p>Quero receber, neste número, mensagens do número da agência com:</p>
   {% for value, label in purposes %}
   <label><input type="checkbox" name="{{ value }}" value="1" {% if value in granted %}checked{% endif %}> {{ label }}</label>
   {% endfor %}
@@ -15,9 +15,9 @@
   {% if is_gestor %}
   <h2>E-mail</h2>
   <label><input type="checkbox" name="weekly_email" value="1" {% if not member or not member.weekly_email_off_at %}checked{% endif %}>
-    Receber o resumo semanal por e-mail (só números da semana, sem dados de hóspedes)</label>
+    Receber o resumo semanal por e-mail (só números da semana, sem dados de viajantes)</label>
   {% endif %}
-  <p class="dica">Os avisos de passagem trazem o telefone e o pedido do hóspede, para você atender. Não use esse dado para outra finalidade.</p>
+  <p class="dica">Os avisos de passagem trazem o telefone e o pedido do viajante, para você atender. Não use esse dado para outra finalidade.</p>
   <button>Salvar</button>
 </form>
 {% endblock %}

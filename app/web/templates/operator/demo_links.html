@@ -3,7 +3,7 @@
 {% block title %}Links da demonstração{% endblock %}
 {% block content %}
 <header class="cabecalho"><div><h1>Links da demonstração para vendas</h1>
-<p class="dica">Quem tem o link conversa com a Imobiliária Maré Alta e a Pousada Recanto da Enseada (fictícias),
+<p class="dica">Quem tem o link conversa com a Agência Maré Alta e a Pousada Recanto da Enseada (fictícias),
   sem login e sem WhatsApp. Visitas duram 4 horas; revogar encerra as visitas abertas na hora.
   Conversas da demonstração são apagadas todo dia.</p></div></header>
 {% if new_link %}
@@ -17,7 +17,7 @@
 <form method="post" action="/operador/demo" class="cartao">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>Para quem é o link
-    <input name="label" maxlength="120" required placeholder="ex.: visita à Imobiliária Exemplo, 25/11"></label>
+    <input name="label" maxlength="120" required placeholder="ex.: visita à Agência Exemplo, 25/11"></label>
   <p class="dica">Só um rótulo para você reconhecer o link. Não escreva telefone nem e-mail.</p>
   <button>Criar link</button>
 </form>

@@ -1,0 +1,15 @@
+{% extends "_publico.html" %}
+{% block title %}Experimente o assistente · {{ agency }}{% endblock %}
+{% block content %}
+<article class="cartao texto">
+  <h1>Assistente virtual da {{ agency }}</h1>
+  <p>Página de demonstração. Clique no botão do chat, no canto da tela, e converse como um viajante:
+  peça um passeio, diga a data e quantas pessoas, pergunte o que está incluso ou peça para reservar.</p>
+  <p>As fichas dos passeios, os valores por pessoa e o total do grupo vêm do catálogo aprovado pela
+  agência. A disponibilidade, os horários e as condições climáticas são sempre confirmados por um
+  consultor, que assume a conversa pelo painel.</p>
+  <p class="dica">Sugestões: "Quero uma trilha com cachoeira", "dia 20/01 para 2 adultos e 1 criança",
+  "o primeiro inclui seguro?", "quero reservar o primeiro".</p>
+</article>
+<script src="/static/webchat.js" data-canal="{{ key }}" defer></script>
+{% endblock %}

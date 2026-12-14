@@ -254,7 +254,7 @@ async def _act(request: Request, ctx: TenantContext, booking_id: uuid.UUID, acti
     async with ctx.db() as session:
         allowed = await can_act(session, ctx, booking_id)
     if not allowed:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Essa visita é de outro corretor.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Essa visita é de outro consultor.")
     service = _visits(request)
     try:
         if action == "confirmar":
@@ -319,7 +319,7 @@ async def google_connect(request: Request, ctx: TenantCtx) -> Response:
     async with ctx.db() as session:
         mine = await _my_resource(session, ctx)
     if mine is None:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Só corretor conecta a própria agenda.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Só consultor conecta a própria agenda.")
     state = secrets.token_urlsafe(32)
     await request.app.state.redis.set(
         STATE_PREFIX + state, json.dumps({
@@ -356,10 +356,10 @@ async def google_disconnect(request: Request, ctx: TenantCtx) -> Response:
     try:
         resource_id = uuid.UUID(str(form.get("resource", "")))
     except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Corretor inválido.") from exc
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Consultor inválido.") from exc
     async with ctx.db() as session:
         mine = await _my_resource(session, ctx)
     if not ctx.is_manager and (mine is None or mine.id != resource_id):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Só o gestor desconecta outro corretor.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Só o gestor desconecta outro consultor.")
     await _sync(request).disconnect(ctx.tenant_id, resource_id, user_id=ctx.user_id)
     return redirect("/painel/agenda?aviso=google-saiu")

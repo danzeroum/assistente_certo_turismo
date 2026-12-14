@@ -14,7 +14,7 @@ from datetime import date
 from typing import Any, Final
 
 from app.adapters.llm import LLMResponse, LLMUnavailableError
-from app.domain.prompts import EXTRACTION_SCHEMA, WRITER_SCHEMA
+from app.domain.prompts import EXTRACTION_SCHEMA, TOUR_EXTRACTION_SYSTEM, WRITER_SCHEMA
 
 _TODAY: Final = re.compile(r"^Hoje: (\d{4}-\d{2}-\d{2})", re.MULTILINE)
 _LAST: Final = re.compile(
@@ -53,9 +53,9 @@ _CODE: Final = re.compile(r"\b([a-z]{2,}\d{1,4}(?:-[a-z0-9]{2,8})?)\b")
 
 _INTENT_WORDS: Final = (
     ("other_language", ("hello", "please", "house for", "available", "rent ", "booking")),
-    ("human", ("corretor", "atendente", "humano", "pessoa de verdade", "falar com alguem")),
+    ("human", ("corretor", "consultor", "agente de viagem", "atendente", "humano", "pessoa de verdade", "falar com alguem")),
     ("commercial_inquiry", ("colocar para alugar", "por para alugar", "alugar futuramente", "anunciar meu", "anunciar o meu", "vender minha casa", "vender meu apartamento", "quer vender", "quero vender", "vendem", "administram", "administracao de aluguel", "investir", "investimento", "rentabilidade")),
-    ("info", ("horario de atendimento", "que horas voces", "horario de funcionamento", "endereco da imobiliaria", "onde fica a imobiliaria", "onde voces ficam", "qual o endereco", "regioes voces atendem", "regiao voces atendem", "creci", "telefone da imobiliaria", "atendem em")),
+    ("info", ("horario de atendimento", "que horas voces", "horario de funcionamento", "endereco da imobiliaria", "endereco da agencia", "onde fica a agencia", "onde fica a imobiliaria", "onde voces ficam", "qual o endereco", "regioes voces atendem", "regiao voces atendem", "creci", "telefone da imobiliaria", "atendem em")),
     ("negotiate", ("desconto", "faz mais barato", "fazer mais barato", "abaixar", "abaixa o", "negociar", "faz por", "combinado com o dono")),
     ("payment", ("pix", "pagar", "pagamento", "boleto", "sinal", "cartao")),
     ("cancel", ("cancelar", "cancelamento", "desistir")),
@@ -91,6 +91,26 @@ _NEIGHBORHOODS: Final = (
 )  # fmt: skip
 """Bairros de Bertioga dos casos de teste; "bertioga" imita o modelo real, que anota a cidade
 como bairro (a busca ignora nome de município, D054)."""
+_TOUR_DATE: Final = re.compile(rf"(?:dia|data|em|para|pra|no)\s+(?:o\s+)?(?:dia\s+)?{_DATE}")
+"""Passeio (D106): uma data só ("dia 20/01", "para 15/02")."""
+_DESTINATIONS: Final = (
+    "ilhabela", "ubatuba", "paraty", "trindade", "sao sebastiao", "caraguatatuba", "bertioga",
+)  # fmt: skip
+"""Destinos dos catálogos de demonstração e do piloto (D106)."""
+_TOUR_CATEGORIES: Final = (
+    ("barco", ("barco", "escuna", "lancha", "nautico")),
+    ("trilha", ("trilha", "caminhada", "cachoeira")),
+    ("city_tour", ("city tour", "centro historico", "passeio pela cidade")),
+    ("transfer", ("transfer", "traslado", "translado", "aeroporto")),
+    ("pacote", ("pacote", "dias e", "hospedagem")),
+    ("aventura", ("mergulho", "rapel", "rafting", "4x4", "aventura", "canoagem", "caiaque")),
+    ("cultural", ("aldeia", "indigena", "cultural")),
+)  # fmt: skip
+_TOUR_INTENT_WORDS: Final = (
+    ("human", ("roteiro personalizado", "sob medida", "grupo grande", "excursao")),
+    ("choose", ("quero reservar", "reservar o", "reservar a", "quero fechar", "vamos fechar",
+                "garantir a vaga", "garantir vaga", "quero ir no", "quero ir na")),
+)  # fmt: skip
 _BEDROOMS: Final = re.compile(r"(\d{1,2})\s*(?:ou \d{1,2}\s*)?(?:quartos|dormitorios|dorms?)\b")
 
 
@@ -122,7 +142,7 @@ class FakeLLM:
         self.fail = fail
         self.writer_text = writer_text or (
             "Separei algumas opções que combinam com o seu pedido.",
-            "Se alguma chamar sua atenção, me diga qual que eu chamo um corretor.",
+            "Se alguma chamar sua atenção, me diga qual que eu chamo um consultor.",
         )
         self.calls: list[str] = []
 
@@ -140,7 +160,41 @@ class FakeLLM:
         if schema is not EXTRACTION_SCHEMA:
             raise LLMUnavailableError("esquema desconhecido pelo FakeLLM")
         self.calls.append("extraction")
-        return self._response(json.dumps(self._extract(user), ensure_ascii=False), user)
+        extracted = self._extract(user)
+        if system == TOUR_EXTRACTION_SYSTEM:
+            extracted = self._as_tour(extracted, user)
+        return self._response(json.dumps(extracted, ensure_ascii=False), user)
+
+    @staticmethod
+    def _as_tour(extracted: dict[str, Any], user: str) -> dict[str, Any]:
+        """Agência de turismo (D106): data única, destino, categoria e reserva = escolha."""
+        today_match = _TODAY.search(user)
+        today = date.fromisoformat(today_match.group(1)) if today_match else date.today()  # noqa: DTZ011
+        last = _LAST.search(user)
+        text = _fold(last.group(1) if last else "")
+        slots = dict(extracted["slots_update"])
+        if slots["check_in"] is None and (match := _TOUR_DATE.search(text)):
+            found = _next_date(int(match.group(1)), int(match.group(2)), match.group(3), today)
+            slots["check_in"] = found.isoformat() if found else None
+        slots["neighborhood"] = next(
+            (d.title() for d in _DESTINATIONS if re.search(rf"\b{d}\b", text)), None
+        )
+        slots["tour_category"] = next(
+            (c for c, words in _TOUR_CATEGORIES if any(w in text for w in words)), None
+        )
+        slots["property_type"], slots["bedrooms_min"], slots["required"] = None, None, []
+        if any(slots[k] for k in ("check_in", "guests", "neighborhood", "tour_category")):
+            slots["modality"] = "passeio"
+        intent = extracted["intent"]
+        for name, words in _TOUR_INTENT_WORDS:
+            if any(w in text for w in words):
+                intent = name
+                break
+        if intent in {"visit", "proposal"}:
+            intent = "choose"
+        if intent == "smalltalk" and any(slots[k] for k in ("check_in", "guests", "neighborhood")):
+            intent = "search"
+        return {**extracted, "intent": intent, "slots_update": slots}
 
     @staticmethod
     def _response(text: str, prompt: str) -> LLMResponse:
@@ -251,4 +305,5 @@ class FakeLLM:
             "sort_order": "price_asc"
             if "mais barat" in text
             else ("price_desc" if "mais car" in text else None),
+            "tour_category": None,
         }

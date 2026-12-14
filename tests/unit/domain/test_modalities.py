@@ -187,7 +187,7 @@ def test_unsupported_modality_is_refused_politely_without_handoff() -> None:
     assert "não temos opções de aluguel por temporada" in text
     assert "locação anual e venda" in text
     season = decide(ext(modality="venda"), ConversationState(), today=TODAY)
-    assert season.action is Action.UNSUPPORTED_MODALITY  # imobiliária só de temporada
+    assert season.action is Action.UNSUPPORTED_MODALITY  # agência só de temporada
     assert season.state.slots.modality is Modality.TEMPORADA
 
 
@@ -264,7 +264,7 @@ async def test_sale_and_rent_triggers_hand_off_instead_of_generic_reply(text: st
         "visit",
         "guarantee",
     }
-    assert result.text.startswith("Vou passar sua conversa para um corretor")
+    assert result.text.startswith("Vou passar sua conversa para um consultor")
 
 
 # --- Valor informado com tolerância de 10% (D053) -----------------------------------------
@@ -422,7 +422,7 @@ async def test_engine_rent_without_rentals_says_so_and_offers_broker() -> None:
         (Modality.VENDA,),
     )  # fmt: skip
     assert "não temos opções de locação anual" in rent.text
-    assert "corretor" in rent.text and "Valor de venda" not in rent.text
+    assert "consultor" in rent.text and "Valor de venda" not in rent.text
     assert rent.handoff is None
 
 

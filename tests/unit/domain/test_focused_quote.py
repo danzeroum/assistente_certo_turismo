@@ -285,7 +285,7 @@ def test_cotacao_com_datas_vencidas_avisa_disponibilidade_a_confirmar() -> None:
     stale = ctx(state, "quanto fica o AP265?")
     stale = replace(stale, data_fresh=False)
     result = ENGINE._focused_quote(stale, dec(Action.ASK, state, "AP265"))
-    assert result is not None and "Disponibilidade a confirmar com o corretor." in result.text
+    assert result is not None and "Disponibilidade a confirmar com o consultor." in result.text
     assert result.search is not None and result.search.data_stale
     fresh = run_quote(state, text="quanto fica o AP265?", code="AP265")
     assert fresh is not None and "Disponibilidade a confirmar" not in fresh.text

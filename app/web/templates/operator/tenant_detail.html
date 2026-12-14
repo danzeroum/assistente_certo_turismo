@@ -50,7 +50,7 @@
     <label>E-mail <input name="email" type="email" required autocomplete="off"></label>
     <div class="acoes"><button class="secundario">Enviar convite</button></div>
   </form>
-  <p class="dica">Mesmo e-mail: reenvia o convite. E-mail novo: convida esse gestor e cancela o convite pendente anterior. Gestor que já ativou a conta continua; quem tira pessoas da equipe é a imobiliária, em Equipe.</p></section>
+  <p class="dica">Mesmo e-mail: reenvia o convite. E-mail novo: convida esse gestor e cancela o convite pendente anterior. Gestor que já ativou a conta continua; quem tira pessoas da equipe é a agência, em Equipe.</p></section>
 
 <section class="cartao" aria-labelledby="h-numero"><h2 id="h-numero">Número do WhatsApp</h2>
   {% if number %}
@@ -65,7 +65,7 @@
         data-confirmar="Desconectar o número {{ number.display_phone }}?" data-confirmar-detalhe="O assistente para de receber mensagens por ele na hora. Catálogo, equipe, conversas e passagens continuam." data-confirmar-botao="Desconectar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Motivo (fica na trilha, sem dados pessoais) <input name="motivo" required minlength="5" maxlength="300" placeholder="fim do teste com o chip; vai ligar o número oficial"></label>
-    <label class="opcao"><input type="checkbox" name="suspender"> Também suspender a imobiliária (não fechou contrato)</label>
+    <label class="opcao"><input type="checkbox" name="suspender"> Também suspender a agência (não fechou contrato)</label>
     <div class="acoes"><button class="perigo">Desconectar número</button></div>
   </form>
   <details>
@@ -83,27 +83,27 @@
 
 <section class="cartao" aria-labelledby="h-situacao"><h2 id="h-situacao">{% if t.status == "archived" %}Desarquivar{% elif t.status == "suspended" %}Reativar{% else %}Suspender{% endif %}</h2>
   {% if t.status == "archived" %}
-  <p class="dica">Arquivada{% if archived_at %} desde {{ archived_at }}{% endif %}: fora da lista de ativas, sem atender, sem avisos e com o painel só para consulta. Todo o histórico segue guardado. Desarquivar devolve a imobiliária como suspensa; depois é só reativar.</p>
+  <p class="dica">Arquivada{% if archived_at %} desde {{ archived_at }}{% endif %}: fora da lista de ativas, sem atender, sem avisos e com o painel só para consulta. Todo o histórico segue guardado. Desarquivar devolve a agência como suspensa; depois é só reativar.</p>
   <form method="post" action="/operador/imobiliarias/{{ t.id }}/desarquivar">
   {% elif t.status == "suspended" %}
   <p class="dica">Volta a atender se estava atendendo; se ainda estava na implantação, volta em modo sombra (ou à implantação, se ainda faltar planilha aprovada ou número).</p>
   <form method="post" action="/operador/imobiliarias/{{ t.id }}/reativar">
   {% else %}
-  <p class="dica">Suspensa, o assistente não responde ao público (as mensagens continuam guardadas), nenhum aviso de escalonamento sai e o painel da imobiliária fica só para consulta.</p>
+  <p class="dica">Suspensa, o assistente não responde ao público (as mensagens continuam guardadas), nenhum aviso de escalonamento sai e o painel da agência fica só para consulta.</p>
   <form method="post" action="/operador/imobiliarias/{{ t.id }}/suspender"
         data-confirmar="Suspender {{ t.name }}?" data-confirmar-detalhe="O assistente para de responder na hora." data-confirmar-botao="Suspender">
   {% endif %}
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>Motivo (fica na trilha da imobiliária, sem dados pessoais) <input name="motivo" required minlength="5" maxlength="300"></label>
+    <label>Motivo (fica na trilha da agência, sem dados pessoais) <input name="motivo" required minlength="5" maxlength="300"></label>
     <div class="acoes"><button class="{{ '' if t.status in ('suspended', 'archived') else 'perigo' }}">{% if t.status == "archived" %}Desarquivar{% elif t.status == "suspended" %}Reativar{% else %}Suspender{% endif %}</button></div>
   </form></section>
 {% if t.status == "suspended" %}
 <section class="cartao" aria-labelledby="h-arquivar"><h2 id="h-arquivar">Arquivar</h2>
-  <p class="dica">Para contrato encerrado: a imobiliária sai da lista de ativas da Saúde (continua em “Suspensas e arquivadas”). Nada é apagado; mensagens, trilha e dados seguem guardados e o assistente continua parado.</p>
+  <p class="dica">Para contrato encerrado: a agência sai da lista de ativas da Saúde (continua em “Suspensas e arquivadas”). Nada é apagado; mensagens, trilha e dados seguem guardados e o assistente continua parado.</p>
   <form method="post" action="/operador/imobiliarias/{{ t.id }}/arquivar"
         data-confirmar="Arquivar {{ t.name }}?" data-confirmar-detalhe="Ela sai da lista de ativas. Dá para desarquivar depois." data-confirmar-botao="Arquivar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>Motivo (fica na trilha da imobiliária, sem dados pessoais) <input name="motivo" required minlength="5" maxlength="300"></label>
+    <label>Motivo (fica na trilha da agência, sem dados pessoais) <input name="motivo" required minlength="5" maxlength="300"></label>
     <div class="acoes"><button class="secundario">Arquivar</button></div>
   </form></section>
 {% endif %}

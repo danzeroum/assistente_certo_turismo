@@ -106,7 +106,7 @@ async def test_visit_request_offers_slots_instead_of_handoff_then_holds_the_choi
     chat = Chat([extraction("visit", refers_to="LT02")])
     offered = await _say(chat, agenda, "Quero visitar o LT02")
     assert offered.handoff is None and "1) qua 09/12 às 10h30" in offered.text
-    assert "A visita só vale depois da confirmação do corretor." in offered.text
+    assert "A visita só vale depois da confirmação do consultor." in offered.text
     assert len(chat.state.offered_slots) == 3 and chat.state.offered_property == "LT02"
     held = await _say(chat, agenda, "2")
     assert held.llm_calls == []  # escolha lida sem IA
