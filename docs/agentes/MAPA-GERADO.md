@@ -143,6 +143,7 @@
 | `app/domain/simulation.py` | Simulador comercial do operador (`/operador/simulador`): regras puras, sem I/O. |
 | `app/domain/state.py` | Estado da conversa (`conversation.state_json`, SPEC seção 6) e mescla da extração. |
 | `app/domain/tenant_admin.py` | Gestão de imobiliárias pelo operador (D084): regras puras, sem I/O. |
+| `app/domain/tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108). Puro, sem I/O. |
 | `app/domain/tours.py` | Busca de passeios, pacotes e roteiros (D106). Puro, sem I/O. |
 | `app/domain/trace.py` | Regras do rastreio (área do operador), sem I/O: rótulos, grupos, filtros, resumos e CSV. |
 | `app/domain/validator.py` | Validador do texto livre escrito pelo LLM (SPEC, seção 7, item 3). Puro, sem I/O. |
@@ -495,6 +496,7 @@
 | `tests/unit/domain/test_telegram_polish.py` | D062: fotos/link do imóvel em foco sem IA, `/start` do Telegram sem IA e sem mexer no |
 | `tests/unit/domain/test_tenant_admin.py` | Regras puras da gestão de imobiliárias pelo operador (D084). |
 | `tests/unit/domain/test_tour_chat.py` | Conversa de turismo no motor real (FakeLLM), sem banco (D106). |
+| `tests/unit/domain/test_tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108): assunto pelo código, resposta |
 | `tests/unit/domain/test_tours.py` | Busca de passeios (D106): destino, categoria, grupo, valor e ordem — tudo do cadastro. |
 | `tests/unit/domain/test_validator.py` | Validador do texto livre do LLM (SPEC, seção 7, item 3). |
 | `tests/unit/domain/test_visit_chat.py` | Agenda de visitas na conversa (D085, etapa 3): escolha do cliente lida sem IA, oferta, |
@@ -667,6 +669,7 @@
 | `tests/golden/test_golden.py` | Conjunto de ouro: FakeLLM determinístico (`make golden`) ou LLM real (`make golden-live`). |
 | `tests/golden/cases/adversarios.yaml` | casos do conjunto de ouro (YAML) |
 | `tests/golden/cases/fluxos.yaml` | casos do conjunto de ouro (YAML) |
+| `tests/golden/cases/turismo.yaml` | casos do conjunto de ouro (YAML) |
 
 ### `tests/load/`
 

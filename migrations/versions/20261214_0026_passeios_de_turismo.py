@@ -3,7 +3,8 @@
 - Modalidade nova `passeio` em `tenant.modalities` e `property.modalities` (as checagens de
   modalidade são recriadas com o valor novo).
 - Colunas do passeio em `property`, todas opcionais: `meeting_point` (ponto de encontro),
-  `tour_category`, `duration`, `price_per_person_cents`, `includes` e `requirements`. O destino
+  `tour_category`, `duration`, `price_per_person_cents`, `includes` e `requirements`; e, para
+  as respostas sobre os passeios (D108), `tour_level`, `highlights` e `children_info`. O destino
   usa `neighborhood` e as vagas máximas usam `max_guests` (D106).
 - Passeio sem preço por pessoa é recusado pelo banco (`tour_has_price`), como venda e locação.
 - RLS: nenhuma tabela nova; `property` segue com ENABLE + FORCE e a política de sempre.
@@ -40,6 +41,10 @@ TOUR_CHECKS = {
         "('barco', 'trilha', 'city_tour', 'transfer', 'pacote', 'aventura', 'cultural')"
     ),
     "tour_price_non_negative": "coalesce(price_per_person_cents, 0) >= 0",
+    "tour_level": (
+        "tour_level IS NULL OR tour_level IN "
+        "('facil', 'facil_moderado', 'moderado', 'intermediario_dificil', 'dificil')"
+    ),
 }
 NO_TOURS_LEFT = """
 DO $$
@@ -67,6 +72,9 @@ def upgrade() -> None:
     op.add_column("property", sa.Column("price_per_person_cents", sa.BigInteger(), nullable=True))
     op.add_column("property", sa.Column("includes", sa.Text(), nullable=True))
     op.add_column("property", sa.Column("requirements", sa.Text(), nullable=True))
+    op.add_column("property", sa.Column("tour_level", sa.String(length=30), nullable=True))
+    op.add_column("property", sa.Column("highlights", sa.Text(), nullable=True))
+    op.add_column("property", sa.Column("children_info", sa.Text(), nullable=True))
     for name, check in TOUR_CHECKS.items():
         op.create_check_constraint(op.f(f"ck_property_{name}"), "property", check)
 
@@ -76,8 +84,8 @@ def downgrade() -> None:
     for name in TOUR_CHECKS:
         op.drop_constraint(op.f(f"ck_property_{name}"), "property", type_="check")
     for column in (
-        "requirements", "includes", "price_per_person_cents", "duration", "tour_category",
-        "meeting_point",
+        "children_info", "highlights", "tour_level", "requirements", "includes",
+        "price_per_person_cents", "duration", "tour_category", "meeting_point",
     ):  # fmt: skip
         op.drop_column("property", column)
     _replace_modalities(OLD_MODALITIES)

@@ -13,7 +13,14 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Final
 
-from app.domain.catalog import PropertyType, parse_property_type, parse_tour_category, postal_code
+from app.domain.catalog import (
+    PropertyType,
+    TourLevel,
+    parse_property_type,
+    parse_tour_category,
+    parse_tour_level,
+    postal_code,
+)
 from app.domain.modality import DEFAULT_MODALITIES, InvalidModalityError, Modality, parse_list
 from app.importer.cells import (
     CellError,
@@ -200,16 +207,19 @@ def _tours(
         elif code is not None:
             seen[code] = raw.number
         category = _tour_category(row, values)
+        level = _tour_level(row, values)
         if row.failed or code is None:
             continue
         if values["ativo"] is False:
             issues.warning(PASSEIOS.name, f"{code}: inativo, não será oferecido", raw.number)
             continue
-        found[code] = (_tour_data(code, values, category), raw.number)
+        found[code] = (_tour_data(code, values, category, level), raw.number)
     return found, set(seen)
 
 
-def _tour_data(code: str, values: dict[str, object], category: object) -> PropertyData:
+def _tour_data(
+    code: str, values: dict[str, object], category: object, level: TourLevel | None
+) -> PropertyData:
     return PropertyData(
         code=code, title=str(values["titulo"]), neighborhood=_opt_str(values["destino"]),
         photos_url=_opt_str(values["link_fotos"]), max_guests=_opt_int(values["vagas_maximas"]),
@@ -221,7 +231,21 @@ def _tour_data(code: str, values: dict[str, object], category: object) -> Proper
         duration=_opt_str(values["duracao"]),
         price_per_person_cents=_opt_int(values["preco_por_pessoa"]),
         includes=_opt_str(values["inclui"]), requirements=_opt_str(values["requisitos"]),
+        tour_level=level, highlights=_opt_str(values["destaques"]),
+        children_info=_opt_str(values["criancas"]),
     )  # fmt: skip
+
+
+def _tour_level(row: _Row, values: dict[str, object]) -> TourLevel | None:
+    text = _opt_str(values["nivel"])
+    if text is None:
+        return None
+    level = parse_tour_level(text)
+    if level is None:
+        row._fail(
+            "nivel", "use Fácil, Fácil a moderado, Moderado, Intermediário a difícil ou Difícil"
+        )
+    return level
 
 
 def _tour_category(row: _Row, values: dict[str, object]) -> str | None:

@@ -1,0 +1,278 @@
+"""Perguntas sobre os passeios respondidas pelo catálogo (D108). Puro, sem I/O.
+
+O viajante conversa antes de decidir: "que passeios vocês têm?", "qual é o mais leve?", "dá pra
+levar criança?", "quais os cuidados?", "o que a gente vai encontrar lá?", "qual você recomenda?".
+O código reconhece o assunto no texto (como `cues.py`, D080) e monta a resposta com os campos da
+planilha (nível, destaques, crianças, requisitos). A IA não escreve nenhum fato e não "acha"
+nada: o que a agência não informou fica de fora, e a resposta diz que o consultor orienta.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Final
+
+from app.domain.catalog import (
+    TOUR_CATEGORY_LABELS,
+    TOUR_LEVEL_LABELS,
+    TOUR_LEVEL_ORDER,
+    PropertyData,
+    TourCategory,
+    TourLevel,
+)
+from app.domain.cues import fold
+
+
+class TourTopic(StrEnum):
+    TIPOS = "tipos"  # que passeios existem
+    MAIS_LEVE = "mais_leve"  # o mais fácil/tranquilo; idosos, sem preparo
+    CRIANCAS = "criancas"  # criança pode ir, é indicado
+    CUIDADOS = "cuidados"  # atenção, o que levar, riscos, exigências
+    DESTAQUES = "destaques"  # o que vai encontrar/ver
+    RECOMENDACAO = "recomendacao"  # qual recomenda/indica
+
+
+# A ordem conta: o assunto mais específico primeiro ("qual recomenda para criança?" é criança).
+_PATTERNS: Final = (
+    (TourTopic.CRIANCAS, re.compile(
+        r"\b(?:crianca|criancas|crianca?s? pequen|filh[oa]s?|bebes?|nenem|infantil|kids)\b")),
+    (TourTopic.MAIS_LEVE, re.compile(
+        r"\bmais (?:leve|leves|facil|faceis|tranquil\w*|suave|calm\w*|light)\b"
+        r"|\bmenos (?:pesad\w*|puxad\w*|cansativ\w*|dificil|esforco)\b"
+        r"|\b(?:pouco|sem) preparo\b|\bsedentari\w*|\bidos[oa]s?\b|\bterceira idade\b"
+        r"|\bnivel (?:mais )?facil\b|\bpasseio (?:leve|facil|tranquilo)\b|\baguent\w*")),
+    (TourTopic.CUIDADOS, re.compile(
+        r"\bcuidados?\b|\batenc(?:ao|oes)\b|\bo que (?:eu |a gente )?(?:levar|precis\w* levar|"
+        r"devo levar|tenho que levar)\b|\b(?:preciso|precisa|precisamos) levar\b|\bperig\w*"
+        r"|\barrisc\w*|\b(?:precis\w*|devo|devemos) saber\b|\brestric\w*|\bexigenc\w*"
+        r"|\bpreparo fisico\b|\b(?:e|eh) seguro\b|\bprecis\w* (?:ter )?experiencia\b"
+        r"|\bprecis\w* saber nadar\b")),
+    (TourTopic.DESTAQUES, re.compile(
+        r"\bo que (?:a gente |nos |eu |voces? )?(?:vai|vamos|vou|da pra|consegue) "
+        r"(?:encontrar|ver|conhecer|fazer)\b|\bo que tem (?:la|no|na|nesse|nessa|de bonito)\b"
+        r"|\bcomo (?:e|eh|funciona) (?:o|a|os|as|esse|essa|esses|essas) \w+"
+        r"|\bcomo (?:e|eh|funciona)\s*\??\s*$"
+        r"|\b(?:me )?(?:conta|fala|explica) (?:mais|um pouco)\b|\bdestaques?\b|\batrativos?\b"
+        r"|\btem (?:algum|alguma) (?:passeio|trilha|lugar|opcao) (?:com|que tem|pra|para)\b")),
+    (TourTopic.TIPOS, re.compile(
+        r"\b(?:que|quais|qual) (?:tipos? de |sao os |as opcoes de |opcoes de )?passeios?\b"
+        r"(?! (?:e|eh) o mais| mais)|\bquais (?:sao )?(?:as )?opcoes\b|\bque opcoes\b"
+        r"|\bo que voces? (?:tem|oferecem|fazem)\b|\blista de passeios\b"
+        r"|\bpasseios? (?:voces|que voces) (?:tem|oferecem|fazem)\b")),
+    (TourTopic.RECOMENDACAO, re.compile(
+        r"\b(?:recomend\w*|indic\w*|suger\w*|sugest\w*)\b|\bqual (?:e |eh )?o melhor\b"
+        r"|\bqual (?:vale|compensa) mais\b|\bqual escolher\b|\bnao sei qual\b"
+        r"|\bo que (?:voce|vc) acha\b")),
+)  # fmt: skip
+
+_DEICTIC: Final = re.compile(r"\b(?:ness[ea]|nest[ea]|ess[ea]|est[ea]|dess[ea]|dest[ea]|nele|"
+                             r"nela|dele|dela|la|ali|nesse passeio)\b")  # fmt: skip
+_TITLE_STOP: Final = frozenset({
+    "trilha", "trilhas", "passeio", "passeios", "cachoeira", "cachoeiras", "praia", "praias",
+    "tour", "city", "centro", "volta", "dias", "agua", "ilha", "ilhas", "pela", "pelas", "pelo",
+    "para", "com", "historico", "indigena", "ida",
+})  # fmt: skip
+_NON_WORD: Final = re.compile(r"[^a-z0-9]+")
+MAX_NAMED: Final = 3
+MAX_SHARED_WORD: Final = 2
+"""Palavra do título que aparece em até dois passeios ainda identifica ("Elefante")."""
+MIN_NAME_WORD: Final = 4
+
+
+@dataclass(frozen=True)
+class TopicAnswer:
+    text: str
+    codes: tuple[str, ...]
+    """Passeios citados (fatos do catálogo; o conjunto de ouro confere contra estes)."""
+
+
+def topic_in_text(text: str) -> TourTopic | None:
+    folded = fold(text)
+    for topic, pattern in _PATTERNS:
+        if pattern.search(folded):
+            return topic
+    return None
+
+
+def points_back(text: str) -> bool:
+    """ "Nesse passeio", "lá", "dele": fala do passeio em foco da conversa."""
+    return bool(_DEICTIC.search(fold(text)))
+
+
+def _words(text: str) -> list[str]:
+    return [w for w in _NON_WORD.split(fold(text).replace("'", "")) if w]
+
+
+def tours_named(text: str, tours: Sequence[PropertyData]) -> list[PropertyData]:
+    """Passeios citados pelo nome ("na canoagem", "a aldeia", "Torre 47"). Só palavras do título
+    que distinguem até dois passeios contam ("Elefante" devolve as duas versões)."""
+    words = set(_words(text))
+    counts = Counter(w for t in tours for w in set(_words(t.title)))
+    found = []
+    for tour in tours:
+        own = {
+            w for w in _words(tour.title) if w not in _TITLE_STOP and counts[w] <= MAX_SHARED_WORD
+        }
+        if any(w in words for w in own if len(w) >= MIN_NAME_WORD or w.isdigit()):
+            found.append(tour)
+    return found if len(found) <= MAX_NAMED else []
+
+
+def answer(
+    topic: TourTopic, tours: Sequence[PropertyData], focus: Sequence[PropertyData] = ()
+) -> TopicAnswer:
+    """Resposta montada do catálogo. `focus`: passeios de que o viajante fala; vazio = todos."""
+    scope = list(focus) or sorted(tours, key=_by_level)
+    builders = {
+        TourTopic.TIPOS: _overview, TourTopic.MAIS_LEVE: _lightest,
+        TourTopic.CRIANCAS: _children, TourTopic.CUIDADOS: _care,
+        TourTopic.DESTAQUES: _highlights, TourTopic.RECOMENDACAO: _recommend,
+    }  # fmt: skip
+    text, cited = builders[topic](scope, bool(focus))
+    return TopicAnswer(text, tuple(t.code for t in cited))
+
+
+# --- Montagem ---------------------------------------------------------------------------------
+
+ASK_DATE: Final = "Para ver valores, me diga a data e quantas pessoas vão."
+CONSULTANT_GUIDES: Final = "Um consultor pode orientar vocês: é só pedir."
+_GROUPS: Final = (
+    ("Cultura e tradição", (TourCategory.CULTURAL,)),
+    ("Na água", (TourCategory.BARCO, TourCategory.AVENTURA)),
+)
+
+
+def _by_level(tour: PropertyData) -> tuple[int, str]:
+    rank = TOUR_LEVEL_ORDER[tour.tour_level] if tour.tour_level else len(TOUR_LEVEL_ORDER)
+    return rank, tour.code
+
+
+def _name(tour: PropertyData) -> str:
+    return f"*{tour.title}* ({tour.code})"
+
+
+def _level(tour: PropertyData) -> str | None:
+    return f"nível {TOUR_LEVEL_LABELS[tour.tour_level].lower()}" if tour.tour_level else None
+
+
+def _lower_first(text: str) -> str:
+    return text[:1].lower() + text[1:]
+
+
+def _line(tour: PropertyData, *details: str | None) -> str:
+    shown = [d for d in details if d]
+    return f"• {_name(tour)}" + (f": {' · '.join(shown)}" if shown else "")
+
+
+def _block(intro: str, lines: Sequence[str], *closing: str) -> str:
+    return "\n\n".join([intro, "\n".join(lines), *closing])
+
+
+_Built = tuple[str, list[PropertyData]]
+
+
+def _overview(scope: list[PropertyData], _focused: bool) -> _Built:
+    lines = [
+        _line(t, TOUR_CATEGORY_LABELS[t.tour_category] if t.tour_category else None, _level(t),
+              t.duration)
+        for t in scope
+    ]  # fmt: skip
+    intro = "Estes são os passeios que temos hoje:" if len(scope) > 1 else "Este é o passeio:"
+    closing = "Posso contar qual é o mais leve, o que vocês vão encontrar e os cuidados de cada um."
+    return _block(intro, lines, closing, ASK_DATE), scope
+
+
+def _lightest(scope: list[PropertyData], focused: bool) -> _Built:
+    leveled = [t for t in scope if t.tour_level]
+    if not leveled:
+        return (
+            "A agência ainda não informou o nível de esforço desses passeios, então prefiro não "
+            f"arriscar. {CONSULTANT_GUIDES}"
+        ), []
+    if focused:
+        lines = [_line(t, _level(t), t.requirements) for t in leveled]
+        return _block("Pelo que a agência informou:", lines, ASK_DATE), leveled
+    lightest = min(TOUR_LEVEL_ORDER[t.tour_level] for t in leveled if t.tour_level)
+    chosen = [t for t in leveled if t.tour_level and TOUR_LEVEL_ORDER[t.tour_level] == lightest]
+    lines = [_line(t, _level(t), t.requirements) for t in chosen]
+    intro = "Pelo nível informado pela agência, os mais leves são:"
+    if len(chosen) == 1:
+        intro = "Pelo nível informado pela agência, o mais leve é:"
+    return _block(intro, lines, ASK_DATE), chosen
+
+
+def _children(scope: list[PropertyData], focused: bool) -> _Built:
+    informed = [t for t in scope if t.children_info]
+    lines = [_line(t, t.children_info) for t in informed]
+    missing = [t for t in scope if not t.children_info]
+    if not informed:
+        text = (
+            "A agência ainda não informou a orientação para crianças "
+            + ("nesse passeio" if len(scope) == 1 else "nesses passeios")
+            + ", e eu não quero arriscar. O consultor confirma a idade mínima antes da reserva."
+        )
+        light = [t for t in scope if t.tour_level in {TourLevel.FACIL, TourLevel.FACIL_MODERADO}]
+        leveled = [t for t in scope if t.tour_level]
+        if focused and leveled:
+            text += "\n\n" + "\n".join(_line(t, _level(t), t.requirements) for t in leveled)
+            return text, leveled
+        if light and not focused:
+            names = ", ".join(_name(t) for t in light)
+            text += f"\n\nSe ajudar, os de nível mais leve são: {names}."
+        return text, light if not focused else []
+    closing = []
+    if missing:
+        closing.append("Nos demais, o consultor confirma antes da reserva.")
+    return _block("Sobre crianças, pelo que a agência informou:", lines, *closing), informed
+
+
+def _care(scope: list[PropertyData], _focused: bool) -> _Built:
+    noted = [t for t in scope if t.requirements]
+    if not noted:
+        return f"A agência não cadastrou cuidados específicos. {CONSULTANT_GUIDES}", []
+    lines = [_line(t, _level(t), t.requirements) for t in noted]
+    closing = "Em todos, a saída depende das condições do tempo e da confirmação do consultor."
+    return _block("Pontos de atenção, pelo que a agência informou:", lines, closing), noted
+
+
+def _highlights(scope: list[PropertyData], focused: bool) -> _Built:
+    if focused:  # passeio citado: o que houver no cadastro, mesmo sem destaques
+        lines = [
+            _line(t, _level(t), t.duration, t.highlights,
+                  f"inclui {_lower_first(t.includes)}" if t.includes else None)
+            for t in scope
+        ]  # fmt: skip
+        return _block("Pelo que a agência informou:", lines, ASK_DATE), scope
+    described = [t for t in scope if t.highlights]
+    if not described:
+        return (
+            "A agência ainda não descreveu o que se encontra "
+            + ("nesse passeio" if len(scope) == 1 else "nesses passeios")
+            + f". {CONSULTANT_GUIDES}"
+        ), []
+    lines = [_line(t, t.highlights) for t in described]
+    return _block("O que vocês vão encontrar:", lines, ASK_DATE), described
+
+
+def _recommend(scope: list[PropertyData], focused: bool) -> _Built:
+    if focused:
+        lines = [_line(t, _level(t), t.highlights, t.requirements) for t in scope]
+        return _block("Pelo que a agência informou:", lines, ASK_DATE), scope
+    light = [t for t in scope if t.tour_level in {TourLevel.FACIL, TourLevel.FACIL_MODERADO}]
+    hard = [
+        t for t in scope if t.tour_level in {TourLevel.INTERMEDIARIO_DIFICIL, TourLevel.DIFICIL}
+    ]
+    groups = [("Para ir com calma", light), ("Para quem tem mais preparo", hard)]
+    groups += [(label, [t for t in scope if t.tour_category in cats]) for label, cats in _GROUPS]
+    lines = [f"• {label}: {', '.join(_name(t) for t in tours)}" for label, tours in groups if tours]
+    if not lines:
+        return _overview(scope, False)
+    order = {t.code: t for _, tours in groups for t in tours}
+    cited = list(order.values())
+    intro = "Depende do que vocês procuram. Pelo cadastro da agência:"
+    closing = "Me conte quem vai (idades e preparo) e a data, que eu mostro os valores."
+    return _block(intro, lines, closing), cited

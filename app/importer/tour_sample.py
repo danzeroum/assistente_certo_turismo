@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from app.domain.catalog import TourCategory
+from app.domain.catalog import TourCategory, TourLevel
 from app.domain.modality import Modality
 from app.importer.model import PropertyData, WorkbookData
 
@@ -23,7 +23,7 @@ _C = TourCategory
 _ROWS: Final[tuple[tuple[object, ...], ...]] = (
     ("ILHA01", "Escuna Volta à Ilha", "Ilhabela", "Píer da Vila, Ilhabela", _C.BARCO,
      "6 horas", 180, 40, "Paradas para banho em 3 praias, frutas e água a bordo",
-     "Crianças até 5 anos não pagam; levar protetor solar"),
+     "Levar protetor solar"),
     ("ILHA02", "Trilha da Cachoeira Escondida", "Ilhabela", "Portaria do Parque Estadual, "
      "Ilhabela", _C.TRILHA, "4 horas", 90, 12, "Guia credenciado e seguro aventura",
      "A partir de 10 anos; esforço moderado; tênis fechado"),
@@ -47,9 +47,25 @@ _ROWS: Final[tuple[tuple[object, ...], ...]] = (
 )  # fmt: skip
 
 
+# D108: nível, o que o viajante vai encontrar e orientação para crianças (fictícios).
+_L = TourLevel
+_EXTRAS: Final[dict[str, tuple[TourLevel, str, str]]] = {
+    "ILHA01": (_L.FACIL, "Três praias de água calma com paradas para banho",
+               "Indicado para famílias; crianças até 5 anos não pagam"),
+    "ILHA02": (_L.MODERADO, "Cachoeira com poço para banho no meio da mata", "A partir de 10 anos"),
+    "UBA01": (_L.MODERADO, "Peixes coloridos e água clara na Ilha Anchieta",
+              "A partir de 8 anos, sabendo nadar"),
+    "UBA02": (_L.DIFICIL, "Sete praias desertas e mirantes da costa", "A partir de 14 anos"),
+    "PTY01": (_L.FACIL, "Ilhas e praias da baía de Paraty", "Livre para todas as idades"),
+    "PTY02": (_L.FACIL, "Casarões coloniais, igrejas e um alambique",
+              "Livre; carrinho de bebê não é indicado nas ruas de pedra"),
+}  # fmt: skip
+
+
 def _tour(row: tuple[object, ...]) -> PropertyData:
     (code, title, destination, meeting, category, duration, price, seats, includes,
      requirements) = row  # fmt: skip
+    code = str(code)
     return PropertyData(
         code=str(code), title=str(title), neighborhood=str(destination),
         photos_url=f"{PHOTOS_BASE}/{str(code).lower()}", max_guests=int(str(seats)),
@@ -60,6 +76,9 @@ def _tour(row: tuple[object, ...]) -> PropertyData:
         tour_category=category,  # type: ignore[arg-type]
         duration=str(duration), price_per_person_cents=int(str(price)) * 100,
         includes=str(includes), requirements=str(requirements),
+        tour_level=_EXTRAS[code][0] if code in _EXTRAS else None,
+        highlights=_EXTRAS[code][1] if code in _EXTRAS else None,
+        children_info=_EXTRAS[code][2] if code in _EXTRAS else None,
     )  # fmt: skip
 
 

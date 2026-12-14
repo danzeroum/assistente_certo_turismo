@@ -19,7 +19,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.worksheet import Worksheet
 
-from app.domain.catalog import TOUR_CATEGORY_LABELS, TYPE_LABELS
+from app.domain.catalog import TOUR_CATEGORY_LABELS, TOUR_LEVEL_LABELS, TYPE_LABELS
 from app.domain.modality import LABELS, Modality
 from app.importer.model import Issue, RawRow, Severity, WorkbookData
 from app.importer.schema import (
@@ -183,7 +183,8 @@ def _fill(wb: Workbook, data: WorkbookData | None) -> None:
                 p.code, p.title, p.neighborhood, p.meeting_point,
                 TOUR_CATEGORY_LABELS[p.tour_category] if p.tour_category else None,
                 p.duration, _reais(p.price_per_person_cents), p.max_guests, p.includes,
-                p.requirements, p.photos_url, "Sim",
+                p.requirements, TOUR_LEVEL_LABELS[p.tour_level] if p.tour_level else None,
+                p.highlights, p.children_info, p.photos_url, "Sim",
             ]
             for p in tours
     ])  # fmt: skip

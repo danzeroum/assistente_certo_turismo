@@ -47,7 +47,10 @@ Uma linha por passeio. Basta a aba `Passeios` (a aba `Imoveis` fica opcional).
 | `preco_por_pessoa` | reais | sim | ficha e total do grupo (centavos no banco) |
 | `vagas_maximas` | inteiro ≥ 1 | não | grupo maior não é oferecido |
 | `inclui` | texto | não | ficha |
-| `requisitos` | texto | não | ficha (idade, nível de esforço, o que levar) |
+| `requisitos` | texto | não | ficha e "cuidados" (percurso, o que levar) |
+| `nivel` | Fácil, Fácil a moderado, Moderado, Intermediário a difícil, Difícil | não | ficha, "qual o mais leve" e recomendação por perfil (D108) |
+| `destaques` | texto (até 300) | não | ficha e "o que vou encontrar" (D108) |
+| `criancas` | texto (até 200) | não | ficha e "pode levar criança?" (D108); vazio = o consultor orienta |
 | `link_fotos` | https | não | ficha |
 | `ativo` | Sim/Não | não (vazio = Sim) | "Não" fica fora, com aviso |
 
@@ -72,6 +75,28 @@ texto aprovado e nunca inventa regra.
    botão Assumir, desfecho e "Devolver para a IA". Silêncio após assumir
    (`human_takeover_minutes`) e `PARAR` (opt-out) como no SPEC.
 5. **Fora do escopo** (emprego, receita…): resposta fixa dizendo que atende turismo.
+
+### 4.1 Perguntas sobre os passeios (D108)
+
+Antes de dar data e pessoas, o viajante costuma perguntar sobre os passeios. O código detecta o
+assunto (`app/domain/tour_topics.py`, regex sobre o texto sem acento) e responde por template,
+**só com o que a agência cadastrou**, sem preço (valores só na ficha, com data e pessoas):
+
+| Assunto | Exemplos | Resposta |
+|---|---|---|
+| `tipos` | "que tipo de passeio vocês têm?" | lista: título, código, categoria, nível, duração |
+| `mais_leve` | "qual o mais leve?", "minha mãe aguenta?" | passeios de menor `nivel`, com `requisitos` |
+| `criancas` | "dá pra levar criança?" | coluna `criancas`; vazia = "a agência ainda não informou", o consultor confirma |
+| `cuidados` | "é perigoso?", "o que levar?", "precisa saber nadar?" | `nivel` + `requisitos` + aviso de tempo |
+| `destaques` | "o que vou encontrar?", "como é a aldeia?" | `destaques` (ou `inclui`) |
+| `recomendacao` | "qual você recomenda?" | grupos por perfil: com calma, mais preparo, cultura, na água |
+
+- O passeio em foco vem do código citado, do nome ("a canoagem", "Torre 47") ou de "esse"
+  depois de uma resposta. "Quero reservar a canoagem" passa ao consultor com o passeio marcado.
+- Pedidos de pessoa, desconto, pagamento, reclamação e roteiro personalizado continuam indo ao
+  consultor, mesmo falando de criança ou de um passeio.
+- O número de pessoas dito junto é guardado; data dita junto vira busca normal.
+- Conjunto de ouro: `tests/golden/cases/turismo.yaml` (`catalog: kaya | litoral`).
 
 ## 5. Prompts
 

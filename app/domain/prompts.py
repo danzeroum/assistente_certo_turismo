@@ -139,7 +139,8 @@ Intenções:
 - search: quer conhecer opções de passeio ou mudou destino, tipo de passeio, data, número de \
 pessoas ou valor.
 - ask_attribute: pergunta algo sobre um passeio já oferecido (ex.: "o segundo inclui almoço?", \
-"criança pode ir?").
+"criança pode ir?"); também perguntas gerais sobre os passeios antes de escolher (quais \
+existem, o mais leve, cuidados, o que tem lá, qual recomenda), sem data nem pessoas.
 - choose: escolheu um passeio, quer reservar, fechar, garantir a vaga ou ir em um deles.
 - visit, proposal: não use; reservar é choose.
 - negotiate: pede desconto, outro preço, preço de grupo, ou diz que alguém já combinou valor.

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from app.domain.catalog import TourCategory
+from app.domain.catalog import TourCategory, TourLevel
 from app.domain.modality import Modality
 from app.importer.model import PropertyData, WorkbookData
 
@@ -23,46 +23,49 @@ DESTINATION: Final = "Bertioga"
 PARKS: Final = "Parques Estaduais"
 _T, _A, _C = TourCategory.TRILHA, TourCategory.AVENTURA, TourCategory.CULTURAL
 
-# código, título, categoria, duração, preço (R$), inclui, requisitos (nível, percurso, trajeto)
+# código, título, categoria, duração, preço (R$), inclui, requisitos (percurso e cuidados),
+# nível e destaques (o que se encontra no caminho). Tudo separado do mesmo texto da agência
+# (D108); crianças não constam nos textos e ficam vazias.
+_F, _FM, _ID = TourLevel.FACIL, TourLevel.FACIL_MODERADO, TourLevel.INTERMEDIARIO_DIFICIL
 _ROWS: Final[tuple[tuple[object, ...], ...]] = (
     ("KAYA01", "Poço do Limão e Cachoeira do Guaratuba", _T,
      "Das 8h30 às 15h (trilha a partir das 9h)", 90,
      f"Guia local/monitor ambiental, reserva de ingressos ({PARKS}), seguro de acidentes "
      "pessoais, kit de primeiros socorros e toalete na entrada e na saída da trilha",
-     "Nível fácil a moderado; 9 km ida e volta, cerca de 90% em terreno plano; paradas para "
-     "banho na Cachoeira do Guaratuba e no Poço do Limão"),
+     "9 km ida e volta, cerca de 90% em terreno plano", _FM,
+     "Paradas para banho na Cachoeira do Guaratuba e no Poço do Limão"),
     ("KAYA02", "Trilha d'Água", _T, "4 a 5 horas", 110,
      f"Guia local, seguro de vida individual, barco e equipamentos para a travessia, ingresso "
      f"regular dos {PARKS}, fotos e registros",
-     "Nível fácil; 5,4 km; acesso por travessia de rio com embarcação; poço para banho"),
+     "5,4 km; acesso por travessia de rio com embarcação", _F, "Poço para banho"),
     ("KAYA03", "Aldeia Indígena do Rio Silveira", _C, "4 a 5 horas", 135,
      "Guia local, seguro de vida individual, acesso regular à aldeia, roda de conversa, "
      "degustação de pratos tradicionais (palmito assado, xipa, mandioca), exposição de "
      "artesanato, pintura corporal, cânticos guarani, fotos e registros",
-     "Nível fácil; 4 km; caminhada em terreno acidentado na floresta, travessia de pequenos "
-     "riachos e paradas em pontos com cachoeira"),
+     "4 km; caminhada em terreno acidentado na floresta, com travessia de pequenos riachos", _F,
+     "Roda de conversa, pratos tradicionais, artesanato, pintura corporal e cânticos guarani; "
+     "paradas em pontos com cachoeira"),
     ("KAYA04", "Cachoeira do Elefante (3 km ida e volta)", _T, "4 a 6 horas", 90,
      "Guia local/monitor ambiental, ingressos dos Parques Paulistas, equipamentos para "
      "travessia de rio, seguro de acidentes pessoais, fotos e vídeos de celular",
-     "Nível intermediário a difícil; 3 km; travessia do Rio Itapanhaú com ancoragem instalada "
-     "pelos guias"),
+     "3 km; travessia do Rio Itapanhaú com ancoragem instalada pelos guias", _ID, None),
     ("KAYA05", "Canoagem no Rio Jaguareguava", _A, "3 horas", 120,
      "Colete salva-vidas, remo, embarcação, guia local e seguro de acidentes pessoais",
-     "Nível fácil; 6 km; não precisa de experiência (orientação sobre técnicas de remada)"),
+     "6 km; não precisa de experiência (orientação sobre técnicas de remada)", _F, None),
     ("KAYA06", "Cachoeira do Elefante (10 km)", _T, "6 a 8 horas", 90,
      "Guia local/monitor ambiental, ingressos dos Parques Paulistas, equipamentos para "
      "travessia de rio, seguro de acidentes pessoais, fotos e vídeos de celular",
-     "Nível intermediário a difícil; 10 km descendo a Serra do Mar; terreno acidentado, "
-     "travessia de rio com água na cintura (ancoragem inclusa) e morros ao longo do percurso"),
+     "10 km descendo a Serra do Mar; terreno acidentado, travessia de rio com água na cintura "
+     "(ancoragem inclusa) e morros ao longo do percurso", _ID, None),
     ("KAYA07", "Trilha da Torre 47", _T, "4 a 6 horas", 80,
      "Guia local/monitor ambiental, ingressos dos Parques Paulistas, seguro de acidentes "
      "pessoais, fotos e vídeos de celular",
-     "Nível intermediário a difícil; 8 km; cachoeira para banho, poços naturais e mirante"),
+     "8 km", _ID, "Cachoeira para banho, poços naturais e mirante"),
 )  # fmt: skip
 
 
 def _tour(row: tuple[object, ...]) -> PropertyData:
-    code, title, category, duration, price, includes, requirements = row
+    code, title, category, duration, price, includes, requirements, level, highlights = row
     return PropertyData(
         code=str(code), title=str(title), neighborhood=DESTINATION, photos_url=None,
         max_guests=None, bedrooms=None, suites=None, bathrooms=None, parking_spots=None,
@@ -72,6 +75,8 @@ def _tour(row: tuple[object, ...]) -> PropertyData:
         tour_category=category,  # type: ignore[arg-type]
         duration=str(duration), price_per_person_cents=int(str(price)) * 100,
         includes=str(includes), requirements=str(requirements),
+        tour_level=level,  # type: ignore[arg-type]
+        highlights=str(highlights) if highlights else None,
     )  # fmt: skip
 
 

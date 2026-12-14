@@ -37,7 +37,27 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | Auditoria pse-suite v0.24.0: régua `make pse-check` e rate limit do app (D104) | ✅ concluído | danzeroum/rental-desk-ai#54 | entra na próxima versão |
 | Aviso de privacidade na conversa, prazos de guarda e aceites PSE ratificados (D105) | ✅ concluído (go-live bloqueado até os DPAs, revisão 2027-01-11) | danzeroum/rental-desk-ai#54 | entra na próxima versão |
 | Assistente Certo Turismo: vertical de passeios e piloto Kaya (D106, D107) | ✅ concluído (mobile e templates da Meta pendentes) | PR próprio | entra na próxima versão |
+| Turismo: perguntas sobre os passeios e conjunto de ouro (D108) | ✅ concluído | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
+
+---
+
+## Turismo: perguntas sobre os passeios e conjunto de ouro (D108) — 14/12/2026
+
+### Entregue
+- Respostas por template a "que passeios têm", "qual o mais leve", "pode criança", "cuidados",
+  "o que vou encontrar" e "qual recomenda" (`app/domain/tour_topics.py`, ação `answer_tour`).
+- Colunas `nivel`, `destaques`, `criancas` na aba Passeios e na ficha; Kaya e demo preenchidas
+  (Kaya sem crianças: não informado pela agência).
+- Reserva pelo nome do passeio ("quero reservar a canoagem").
+
+### Testes
+- `tests/unit/domain/test_tour_topics.py`, novos casos em `test_tour_chat.py` e
+  `test_tours_import.py`; 27 casos humanizados em `tests/golden/cases/turismo.yaml`.
+
+### Depende de humano
+- Kaya: orientação para crianças em todos os passeios; destaques da Cachoeira do Elefante e da
+  canoagem. Execução do ouro com a Maritaca (`make golden-live`) com a chave no ambiente.
 
 ---
 

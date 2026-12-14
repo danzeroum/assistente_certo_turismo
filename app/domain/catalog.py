@@ -77,6 +77,41 @@ def _fold_name(text: str) -> str:
     return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).split())
 
 
+class TourLevel(StrEnum):
+    """Nível de esforço do passeio (D108), do mais leve ao mais puxado: a ordem conta."""
+
+    FACIL = "facil"
+    FACIL_MODERADO = "facil_moderado"
+    MODERADO = "moderado"
+    INTERMEDIARIO_DIFICIL = "intermediario_dificil"
+    DIFICIL = "dificil"
+
+
+TOUR_LEVEL_LABELS: Final = {
+    TourLevel.FACIL: "Fácil",
+    TourLevel.FACIL_MODERADO: "Fácil a moderado",
+    TourLevel.MODERADO: "Moderado",
+    TourLevel.INTERMEDIARIO_DIFICIL: "Intermediário a difícil",
+    TourLevel.DIFICIL: "Difícil",
+}
+TOUR_LEVEL_ORDER: Final = {level: rank for rank, level in enumerate(TourLevel)}
+_TOUR_LEVEL_ALIASES: Final = {
+    "facil": TourLevel.FACIL, "leve": TourLevel.FACIL,
+    "facil a moderado": TourLevel.FACIL_MODERADO, "facil moderado": TourLevel.FACIL_MODERADO,
+    "moderado": TourLevel.MODERADO, "medio": TourLevel.MODERADO,
+    "intermediario": TourLevel.MODERADO,
+    "intermediario a dificil": TourLevel.INTERMEDIARIO_DIFICIL,
+    "intermediario dificil": TourLevel.INTERMEDIARIO_DIFICIL,
+    "dificil": TourLevel.DIFICIL, "pesado": TourLevel.DIFICIL,
+}  # fmt: skip
+
+
+def parse_tour_level(text: str) -> TourLevel | None:
+    """ "Fácil a moderado", "Intermediário a difícil"… → nível; `None` se não reconhecido."""
+    folded = _fold_name(text).removeprefix("nivel ").strip()
+    return _TOUR_LEVEL_ALIASES.get(folded)
+
+
 def parse_tour_category(text: str) -> TourCategory | None:
     """ "Escuna", "City tour", "Traslado"… → categoria; `None` se não reconhecida."""
     folded = _fold_name(text)
@@ -154,6 +189,13 @@ class PropertyData:
     price_per_person_cents: int | None = None
     includes: str | None = None
     requirements: str | None = None
+    """Percurso, cuidados e o que levar (respostas sobre "cuidados", D108)."""
+    tour_level: TourLevel | None = None
+    highlights: str | None = None
+    """O que o viajante vai encontrar (D108)."""
+    children_info: str | None = None
+    """Orientação da agência para crianças (idade mínima, se é indicado). Vazio = não informado:
+    o assistente não diz nada além disso (D108)."""
 
     def offers(self, modality: Modality) -> bool:
         return modality in self.modalities
@@ -206,7 +248,7 @@ PRIVATE_FIELDS: Final = ("address", "postal_code")
 mesmo hash e não pede nova aprovação só por causa da coluna nova)."""
 TOUR_FIELDS: Final = (
     "meeting_point", "tour_category", "duration", "price_per_person_cents", "includes",
-    "requirements",
+    "requirements", "tour_level", "highlights", "children_info",
 )  # fmt: skip
 """D106: campos do passeio. Vazios, também ficam fora do hash (mesma razão do D101)."""
 OPTIONAL_HASH_FIELDS: Final = (*PRIVATE_FIELDS, *TOUR_FIELDS)

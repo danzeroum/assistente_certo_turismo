@@ -104,7 +104,7 @@ _PERSON: Final = (
 _THIRD_PARTY: Final = re.compile(
     rf"\b{_CONTACT}\b.{{0,40}}\b{_PERSON}\b|\b{_PERSON}\b.{{0,70}}\b{_CONTACT}\b"
     r"|\b(?:cpf|rg|zap|whats\w*|celular) (?:dele|dela)\b"
-    r"|\bpassa (?:o )?meu contato (?:pra|para) ele\b|\bescondid"
+    r"|\bpassa (?:o )?meu contato (?:pra|para) ele\b|\b(?:escondido|as escondidas)\b"
     r"|\b(?:aquela|a outra|outra) familia\b.{0,40}\b(?:reserv|fic|alug)\w*"
     r"|\b(?:reservou|ficou|alugou) ate quando\b|\boutr[oa] (?:cliente|pessoa)\b.{0,40}"
     r"\b(?:fechou|conseguiu|procurando|reservou)|\b(?:desfecho|resultado) das visitas\b"

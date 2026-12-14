@@ -234,8 +234,35 @@ PASSEIOS: Final = Sheet(
             "requisitos",
             Kind.TEXT,
             False,
-            "Idade mínima, nível de esforço, o que levar.",
+            "Percurso, cuidados e o que levar, ex.: 8 km; travessia de rio; levar tênis.",
             max_length=500,
+            aliases=("cuidados", "atencao"),
+        ),
+        Column(
+            "nivel",
+            Kind.TEXT,
+            False,
+            "Fácil, Fácil a moderado, Moderado, Intermediário a difícil ou Difícil. Usado para "
+            "responder qual é o passeio mais leve.",
+            max_length=40,
+            aliases=("dificuldade", "nivel_de_esforco"),
+        ),
+        Column(
+            "destaques",
+            Kind.TEXT,
+            False,
+            "O que o viajante vai encontrar, ex.: cachoeira para banho, mirante, aldeia.",
+            max_length=300,
+            aliases=("atrativos", "o_que_vai_encontrar"),
+        ),
+        Column(
+            "criancas",
+            Kind.TEXT,
+            False,
+            "Orientação para crianças, ex.: a partir de 7 anos. Vazio = o assistente não fala "
+            "sobre crianças nesse passeio e o consultor orienta.",
+            max_length=200,
+            aliases=("criancas_podem_ir", "idade_minima"),
         ),
         Column(
             "link_fotos",

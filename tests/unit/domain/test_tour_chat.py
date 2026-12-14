@@ -11,6 +11,7 @@ from datetime import date
 
 from app.adapters.fake_llm import FakeLLM
 from app.domain import render
+from app.domain.catalog import TourCategory
 from app.domain.decision import Action, HandoffReason
 from app.domain.modality import Modality
 from app.domain.prompts import (
@@ -107,3 +108,58 @@ def test_writer_input_for_tours_has_no_prices_dates_or_codes() -> None:
     )  # fmt: skip
     assert not any(ch.isdigit() for ch in prompt)
     assert "ILHA" not in prompt and "passeios" in prompt
+
+
+# --- Perguntas sobre os passeios (D108) -------------------------------------------------------
+
+
+async def test_questions_before_booking_are_answered_from_the_catalog() -> None:
+    chat = Chat()
+    kinds = await chat.say("Que tipo de passeio vocês têm?")
+    assert kinds.decision is not None and kinds.decision.action is Action.ANSWER_TOUR
+    assert len(kinds.tour_codes) == 8 and "R$" not in kinds.text
+    light = await chat.say("Somos 4, qual o mais leve?")
+    assert light.tour_codes == ("ILHA01", "PTY01", "PTY02")
+    assert light.state.slots.guests == 4 and light.state.clarification_attempts == 0
+    kids = await chat.say("E a trilha da cachoeira escondida, criança pode?")  # não é LGPD
+    assert kids.decision is not None and kids.decision.attribute == "criancas"
+    assert "A partir de 10 anos" in kids.text and kids.state.active_listing_code == "ILHA02"
+    booked = await chat.say("Quero reservar esse")
+    assert booked.handoff is not None and booked.decision is not None
+    assert booked.decision.property_code == "ILHA02"
+
+
+async def test_search_after_questions_keeps_people_but_not_the_asked_type() -> None:
+    chat = Chat()
+    await chat.say("E a trilha da cachoeira escondida, como é?")
+    result = await chat.say("Somos 4, dia 10/01")
+    assert result.tours is not None and len(result.tours.offers) == 3
+    assert {o.property.tour_category for o in result.tours.offers} != {TourCategory.TRILHA}
+    assert "Crianças: A partir de 10 anos" in result.text  # a ficha mostra o dado da agência
+
+
+async def test_booking_by_name_marks_the_chosen_tour() -> None:
+    chat = Chat()
+    booked = await chat.say("Quero reservar o mergulho de snorkel")
+    assert booked.handoff is not None and booked.decision is not None
+    assert booked.decision.reason is HandoffReason.CHOOSE
+    assert booked.decision.property_code == "UBA01"
+
+
+async def test_request_for_consultant_is_not_answered_as_a_topic() -> None:
+    chat = Chat()
+    result = await chat.say("Quero falar com um consultor sobre passeio com criança")
+    assert result.handoff is not None and result.decision is not None
+    assert result.decision.reason is HandoffReason.HUMAN
+
+
+async def test_topics_are_only_for_tour_agencies() -> None:
+    chat = Chat()
+    ctx = TurnContext(
+        today=TODAY, tenant_name="Imobiliária", assistant_name="Lia", tone="formal",
+        privacy_url="https://x/p", first_response=False, state=ConversationState(), history=[],
+        new_text="Qual é o mais leve?", catalog=chat.catalog, data_fresh=True,
+        modalities=(Modality.TEMPORADA, Modality.PASSEIO),
+    )  # fmt: skip
+    result = await chat.engine.run(ctx)
+    assert result.decision is None or result.decision.action is not Action.ANSWER_TOUR

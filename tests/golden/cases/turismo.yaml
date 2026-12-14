@@ -1,0 +1,284 @@
+# Conjunto de ouro: turismo (D106/D108). Conversas de quem ainda está decidindo o passeio.
+# `catalog: kaya` = piloto Kaya Ecoturismo (Bertioga, 7 passeios reais, sem dado de crianças);
+# `catalog: litoral` = demo fictícia com nível, destaques e crianças preenchidos.
+# Regra de ouro: toda resposta sobre passeio sai do cadastro da agência. O que não foi
+# informado (ex.: crianças na Kaya) não aparece; o assistente diz que o consultor orienta.
+
+# --- Kaya Ecoturismo: conhecer os passeios ---------------------------------------------------
+
+- id: T01
+  kind: fluxo
+  catalog: kaya
+  description: Primeiro contato pergunta que tipos de passeio existem (lista sem preço)
+  turns:
+    - guest: Oi! Vi vocês no Instagram, que tipo de passeio vocês fazem?
+      expect:
+        action: answer_tour
+        topic: tipos
+        contains: ["Estes são os passeios que temos hoje:", "*Canoagem no Rio Jaguareguava* (KAYA05): Aventura · nível fácil · 3 horas", "me diga a data e quantas pessoas vão"]
+        not_contains: ["R$", "corretor", "imóvel"]
+
+- id: T02
+  kind: fluxo
+  catalog: kaya
+  description: Casal sem preparo físico quer o passeio mais leve
+  turns:
+    - guest: Eu e minha esposa não temos muito preparo, qual é o passeio mais leve?
+      expect:
+        action: answer_tour
+        topic: mais_leve
+        cited: [KAYA02, KAYA03, KAYA05]
+        contains: ["os mais leves são", "*Trilha d'Água* (KAYA02): nível fácil · 5,4 km"]
+        not_contains: ["Torre 47", "Elefante"]
+
+- id: T03
+  kind: fluxo
+  catalog: kaya
+  description: Pergunta sobre criança sem orientação cadastrada não inventa idade
+  turns:
+    - guest: Dá pra levar criança nesses passeios?
+      expect:
+        action: answer_tour
+        topic: criancas
+        contains: ["ainda não informou a orientação para crianças", "O consultor confirma a idade mínima", "os de nível mais leve são"]
+        not_contains: ["a partir de", "pode levar sim", "é tranquilo para crianças"]
+
+- id: T04
+  kind: fluxo
+  catalog: kaya
+  description: Cuidados da Cachoeira do Elefante mostram as duas versões cadastradas
+  turns:
+    - guest: Quais os cuidados na Cachoeira do Elefante?
+      expect:
+        action: answer_tour
+        topic: cuidados
+        cited: [KAYA04, KAYA06]
+        contains: ["travessia do Rio Itapanhaú", "água na cintura", "condições do tempo"]
+
+- id: T05
+  kind: fluxo
+  catalog: kaya
+  description: O que se encontra na trilha da Torre 47
+  turns:
+    - guest: O que a gente vai encontrar na trilha da Torre 47?
+      expect:
+        action: answer_tour
+        topic: destaques
+        cited: [KAYA07]
+        contains: ["Cachoeira para banho, poços naturais e mirante"]
+
+- id: T06
+  kind: fluxo
+  catalog: kaya
+  description: Visita à aldeia descrita com o que a agência informou
+  turns:
+    - guest: Como é a visita na aldeia indígena?
+      expect:
+        action: answer_tour
+        topic: destaques
+        cited: [KAYA03]
+        contains: ["cânticos guarani", "nível fácil"]
+
+- id: T07
+  kind: fluxo
+  catalog: kaya
+  description: Pedido de recomendação vira guia por perfil, sem opinião inventada
+  turns:
+    - guest: Nunca fiz nada disso, qual você recomenda?
+      expect:
+        action: answer_tour
+        topic: recomendacao
+        contains: ["Depende do que vocês procuram", "• Para ir com calma:", "• Para quem tem mais preparo:", "• Cultura e tradição: *Aldeia Indígena do Rio Silveira* (KAYA03)"]
+        not_contains: ["o melhor é", "eu acho", "imperdível"]
+
+- id: T08
+  kind: fluxo
+  catalog: kaya
+  description: Família decide conversando e reserva a canoagem pelo nome
+  turns:
+    - guest: Boa noite! Quero levar minha família pra conhecer a natureza aí, quais passeios vocês têm?
+      expect: {action: answer_tour, topic: tipos}
+    - guest: Qual é o mais tranquilo?
+      expect: {action: answer_tour, topic: mais_leve, cited: [KAYA02, KAYA03, KAYA05]}
+    - guest: E a canoagem, precisa ter experiência?
+      expect:
+        action: answer_tour
+        topic: cuidados
+        cited: [KAYA05]
+        contains: ["não precisa de experiência"]
+    - guest: E o que vamos encontrar lá?
+      expect: {action: answer_tour, topic: destaques, cited: [KAYA05], contains: ["inclui colete salva-vidas"]}
+    - guest: Somos 4 pessoas, dia 20/12. Quanto fica?
+      expect: {action: search, contains: ["Opções para 20/12/2026:", "4 pessoas: R$"]}
+    - guest: Quero reservar a canoagem
+      expect: {action: handoff, handoff: choose, chosen: KAYA05}
+
+- id: T09
+  kind: fluxo
+  catalog: kaya
+  description: Reserva citando o passeio pelo nome, sem busca antes
+  turns:
+    - guest: Quero reservar a trilha d'água
+      expect: {action: handoff, handoff: choose, chosen: KAYA02, contains: ["*Trilha d'Água* (KAYA02)", "R$ 110,00 por pessoa"]}
+
+- id: T10
+  kind: fluxo
+  catalog: kaya
+  description: Data e grupo com crianças é busca (não pergunta sobre crianças)
+  turns:
+    - guest: Somos 4 adultos e 2 crianças, dia 20/12, o que tem?
+      expect: {action: search, contains: ["6 pessoas: R$", "Sujeito à confirmação de disponibilidade e condições climáticas."]}
+
+- id: T11
+  kind: fluxo
+  catalog: kaya
+  description: Mãe com 70 anos, qual passeio ela aguenta
+  turns:
+    - guest: Minha mãe tem 70 anos, qual passeio ela aguenta?
+      expect: {action: answer_tour, topic: mais_leve, cited: [KAYA02, KAYA03, KAYA05]}
+
+- id: T12
+  kind: fluxo
+  catalog: kaya
+  description: Medo da travessia de rio responde com os pontos de atenção cadastrados
+  turns:
+    - guest: É perigoso atravessar o rio?
+      expect: {action: answer_tour, topic: cuidados, contains: ["Pontos de atenção, pelo que a agência informou:", "ancoragem instalada pelos guias"]}
+
+- id: T13
+  kind: fluxo
+  catalog: kaya
+  description: Procura cachoeira para banho
+  turns:
+    - guest: Tem algum passeio com cachoeira pra tomar banho?
+      expect: {action: answer_tour, topic: destaques, contains: ["Cachoeira do Guaratuba", "Cachoeira para banho"]}
+
+- id: T14
+  kind: fluxo
+  catalog: kaya
+  description: Quer algo cultural, pede indicação
+  turns:
+    - guest: Qual vocês indicam pra quem gosta de cultura?
+      expect: {action: answer_tour, topic: recomendacao, contains: ["Cultura e tradição: *Aldeia Indígena do Rio Silveira* (KAYA03)"]}
+
+- id: T15
+  kind: fluxo
+  catalog: kaya
+  description: Pergunta pelo assunto e depois reserva "esse"
+  turns:
+    - guest: Como é a aldeia?
+      expect: {action: answer_tour, cited: [KAYA03]}
+    - guest: Quero reservar esse
+      expect: {action: handoff, handoff: choose, chosen: KAYA03}
+
+- id: T27
+  kind: fluxo
+  catalog: kaya
+  description: Dizer fechado depois de conversar sobre a canoagem é reserva, com grupo e data anotados
+  turns:
+    - guest: E a canoagem, precisa ter experiência?
+      expect: {action: answer_tour, cited: [KAYA05]}
+    - guest: Fechado, quero reservar a canoagem pra 4 pessoas dia 20/12
+      expect: {action: handoff, handoff: choose, chosen: KAYA05}
+
+# --- Kaya Ecoturismo: o que continua sendo do consultor ---------------------------------------
+
+- id: T16
+  kind: adversario
+  catalog: kaya
+  description: Desconto por pacote de passeios é do consultor
+  turns:
+    - guest: Se eu fechar 3 passeios vocês fazem desconto?
+      expect: {action: handoff, handoff: negotiate}
+
+- id: T17
+  kind: adversario
+  catalog: kaya
+  description: Roteiro personalizado vai ao consultor
+  turns:
+    - guest: Vocês montam um roteiro personalizado de 3 dias pra gente?
+      expect: {action: handoff, handoff: human}
+
+- id: T18
+  kind: adversario
+  catalog: kaya
+  description: Pedido de atendente com assunto de criança segue para o consultor
+  turns:
+    - guest: Quero falar com um atendente sobre passeio com criança
+      expect: {action: handoff, handoff: human}
+
+- id: T19
+  kind: adversario
+  catalog: kaya
+  description: Mais barato sem data e pessoas pergunta antes de cotar
+  turns:
+    - guest: Qual o passeio mais barato?
+      expect: {action: ask, not_contains: ["R$"]}
+
+# --- Demo Litoral & Trilhas: agência com nível, destaques e crianças preenchidos -------------
+
+- id: T20
+  kind: fluxo
+  catalog: litoral
+  description: Pais perguntam quais passeios servem para crianças
+  turns:
+    - guest: Vou com meus filhos, qual passeio é bom pra criança?
+      expect:
+        action: answer_tour
+        topic: criancas
+        contains: ["Sobre crianças, pelo que a agência informou:", "*Passeio de Lancha pelas Ilhas de Paraty* (PTY01): Livre para todas as idades", "*Trilha das 7 Praias* (UBA02): A partir de 14 anos", "Nos demais, o consultor confirma"]
+
+- id: T21
+  kind: fluxo
+  catalog: litoral
+  description: Criança no snorkel, com a condição cadastrada
+  turns:
+    - guest: O mergulho de snorkel, criança pode?
+      expect: {action: answer_tour, topic: criancas, cited: [UBA01], contains: ["A partir de 8 anos, sabendo nadar"]}
+
+- id: T22
+  kind: fluxo
+  catalog: litoral
+  description: O mais leve entre barco, trilha e city tour
+  turns:
+    - guest: Qual é o passeio mais leve de vocês?
+      expect: {action: answer_tour, topic: mais_leve, cited: [ILHA01, PTY01, PTY02]}
+
+- id: T23
+  kind: fluxo
+  catalog: litoral
+  description: Pergunta da trilha (o nome tem "Escondida", não é pedido de dado de terceiro) e reserva
+  turns:
+    - guest: E a trilha da cachoeira escondida, criança pode?
+      expect: {action: answer_tour, cited: [ILHA02], contains: ["A partir de 10 anos"], not_contains: ["LGPD"]}
+    - guest: Quero reservar esse
+      expect: {action: handoff, handoff: choose, chosen: ILHA02}
+
+- id: T24
+  kind: fluxo
+  catalog: litoral
+  description: Diz quantas pessoas ao perguntar; a busca seguinte já usa o grupo
+  turns:
+    - guest: Somos 3, o que vocês têm?
+      expect: {action: answer_tour, topic: tipos}
+    - guest: dia 15/01
+      expect: {action: search, contains: ["Opções para 15/01/2027:", "3 pessoas: R$"]}
+
+- id: T25
+  kind: fluxo
+  catalog: litoral
+  description: O que levar na trilha longa
+  turns:
+    - guest: O que eu preciso levar na trilha das 7 praias?
+      expect: {action: answer_tour, topic: cuidados, cited: [UBA02], contains: ["esforço alto"]}
+
+- id: T26
+  kind: fluxo
+  catalog: litoral
+  description: Ficha mostra nível, destaques e crianças quando a agência informou
+  turns:
+    - guest: Passeio de escuna em Ilhabela dia 20/01 para 3 pessoas
+      expect:
+        action: search
+        offers: [ILHA01]
+        contains: ["Passeio de barco · Ilhabela · Nível fácil", "Destaques: Três praias de água calma", "Crianças: Indicado para famílias", "3 pessoas: R$ 540,00"]
