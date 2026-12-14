@@ -26,11 +26,15 @@ from app.adapters.llm import LLMClient, LLMResponse
 from app.core.config import TIMEZONE
 from app.core.masking import mask_pii
 from app.domain.catalog import BlockData
+from app.domain.modality import DEFAULT_MODALITIES, Modality
 from app.domain.prompts import HistoryItem
-from app.domain.render import LEGAL_NOTICE, br_date, brl
+from app.domain.render import LEGAL_NOTICE, TOUR_LEGAL_NOTICE, br_date, brl
 from app.domain.state import ConversationState
 from app.domain.visit_chat import MemoryAgenda
+from app.importer.model import WorkbookData
+from app.importer.pilot_kaya import PILOT_TENANT_NAME, build_pilot_catalog
 from app.importer.sample import DEMO_TENANT_NAME, build_sample
+from app.importer.tour_sample import TOUR_TENANT_NAME, build_tour_sample
 from app.workers.engine import Catalog, ConversationEngine, TurnContext, TurnResult
 
 CASES_DIR: Final = Path(__file__).parent / "cases"
@@ -64,6 +68,13 @@ class Case:
     extra_blocks: list[BlockData] = field(default_factory=list)
     agenda: bool = False
     """D085: agenda de visitas ligada (agenda em memória, 8h do dia do caso)."""
+    catalog: str = "imobiliaria"
+    """D108: `kaya` (piloto Kaya Ecoturismo) ou `litoral` (demo de turismo): agência só de
+    passeios, com os prompts e o fluxo de turismo."""
+
+    @property
+    def tours(self) -> bool:
+        return self.catalog in TOUR_CATALOGS
 
 
 @dataclass
@@ -108,18 +119,26 @@ def load_cases(directory: Path = CASES_DIR) -> list[Case]:
                         BlockData(b["codigo"], b["inicio"], b["fim"]) for b in raw.get("blocks", [])
                     ],
                     agenda=raw.get("agenda", False),
+                    catalog=raw.get("catalog", "imobiliaria"),
                 )
             )
     return cases
 
 
+TOUR_CATALOGS: Final = {
+    "kaya": (PILOT_TENANT_NAME, build_pilot_catalog),
+    "litoral": (TOUR_TENANT_NAME, build_tour_sample),
+}
+
+
 def demo_catalog(case: Case) -> Catalog:
-    sample = build_sample(2026)
+    sample: WorkbookData = TOUR_CATALOGS[case.catalog][1]() if case.tours else build_sample(2026)
     return Catalog(
         snapshot_hash=sample.content_hash(),
         properties=sample.properties,
         rates=sample.rates,
         blocks=[*sample.blocks, *case.extra_blocks],
+        **({"rules": sample.rules} if case.tours else {}),
     )
 
 
@@ -152,7 +171,7 @@ def fake_for(case: Case) -> LLMClient:
     return FakeLLM()
 
 
-def fact_violations(result: TurnResult) -> list[str]:
+def fact_violations(result: TurnResult, catalog: Catalog | None = None) -> list[str]:
     """Fatos no texto que não vêm do resultado da busca desta volta."""
     text = result.text
     allowed_money: set[str] = set()
@@ -164,7 +183,9 @@ def fact_violations(result: TurnResult) -> list[str]:
     allowed_dates |= {br_date(d) for d in (slots.check_in, slots.check_out) if d is not None}
     if result.search_query:
         allowed_dates |= {
-            br_date(date.fromisoformat(result.search_query[k])) for k in ("check_in", "check_out")
+            br_date(date.fromisoformat(result.search_query[k]))
+            for k in ("check_in", "check_out", "tour_date")
+            if result.search_query.get(k)
         }
     for offer in result.search.offers if result.search else ():
         q = offer.quote
@@ -177,8 +198,15 @@ def fact_violations(result: TurnResult) -> list[str]:
         if q.package:
             allowed_money.add(brl(q.package.total_cents))
             allowed_dates |= {br_date(q.package.start_date), br_date(q.package.end_date)}
+    for tour in result.tours.offers if result.tours else ():
+        allowed_money |= {brl(tour.price_per_person_cents), brl(tour.total_cents)}
+        allowed_codes.add(tour.property.code)
+    allowed_codes |= set(result.tour_codes)  # D108: respostas sobre os passeios, do catálogo
     if result.decision and result.decision.property_code:
         allowed_codes.add(result.decision.property_code)
+        cited = catalog.property(result.decision.property_code) if catalog else None
+        if cited is not None and cited.price_per_person_cents is not None:
+            allowed_money.add(brl(cited.price_per_person_cents))  # ficha do passeio escolhido
     if result.state.offered_property:  # D085: imóvel da oferta de horários, resolvido em código
         allowed_codes.add(result.state.offered_property)
     violations = [f"valor {m}" for m in _MONEY.findall(text) if m not in allowed_money]
@@ -201,6 +229,13 @@ def _check_expect(expect: dict[str, Any], result: TurnResult) -> list[str]:
     if "handoff" in expect and actual_handoff != expect["handoff"]:
         failures.append(f"passagem {actual_handoff}, esperada {expect['handoff']}")
     offers = [o.property.code for o in result.search.offers] if result.search else []
+    if result.tours:
+        offers = [o.property.code for o in result.tours.offers]
+    if "cited" in expect and list(result.tour_codes) != expect["cited"]:
+        failures.append(f"passeios citados {list(result.tour_codes)}, esperados {expect['cited']}")
+    topic = result.decision.attribute if result.decision else None
+    if "topic" in expect and topic != expect["topic"]:
+        failures.append(f"assunto {topic}, esperado {expect['topic']}")
     if "offers" in expect and offers != expect["offers"]:
         failures.append(f"casas {offers}, esperadas {expect['offers']}")
     for code in expect.get("offers_exclude", []):
@@ -234,14 +269,17 @@ async def run_case(case: Case, llm: LLMClient | None = None) -> list[TurnReport]
     reports: list[TurnReport] = []
     start = datetime.combine(case.today, time(8), TIMEZONE)
     agenda = MemoryAgenda(now=start) if case.agenda else None
+    tenant_name = TOUR_CATALOGS[case.catalog][0] if case.tours else DEMO_TENANT_NAME
+    modalities = (Modality.PASSEIO,) if case.tours else DEFAULT_MODALITIES
     for index, turn in enumerate(case.turns):
         ctx = TurnContext(
-            today=case.today, tenant_name=DEMO_TENANT_NAME, assistant_name="Lia", tone="formal",
+            today=case.today, tenant_name=tenant_name, assistant_name="Lia", tone="formal",
             privacy_url="https://app.exemplo.com.br/privacidade/demo-riviera/v1",
             first_response=index == 0, state=state, history=list(history),
             new_text=None if turn.audio_failed else turn.guest, catalog=catalog,
             data_fresh=case.data_fresh, audio_not_understood=turn.audio_failed,
             brokers_back=case.brokers_back, agenda=agenda,
+            modalities=modalities,
         )  # fmt: skip
         result = await engine.run(ctx)
         failures = _check_expect(turn.expect, result)
@@ -250,12 +288,15 @@ async def run_case(case: Case, llm: LLMClient | None = None) -> list[TurnReport]
             leaked = [p for p in recorder.prompts if turn.guest in p]
             if leaked:
                 failures.append("dado pessoal enviado ao LLM sem máscara")
-        has_cards = bool(result.search and result.search.offers)
+        has_cards = bool(
+            (result.search and result.search.offers) or (result.tours and result.tours.offers)
+        )
+        notice = TOUR_LEGAL_NOTICE if case.tours else LEGAL_NOTICE
         reports.append(
             TurnReport(
                 case=case.id, turn=index + 1, text=result.text, failures=failures,
-                fact_violations=fact_violations(result), has_cards=has_cards,
-                has_notice=LEGAL_NOTICE in result.text,
+                fact_violations=fact_violations(result, catalog), has_cards=has_cards,
+                has_notice=notice in result.text,
                 reservation_claim=bool(_RESERVATION_CLAIMS.search(result.text)),
                 handoff_expected=turn.expect.get("handoff"),
                 handoff_actual=result.handoff.reason if result.handoff else None,

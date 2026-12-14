@@ -236,6 +236,7 @@ ACTION_LABELS: Final = {
     "answer_rule": "Responder com a regra da agência",
     "out_of_scope": "Informar o escopo do atendimento",
     "answer_info": "Responder sobre a agência",
+    "answer_tour": "Responder sobre os passeios",
     "unknown_reference": "Avisar que não achou a opção citada",
     "out_of_region": "Informar a região atendida",
 }
@@ -365,6 +366,8 @@ _FIXED_EXPLANATIONS: Final = {
     "acknowledge": "Pedido já completo: agradece e aguarda o cliente.",
     "answer_rule": "Garantia na temporada: responde com a regra aprovada (aba Regras), sem "
     "passar ao consultor.",
+    "answer_tour": "Pergunta sobre os passeios (mais leve, crianças, cuidados, o que vai "
+    "encontrar, recomendação): responde com o cadastro da agência, sem a IA escrever fatos.",
     "answer_info": "Pergunta institucional (horário, endereço, telefone, CRECI, região): responde "
     "com o perfil da agência (Configurações) ou a aba Regras, sem passar ao consultor e sem "
     "mexer no pedido.",

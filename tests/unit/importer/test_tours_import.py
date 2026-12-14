@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import io
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
 
 from openpyxl import Workbook
 
-from app.domain.catalog import TourCategory
+from app.domain.catalog import TourCategory, TourLevel
 from app.domain.modality import Modality
 from app.importer.analyze import analyze_workbook
 from app.importer.pilot_kaya import build_pilot_catalog
@@ -112,3 +113,44 @@ def test_workbook_without_any_catalog_sheet_is_an_error() -> None:
         "aba 'Imoveis' não encontrada (ou a aba 'Passeios')",
         "nenhuma casa cadastrada: preencha ao menos uma linha",
     ]
+
+
+def test_level_highlights_and_children_columns() -> None:
+    """D108: colunas opcionais; nível fora da lista aponta linha e coluna."""
+    header = [*HEADER, "nivel", "destaques", "criancas"]
+    row = [
+        "UBA09",
+        "Caiaque",
+        "Ubatuba",
+        None,
+        "Aventura",
+        "2 horas",
+        "95,00",
+        10,
+        None,
+        "Saber nadar",
+        "Sim",
+        "Fácil a moderado",
+        "Mangue e tartarugas",
+        "A partir de 8 anos",
+    ]
+    report = analyze_workbook(_book_with(header, row), today=TODAY)
+    assert report.ok, [i.describe() for i in report.errors]
+    (tour,) = report.data.properties
+    assert tour.tour_level is TourLevel.FACIL_MODERADO
+    assert (tour.highlights, tour.children_info) == ("Mangue e tartarugas", "A partir de 8 anos")
+    bad = analyze_workbook(_book_with(header, [*row[:11], "Radical", None, None]), today=TODAY)
+    assert not bad.ok
+    assert "nivel" in bad.errors[0].describe() and "Fácil a moderado" in bad.errors[0].describe()
+
+
+def _book_with(header: list[str], row: Sequence[object]) -> bytes:
+    wb = Workbook()
+    wb.remove(wb.active)  # type: ignore[arg-type]
+    sheet = wb.create_sheet("Passeios")
+    sheet.append(header)
+    sheet.append(row)
+    wb.create_sheet("Regras").append(["chave", "valor"])
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()

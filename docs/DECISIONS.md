@@ -3098,3 +3098,30 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
   aparecem com o mesmo valor (R$ 90,00) nos textos; ficou como está até a agência confirmar.
 - **Alternativa descartada:** completar os campos faltantes com valores plausíveis — violaria a
   regra 1 do projeto (a IA e o sistema nunca inventam fatos).
+
+## D108 · Perguntas sobre os passeios respondidas pelo catálogo, sem preço e sem palpite
+
+- **Contexto:** o viajante de turismo pergunta antes de cotar ("qual o mais leve?", "dá pra levar
+  criança?", "o que vou encontrar?", "qual você recomenda?"). O motor só sabia pedir data e
+  pessoas e, após três voltas sem entender, passava ao consultor. Responder pela LLM violaria a
+  regra 1 (a IA nunca decide fatos): idade mínima e dificuldade são fatos de segurança.
+- **Escolha:**
+  - Colunas opcionais `nivel` (lista fechada de 5 níveis, com sinônimos como "leve" e "pesado"),
+    `destaques` e `criancas` na aba Passeios; colunas `tour_level` (com `CHECK`), `highlights` e
+    `children_info` em `property`. A migração 0026 foi estendida no lugar, pois ainda não foi
+    aplicada em nenhum ambiente (fork novo, PR aberto).
+  - `app/domain/tour_topics.py` (puro): assunto por regex, passeio em foco por código, nome
+    (palavra distintiva do título) ou dêitico, e resposta por template. Nova ação
+    `answer_tour`. Só para agência só de passeios; nunca mostra preço.
+  - Sem dado cadastrado, a resposta diz que a agência ainda não informou e que o consultor
+    confirma; não há valor padrão para crianças.
+  - O nível entra na ficha Jinja, junto com "Destaques" e "Crianças" quando preenchidos.
+  - A pista de terceiro `\bescondid` ficou `escondido | às escondidas`: o nome "Trilha da
+    Cachoeira Escondida" disparava a recusa LGPD.
+  - Kaya: nível e destaques transcritos dos textos enviados; crianças vazio (não informado).
+- **Alternativas descartadas:**
+  - Deixar a LLM responder com o catálogo no prompt: poderia afirmar idade ou segurança que a
+    agência não disse, e o validador não cobre frases livres sobre risco.
+  - Inferir nível pela distância: chute; a agência informa.
+- **Limite conhecido:** a busca com data ordena por preço e não usa a preferência "mais leve"
+  dita antes.

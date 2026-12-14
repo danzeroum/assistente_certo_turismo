@@ -5,6 +5,14 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Adicionado (perguntas sobre os passeios, D108)
+- Colunas opcionais `nivel`, `destaques` e `criancas` na aba Passeios; a ficha mostra nível,
+  destaques e orientação para crianças quando a agência informa.
+- O assistente responde quais passeios existem, o mais leve, cuidados, o que se encontra, se
+  pode levar criança e recomendações por perfil, só com o cadastro da agência e sem preço.
+- Conjunto de ouro com 27 conversas de turismo (Kaya e demo Litoral).
+- Correção: "Cachoeira Escondida" não dispara mais a recusa de dado de terceiro.
+
 ### Adicionado (Assistente Certo Turismo, D106 e D107)
 - Modalidade `passeio`: aba **Passeios** na planilha (preço por pessoa em centavos, vagas,
   destino, ponto de encontro, categoria, duração, inclui, requisitos, ativo) e migração 0026.

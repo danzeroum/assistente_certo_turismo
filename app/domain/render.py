@@ -17,6 +17,7 @@ from jinja2 import Environment, StrictUndefined, select_autoescape
 
 from app.domain.catalog import (
     TOUR_CATEGORY_LABELS,
+    TOUR_LEVEL_LABELS,
     TYPE_LABELS,
     PropertyData,
     PropertyType,
@@ -1216,6 +1217,9 @@ _TOUR_CARD = _env.from_string(
 {% if p.duration %}
 Duração: {{ p.duration }}
 {% endif %}
+{% if p.highlights %}
+Destaques: {{ p.highlights }}
+{% endif %}
 {% if p.meeting_point %}
 Ponto de encontro: {{ p.meeting_point }}
 {% endif %}
@@ -1225,6 +1229,9 @@ Inclui: {{ p.includes }}
 {% endif %}
 {% if p.requirements %}
 Requisitos: {{ p.requirements }}
+{% endif %}
+{% if p.children_info %}
+Crianças: {{ p.children_info }}
 {% endif %}
 {% if o.over_budget %}
 Acima do valor informado.
@@ -1240,6 +1247,8 @@ def _tour_details(prop: PropertyData) -> str:
     parts = [TOUR_CATEGORY_LABELS[prop.tour_category]] if prop.tour_category else []
     if prop.neighborhood:
         parts.append(prop.neighborhood)
+    if prop.tour_level:
+        parts.append(f"Nível {TOUR_LEVEL_LABELS[prop.tour_level].lower()}")
     return " · ".join(parts)
 
 

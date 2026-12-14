@@ -52,6 +52,7 @@ class Action(StrEnum):
     ANSWER_INFO = "answer_info"  # horário, endereço, região: regra ou resposta curta (D056)
     UNKNOWN_REFERENCE = "unknown_reference"  # posição/código fora da conversa (D056)
     OUT_OF_REGION = "out_of_region"  # cidade fora da região atendida: recusa sem corretor (D079)
+    ANSWER_TOUR = "answer_tour"  # pergunta sobre os passeios respondida pelo catálogo (D108)
 
 
 class HandoffReason(StrEnum):

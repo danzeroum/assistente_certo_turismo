@@ -29,7 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.domain.catalog import PropertyData, PropertyType, TourCategory
+from app.domain.catalog import PropertyData, PropertyType, TourCategory, TourLevel
 from app.domain.modality import Modality
 from app.models.base import Base, CreatedAt, TenantScoped, UuidPk, check_in
 from app.models.enums import BlockSource, SnapshotSource, SnapshotStatus, values
@@ -115,6 +115,11 @@ class Property(TenantScoped, Base):
             name="tour_category",
         ),
         CheckConstraint("coalesce(price_per_person_cents, 0) >= 0", name="tour_price_non_negative"),
+        CheckConstraint(
+            "tour_level IS NULL OR tour_level IN "
+            "('facil', 'facil_moderado', 'moderado', 'intermediario_dificil', 'dificil')",
+            name="tour_level",
+        ),
     )
 
     id: Mapped[UuidPk]
@@ -163,6 +168,10 @@ class Property(TenantScoped, Base):
     price_per_person_cents: Mapped[int | None] = mapped_column(BigInteger)
     includes: Mapped[str | None] = mapped_column(Text)
     requirements: Mapped[str | None] = mapped_column(Text)
+    # D108: respostas sobre os passeios (mais leve, o que vai encontrar, crianças).
+    tour_level: Mapped[str | None] = mapped_column(String(30))
+    highlights: Mapped[str | None] = mapped_column(Text)
+    children_info: Mapped[str | None] = mapped_column(Text)
 
     def to_data(self) -> PropertyData:
         """Linha do banco → dado puro do domínio (busca, cartões, hash do catálogo)."""
@@ -183,6 +192,8 @@ class Property(TenantScoped, Base):
             tour_category=TourCategory(self.tour_category) if self.tour_category else None,
             duration=self.duration, price_per_person_cents=self.price_per_person_cents,
             includes=self.includes, requirements=self.requirements,
+            tour_level=TourLevel(self.tour_level) if self.tour_level else None,
+            highlights=self.highlights, children_info=self.children_info,
         )  # fmt: skip
 
 

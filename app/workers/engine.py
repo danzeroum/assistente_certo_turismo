@@ -100,6 +100,7 @@ from app.domain.state import (
     stay_from,
     with_focus,
 )
+from app.domain.tour_topics import answer, points_back, topic_in_text, tours_named
 from app.domain.tours import TourOutcome, TourQuery, search_tours
 from app.domain.validator import validate_phrase
 from app.domain.visit_chat import VisitAgenda
@@ -330,6 +331,8 @@ class TurnResult:
     listing: ListingOutcome | None = None
     tours: TourOutcome | None = None
     """Passeios oferecidos nesta volta (D106)."""
+    tour_codes: tuple[str, ...] = ()
+    """Passeios citados numa resposta sobre os passeios (D108), vindos do catálogo."""
     """Venda ou locação anual: imóveis do cadastro, sem datas (D052)."""
     handoff: HandoffPlan | None = None
     validator: dict[str, Any] = field(default_factory=dict)
@@ -354,6 +357,80 @@ class TurnResult:
     @property
     def refusal_fallbacks(self) -> list[dict[str, Any]]:
         return [c for c in self.llm_calls if c.get("fallback_from")]
+
+
+_TOPIC_BLOCKERS: Final = frozenset({
+    IntentKind.CHOOSE, IntentKind.VISIT, IntentKind.PROPOSAL, IntentKind.HUMAN,
+    IntentKind.NEGOTIATE, IntentKind.COMPLAINT, IntentKind.PAYMENT, IntentKind.CANCEL,
+    IntentKind.COMMERCIAL, IntentKind.OUT_OF_SCOPE, IntentKind.OTHER_LANGUAGE,
+})  # fmt: skip
+"""Pedido de reserva, consultor, pagamento etc. seguem o fluxo de sempre (passagem)."""
+
+
+def _tour_topic_reply(
+    ctx: TurnContext, state: ConversationState, extraction: Extraction | None, text: str
+) -> TurnResult | None:
+    """Pergunta sobre os passeios (D108) numa agência só de passeios: o código reconhece o
+    assunto e responde pelo catálogo. Mensagem com data é pedido de busca; as pessoas ditas
+    junto ("somos 4, qual o mais leve?") ficam guardadas para a busca seguinte."""
+    if not set(ctx.modalities) <= TOUR_MODALITIES:
+        return None
+    topic = topic_in_text(text)
+    if topic is None or extraction is None or extraction.intent in _TOPIC_BLOCKERS:
+        return None
+    if extraction.slots_update.check_in:
+        return None
+    catalog = ctx.catalog.properties if ctx.catalog else []
+    tours = [p for p in catalog if p.offers(Modality.PASSEIO)]
+    focused = _topic_focus(state, extraction, text, tours)
+    reply = answer(topic, tours, focused)
+    single = focused[0].code if len(focused) == 1 else None
+    updated = state.model_copy(update={"clarification_attempts": 0})
+    people = extraction.slots_update.guests
+    if people:  # só as pessoas: a pergunta não vira filtro de destino ou tipo
+        updated = updated.model_copy(
+            update={"slots": updated.slots.model_copy(update={"guests": people})}
+        )
+    if single:  # "quero reservar esse" na volta seguinte fala deste passeio
+        updated = cite_from_catalog(updated, single).model_copy(
+            update={"active_listing_code": single}
+        )
+    decision = Decision(Action.ANSWER_TOUR, updated, property_code=single, attribute=topic.value)
+    return TurnResult(
+        reply.text, updated, decision=decision, tour_codes=reply.codes,
+        extraction=extraction.model_dump(mode="json"),
+    )  # fmt: skip
+
+
+def _tour_named_in_booking(ctx: TurnContext, extraction: Extraction) -> str | None:
+    """ "Quero reservar a canoagem" (D108): o passeio citado pelo nome, quando é um só, vira a
+    escolha, como se o viajante tivesse dito o código."""
+    if extraction.intent is not IntentKind.CHOOSE or ctx.catalog is None:
+        return None
+    if not set(ctx.modalities) <= TOUR_MODALITIES:
+        return None
+    tours = [p for p in ctx.catalog.properties if p.offers(Modality.PASSEIO)]
+    named = tours_named(ctx.new_text or "", tours)
+    return named[0].code if len(named) == 1 else None
+
+
+def _topic_focus(
+    state: ConversationState, extraction: Extraction, text: str, tours: list[PropertyData]
+) -> list[PropertyData]:
+    """De qual passeio o viajante fala: o citado ("o segundo", código), o nome no texto ("na
+    canoagem") ou, com "nesse"/"lá", o que está em foco. Sem isso, todos."""
+    by_code = {t.code: t for t in tours}
+    cited = extraction.refers_to
+    code = resolve_reference(state, cited) or (cited if cited in by_code else None)
+    if code in by_code:
+        return [by_code[code]]
+    named = tours_named(text, tours)
+    if named:
+        return named
+    current = focus(state, None)
+    if current in by_code and points_back(text):
+        return [by_code[current]]
+    return []
 
 
 def _loose_attribute_question(
@@ -433,7 +510,9 @@ class ConversationEngine:
             return TurnResult(render.CONTINGENCY, ctx.state, handoff=plan, llm_unavailable=True)
         extraction, state, cited = self._cite_from_catalog(ctx, extraction)
         extraction = self._modality_from_code(ctx, state, extraction)
-        early = self._early_reply(ctx, state, extraction)
+        early = self._early_reply(ctx, state, extraction) or _tour_topic_reply(
+            ctx, state, extraction, text
+        )
         if early is not None:
             return early
         extraction, ambiguous = self._ground_budget(ctx, state, extraction)
@@ -748,6 +827,8 @@ class ConversationEngine:
         imobiliária (D060): passa a contar como apresentado. Só o catálogo do próprio tenant é
         consultado; código de outra imobiliária ou inexistente segue `unknown_reference`."""
         code = extraction.refers_to if extraction else None
+        if code is None and extraction is not None:
+            code = _tour_named_in_booking(ctx, extraction)
         if extraction is None or code is None or code.isdigit() or ctx.catalog is None:
             return extraction, ctx.state, None
         if resolve_reference(ctx.state, code) is not None:
@@ -1060,8 +1141,8 @@ class ConversationEngine:
                 return self._answer(ctx, decision)
             case Action.SEARCH:
                 return await self._search_by_modality(ctx, decision, calls)
-            case Action.START_COMMAND:
-                # C05/D064: nunca chega aqui (encerra antes do motor); defesa contra regressão.
+            case Action.START_COMMAND | Action.ANSWER_TOUR:
+                # C05/D064 e D108: respondidos antes da decisão; defesa contra regressão.
                 return TurnResult(render.START_AGAIN, state)
 
     async def _search_by_modality(
