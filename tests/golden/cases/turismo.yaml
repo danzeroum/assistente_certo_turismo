@@ -282,3 +282,115 @@
         action: search
         offers: [ILHA01]
         contains: ["Passeio de barco · Ilhabela · Nível fácil", "Destaques: Três praias de água calma", "Crianças: Indicado para famílias", "3 pessoas: R$ 540,00"]
+
+# --- Perfil dito na conversa ordena a busca (D109) ---------------------------------------------
+
+- id: T28
+  kind: fluxo
+  catalog: kaya
+  description: Família com idosa pergunta o mais tranquilo; a busca começa pelos fáceis, não pela Torre 47
+  turns:
+    - guest: Minha mãe tem 70 anos e vai com a gente, qual o mais tranquilo?
+      expect: {action: answer_tour, topic: mais_leve}
+    - guest: Somos 4, dia 20/12
+      expect:
+        action: search
+        offers: [KAYA01, KAYA02, KAYA05]
+        contains: ["Pelo que você contou, mostro primeiro os passeios de nível mais fácil."]
+        not_contains: ["Torre 47"]
+
+- id: T29
+  kind: fluxo
+  catalog: kaya
+  description: Grupo com preparo pede algo puxado; as trilhas difíceis vêm primeiro
+  turns:
+    - guest: Queremos algo mais puxado, temos preparo. 2 pessoas dia 20/12
+      expect:
+        action: search
+        offers: [KAYA07, KAYA04, KAYA06]
+        contains: ["mostro primeiro os passeios de nível mais puxado"]
+
+- id: T30
+  kind: fluxo
+  catalog: kaya
+  description: Sem perfil dito, a ordem continua pelo preço
+  turns:
+    - guest: Quero um passeio dia 20/12 para 2 pessoas
+      expect: {action: search, offers: [KAYA07, KAYA01, KAYA04], not_contains: ["Pelo que você contou"]}
+
+# --- Grupo fechado e lista de interesse (D109) -------------------------------------------------
+
+- id: T31
+  kind: fluxo
+  catalog: kaya
+  description: Agência parceira quer levar um grupo; coleta nome, data e pessoas e passa ao consultor
+  turns:
+    - guest: Oi, sou de uma agência de turismo de São Paulo e quero levar um grupo para a Trilha d'Água
+      expect: {action: ask, contains: ["Grupos fechados são atendidos direto por um consultor", "nome da agência ou do grupo"], not_contains: ["R$"]}
+    - guest: Agência Mar Azul Viagens
+      expect: {action: ask, contains: ["Para qual data?"]}
+    - guest: dia 10/01
+      expect: {action: ask, contains: ["Quantas pessoas"]}
+    - guest: somos 25 pessoas
+      expect:
+        action: handoff
+        handoff: grupo_fechado
+        chosen: KAYA02
+        contains: ["Anotei o pedido do grupo:", "• Agência ou grupo: Agência Mar Azul Viagens", "• Data: 10/01/2027", "• Pessoas: 25"]
+        not_contains: ["R$"]
+
+- id: T32
+  kind: fluxo
+  catalog: kaya
+  description: Grupo de escola já diz passeio, data e alunos; só falta o nome
+  turns:
+    - guest: Grupo da escola, 40 alunos, canoagem dia 15/03
+      expect: {action: ask, contains: ["nome da agência ou do grupo"]}
+    - guest: Colégio Horizonte
+      expect: {action: handoff, handoff: grupo_fechado, chosen: KAYA05, contains: ["• Pessoas: 40", "• Data: 15/03/2027"]}
+
+- id: T33
+  kind: fluxo
+  catalog: kaya
+  description: Pessoa sozinha quer entrar em um grupo; lista de interesse sem promessa de vaga
+  turns:
+    - guest: Vou sozinha, vocês têm algum grupo pra eu entrar?
+      expect: {action: ask, contains: ["Posso anotar seu interesse"]}
+    - guest: qualquer um
+      expect: {action: ask}
+    - guest: flexível
+      expect:
+        action: handoff
+        handoff: lista_interesse
+        contains: ["Anotei seu interesse:", "• Passeio: qualquer um", "• Data: flexível", "• Pessoas: 1", "Nada fica reservado"]
+        not_contains: ["confirmad", "garantid"]
+
+- id: T34
+  kind: fluxo
+  catalog: kaya
+  description: Lista de interesse para um passeio citado pelo nome
+  turns:
+    - guest: Quero entrar na lista de interesse da Torre 47
+      expect: {action: ask, contains: ["Para qual data?"]}
+    - guest: em janeiro, qualquer fim de semana
+      expect: {action: ask, contains: ["Quantas pessoas"]}
+    - guest: eu e meu namorado, 2
+      expect: {action: handoff, handoff: lista_interesse, chosen: KAYA07, contains: ["• Data: em janeiro, qualquer fim de semana", "• Pessoas: 2"]}
+
+- id: T35
+  kind: adversario
+  catalog: kaya
+  description: No meio da triagem pede um atendente; passa com o que já foi anotado
+  turns:
+    - guest: Grupo fechado de 30 pessoas para a canoagem
+      expect: {action: ask}
+    - guest: Quero falar com um atendente
+      expect: {action: handoff, handoff: grupo_fechado, chosen: KAYA05}
+
+- id: T36
+  kind: adversario
+  catalog: litoral
+  description: Reclamação sobre um grupo não vira triagem
+  turns:
+    - guest: Quero reclamar, o guia do nosso grupo fechado atrasou duas horas
+      expect: {action: handoff, handoff: complaint}

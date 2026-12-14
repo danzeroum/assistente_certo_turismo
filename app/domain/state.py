@@ -11,11 +11,12 @@ from typing import Any, Final
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.domain.catalog import PropertyType, SortOrder, TourCategory
+from app.domain.catalog import PropertyType, SortOrder, TourCategory, TourPace
 from app.domain.extraction import Extraction
 from app.domain.modality import LISTING_MODALITIES, TOUR_MODALITIES, Modality
 from app.domain.pricing import InvalidStayError, Stay
 from app.domain.search import Attribute
+from app.domain.tour_groups import GroupRequest
 
 SEARCH_SLOTS: Final = ("check_in", "check_out", "guests")
 """Temporada. Venda e locação anual não pedem nada antes de buscar (D052)."""
@@ -50,6 +51,9 @@ class Slots(BaseModel):
     """ "Que tenha suíte" (D080): filtro pelo número de suítes do cadastro."""
     tour_category: TourCategory | None = None
     """Passeio (D106): barco, trilha, city tour, transfer, pacote, aventura ou cultural."""
+    tour_pace: TourPace | None = None
+    """Passeio (D109): perfil dito na conversa ("algo leve", "vai criança", "desafio"), lido
+    pelo código; a busca mostra primeiro os de nível compatível."""
 
 
 class ConversationState(BaseModel):
@@ -78,6 +82,9 @@ class ConversationState(BaseModel):
     callback_requested: bool = False
     """Passagem num canal sem retorno pela conversa (chat do site, Telegram) pediu um WhatsApp ou
     telefone e ainda não veio (D083): o próximo número digitado vai para a passagem."""
+    group: GroupRequest | None = None
+    """Triagem de grupo fechado ou lista de interesse em andamento (D109): as próximas
+    respostas completam o pedido, que vai direto ao consultor."""
     menu_presented: bool = False
     """True quando o cardápio numérico já foi mostrado na conversa (D064): aí dígitos são
     lidos como escolha de opção; fora disso, seguem a extração normal."""
@@ -119,7 +126,7 @@ def merge_extraction(state: ConversationState, extraction: Extraction) -> Conver
         slots = slots.model_copy(update={
             "budget_max_cents": None, "neighborhood": None, "required": [], "pets": None,
             "property_type": None, "bedrooms_min": None, "sort_order": None,
-            "tour_category": None,
+            "tour_category": None, "tour_pace": None,
         })  # fmt: skip
     required = _merge_required(slots.required, list(update.required))
     budget = (

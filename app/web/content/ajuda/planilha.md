@@ -1,51 +1,38 @@
 # Como preencher a planilha modelo
 
-A planilha tem 4 abas. Baixe o modelo no painel
-(ou `make template`): ele já vem com listas de Sim/Não, formato de data e os códigos das
-casas para escolher.
+Baixe o modelo no painel (ou `make template`): ele já vem com listas de Sim/Não, de categoria e de
+nível. Para uma agência de turismo bastam duas abas: **Passeios** e **Regras**.
 
-## Imoveis
+## Passeios
 
-Uma linha por casa. O **codigo** (ex.: CASA12) liga esta aba às outras e não pode se repetir.
-Atributos (piscina, aceita_pet, wifi...) aceitam **Sim**, **Não** ou **vazio**. Vazio quer dizer
-"não sabemos": o assistente nunca responde "não" para um campo vazio, ele diz ao hóspede que vai
-confirmar com o corretor.
+Uma linha por passeio, pacote ou transfer. O **codigo** (ex.: TRILHA01) é como o viajante e a
+equipe citam o passeio e não pode se repetir.
 
-## Tarifas
-
-Uma linha por período de preço, com a **primeira noite** e a **última noite** do período.
-As duas datas estão incluídas.
-
-| Situação | primeira_noite | ultima_noite |
+| Coluna | Obrigatória | O que colocar |
 |---|---|---|
-| Dezembro inteiro, antes do Natal | 01/12 | 23/12 |
-| Réveillon: entrada 28/12, saída 02/01 | 28/12 | 01/01 |
-| Uma noite especial | 31/12 | 31/12 |
+| codigo | sim | Letras, números, - ou _ (ex.: ILHA01) |
+| titulo | sim | Nome que o viajante vê |
+| destino | sim | Cidade, praia ou região |
+| preco_por_pessoa | sim | Valor por pessoa em reais (ex.: 180,00) |
+| ponto_encontro | não | Onde o grupo se encontra ou embarca (vai na ficha e no mapa) |
+| categoria | não | Barco, Trilha, City tour, Transfer, Pacote, Aventura ou Cultural |
+| duracao | não | Texto livre (ex.: 4 horas, Dia inteiro) |
+| vagas_maximas | não | Máximo de pessoas por saída; vazio = sem limite cadastrado |
+| inclui | não | Guia, lanche, seguro, equipamentos… |
+| requisitos | não | Percurso, cuidados e o que levar |
+| nivel | não | Fácil, Fácil a moderado, Moderado, Intermediário a difícil ou Difícil |
+| destaques | não | O que o viajante vai encontrar (cachoeira, mirante, aldeia…) |
+| criancas | não | Orientação para crianças (ex.: a partir de 7 anos) |
+| link_fotos | não | Link público das fotos (https://) |
+| ativo | não | Sim = oferecido; Não = fica fora; vazio = Sim |
 
-- Os períodos da mesma casa **não podem se sobrepor** (a planilha é recusada, com a linha indicada).
-- Se faltar alguma noite entre dois períodos, aparece um aviso: a casa não será oferecida
-  para quem quiser essas noites.
-- **Pacote** (ex.: Réveillon): preencha `pacote_nome` e `pacote_valor` (valor do pacote inteiro).
-  `pacote_fechado = Sim` quer dizer que a casa só aluga o pacote completo; `Não` aceita parte do
-  período, cobrando a diária.
-- `minimo_noites` vazio = 1. `taxa_limpeza` vazia = 0. Valores em reais (ex.: 1500,00).
-
-## Bloqueios
-
-Uma linha por ocupação, com a **entrada** e a **saída** do hóspede, como no check-in e no
-check-out. No dia da saída a casa já fica livre para uma nova entrada.
-
-| Situação | entrada | saida |
-|---|---|---|
-| Hóspede chega 28/12 e vai embora 02/01 | 28/12 | 02/01 |
-
-Bloqueios também podem ser atualizados pelo painel, pela resposta ao lembrete das 9h
-("CASA12 28/12-02/01", com as mesmas datas de entrada e saída) e pelos calendários iCal.
+Campo vazio quer dizer "a agência não informou": o assistente não inventa e diz que o consultor
+orienta. Vale principalmente para `criancas` e `nivel`, que respondem perguntas de segurança.
 
 ## Regras
 
-Chave e valor curtos (check-in, check-out, caução, pagamento, cancelamento). O assistente só
-repassa o que estiver aqui.
+Chave e valor curtos (cancelamento, pagamento, clima, o que levar). O assistente só repassa o que
+estiver aqui.
 
 ## Depois de enviar
 

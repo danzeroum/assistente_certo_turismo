@@ -41,6 +41,7 @@ def test_initial_json_from_spec_round_trips() -> None:
         "parking_min": None,  # D080
         "suites_min": None,  # D080
         "tour_category": None,  # D106
+        "tour_pace": None,  # D109
     }  # D055
     slots: dict[str, object] = {**INITIAL_JSON["slots"], **new_slots}  # type: ignore[dict-item]
     memory: dict[str, object] = {
@@ -52,6 +53,7 @@ def test_initial_json_from_spec_round_trips() -> None:
         "booking_id": None,
         "booking_start": None,
         "callback_requested": False,  # D083
+        "group": None,  # D109
         "menu_presented": False,  # D064
     }  # D056
     assert state.to_json() == {**INITIAL_JSON, "slots": slots, **memory}

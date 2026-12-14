@@ -38,7 +38,29 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | Aviso de privacidade na conversa, prazos de guarda e aceites PSE ratificados (D105) | ✅ concluído (go-live bloqueado até os DPAs, revisão 2027-01-11) | danzeroum/rental-desk-ai#54 | entra na próxima versão |
 | Assistente Certo Turismo: vertical de passeios e piloto Kaya (D106, D107) | ✅ concluído (mobile e templates da Meta pendentes) | PR próprio | entra na próxima versão |
 | Turismo: perguntas sobre os passeios e conjunto de ouro (D108) | ✅ concluído | PR próprio | entra na próxima versão |
+| Turismo fase 2: perfil, grupos, lista de interesse e textos públicos (D109) | ✅ concluído | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
+
+---
+
+## Turismo fase 2: perfil, grupos, lista de interesse e textos públicos (D109) — 14/12/2026
+
+### Entregue
+- Perfil "leve/preparado" guardado no estado; a busca mostra primeiro os passeios de nível
+  compatível (a Torre 47 deixa de abrir a lista de quem pediu algo tranquilo).
+- Triagem de grupo fechado (agência, escola, empresa) e lista de interesse, direto ao consultor.
+- Destaques das Cachoeiras do Elefante e da canoagem a partir do texto já transcrito.
+- Ajuda, privacidade e termos para agência de turismo; `/fluxo` fora do ar (`FLUXO_PUBLICO`).
+- Correção: reservar pelo nome um passeio que já estava na lista marca o passeio escolhido.
+
+### Testes
+- `test_tour_groups.py`, `test_help_content.py`, novos casos em `test_tours.py`,
+  `test_tour_topics.py` e `test_tour_chat.py`; `tests/integration/test_tour_telegram.py` (jornada
+  completa e grupo fechado pelo Telegram, com telefone de retorno e passagem); ouro T28–T36.
+
+### Depende de humano
+- Kaya: orientação para crianças, pontos de encontro, vagas e o preço das Cachoeiras do Elefante.
+- Diagramas BPMN de turismo para religar `/fluxo`.
 
 ---
 

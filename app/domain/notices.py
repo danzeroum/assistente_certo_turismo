@@ -89,6 +89,8 @@ REASON_LABELS: Final = {
     "other_language": "mensagem em outro idioma",
     "clarification_attempts": "o assistente não entendeu o pedido",
     "llm_unavailable": "assistente fora do ar",
+    "grupo_fechado": "grupo fechado (agência, operadora ou grupo próprio)",
+    "lista_interesse": "lista de interesse / formação de grupo",
 }
 
 HANDOFF_OUT_OF_HOURS: Final = (

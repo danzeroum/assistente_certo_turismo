@@ -98,6 +98,24 @@ assunto (`app/domain/tour_topics.py`, regex sobre o texto sem acento) e responde
 - O número de pessoas dito junto é guardado; data dita junto vira busca normal.
 - Conjunto de ouro: `tests/golden/cases/turismo.yaml` (`catalog: kaya | litoral`).
 
+### 4.2 Perfil na busca (D109)
+
+"Mais leve", "vai criança", "minha mãe é idosa" ou "queremos desafio" ficam no estado
+(`tour_pace`). Com data e pessoas, a busca mostra primeiro os passeios de nível compatível
+(depois os moderados ou sem nível, por fim os opostos), cada grupo por preço, e a resposta diz
+"Pelo que você contou, mostro primeiro os passeios de nível mais fácil". Nada é escondido.
+
+### 4.3 Grupo fechado e lista de interesse (D109)
+
+| Pedido | Exemplos | O que o assistente anota | Motivo da passagem |
+|---|---|---|---|
+| Grupo fechado | "sou de uma agência", "grupo da escola, 40 alunos", "excursão" | nome da agência ou do grupo, passeio, data, pessoas | `grupo_fechado` |
+| Lista de interesse | "vou sozinha, tem grupo?", "lista de interesse", "formar grupo" | passeio ou "qualquer um", data ou "flexível", pessoas | `lista_interesse` |
+
+- Sem cotação: valores e condições de grupo são do consultor.
+- O nome do grupo não vai à IA. Pedido de atendente no meio passa com o que já foi anotado.
+- No Telegram e no chat do site, a passagem pede um telefone de retorno (D083).
+
 ## 5. Prompts
 
 - Extração: `TOUR_EXTRACTION_SYSTEM` (agência só de passeios). Campo novo `tour_category`.

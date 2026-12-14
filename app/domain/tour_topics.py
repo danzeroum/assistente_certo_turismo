@@ -23,6 +23,7 @@ from app.domain.catalog import (
     PropertyData,
     TourCategory,
     TourLevel,
+    TourPace,
 )
 from app.domain.cues import fold
 
@@ -137,6 +138,31 @@ def answer(
 
 
 # --- Montagem ---------------------------------------------------------------------------------
+
+_PREPARED: Final = re.compile(
+    r"\bmais (?:puxad\w*|pesad\w*|dificil|dificeis|desafiador\w*|radical|intens\w*)\b"
+    r"|\b(?:desafio|aventureir\w*|radical|adrenalina)\b|\b(?:temos|tenho|com) (?:bom )?preparo\b"
+    r"|\bacostumad\w* (?:a|com) trilha|\bnivel (?:mais )?(?:dificil|avancado)\b"
+)  # fmt: skip
+_LIGHT_WORDS: Final = re.compile(
+    r"\b(?:algo|passeio|trilha|coisa) (?:mais )?(?:leve|facil|tranquil\w*|calm\w*)\b"
+    r"|\bcom (?:crianc\w*|(?:os |meus |minhas )?filh\w*|bebe\w*|idos\w*)\b"
+    r"|\bsem (?:muito )?esforco\b|\bnada (?:muito )?(?:puxado|pesado|cansativo)\b"
+)  # fmt: skip
+
+
+def pace_in_text(text: str) -> TourPace | None:
+    """Perfil dito na mensagem (D109): "algo leve", "vai criança", "minha mãe é idosa" → leve;
+    "queremos desafio", "temos preparo" → preparado. Lido pelo código, como os assuntos."""
+    folded = fold(text)
+    if _PREPARED.search(folded):
+        return TourPace.PREPARADO
+    if _LIGHT_WORDS.search(folded):
+        return TourPace.LEVE
+    if topic_in_text(text) in {TourTopic.MAIS_LEVE, TourTopic.CRIANCAS}:
+        return TourPace.LEVE
+    return None
+
 
 ASK_DATE: Final = "Para ver valores, me diga a data e quantas pessoas vão."
 CONSULTANT_GUIDES: Final = "Um consultor pode orientar vocês: é só pedir."

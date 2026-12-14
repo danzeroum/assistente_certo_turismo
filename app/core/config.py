@@ -110,6 +110,10 @@ class Settings(BaseSettings):
             if part.strip()
         )
 
+    fluxo_publico: bool = False
+    """D109: a página pública /fluxo mostra os processos em BPMN ainda escritos para
+    imobiliária; fica fora do ar (404) até os diagramas serem refeitos para turismo."""
+
     whatsapp_echo_mute: bool = False
     """RF11: silenciar a conversa quando o corretor responde pelo app (eco da coexistência).
     Ligar só depois da verificação de coexistência (docs/verificacao-coexistencia.md)."""

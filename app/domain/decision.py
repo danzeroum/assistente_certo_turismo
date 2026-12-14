@@ -70,6 +70,8 @@ class HandoffReason(StrEnum):
     OTHER_LANGUAGE = "other_language"
     CLARIFICATION = "clarification_attempts"
     LLM_UNAVAILABLE = "llm_unavailable"
+    GROUP = "grupo_fechado"  # D109: agência, operadora ou grupo próprio (turismo)
+    GROUP_INTEREST = "lista_interesse"  # D109: quer entrar num grupo em formação
 
 
 # SPEC, seção 7, item 6.

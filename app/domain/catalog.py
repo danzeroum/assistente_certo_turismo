@@ -112,6 +112,31 @@ def parse_tour_level(text: str) -> TourLevel | None:
     return _TOUR_LEVEL_ALIASES.get(folded)
 
 
+class TourPace(StrEnum):
+    """Perfil dito na conversa (D109): "algo leve", "vai criança" ou "queremos desafio".
+    Não filtra: a busca mostra primeiro os passeios de nível compatível."""
+
+    LEVE = "leve"
+    PREPARADO = "preparado"
+
+
+EASY_LEVELS: Final = frozenset({TourLevel.FACIL, TourLevel.FACIL_MODERADO})
+CHALLENGING_LEVELS: Final = frozenset({TourLevel.INTERMEDIARIO_DIFICIL, TourLevel.DIFICIL})
+
+
+def pace_fit(pace: TourPace | None, level: TourLevel | None) -> int:
+    """0 = nível compatível com o perfil, 1 = neutro (moderado ou não informado), 2 = oposto."""
+    if pace is None or level is None or level is TourLevel.MODERADO:
+        return 0 if pace is None else 1
+    wanted, opposite = (
+        (EASY_LEVELS, CHALLENGING_LEVELS) if pace is TourPace.LEVE
+        else (CHALLENGING_LEVELS, EASY_LEVELS)
+    )  # fmt: skip
+    if level in wanted:
+        return 0
+    return 2 if level in opposite else 1
+
+
 def parse_tour_category(text: str) -> TourCategory | None:
     """ "Escuna", "City tour", "Traslado"… → categoria; `None` se não reconhecida."""
     folded = _fold_name(text)
