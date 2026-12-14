@@ -62,12 +62,25 @@ def _nights(order: Mapping[str, Any]) -> int | None:
     return nights if nights > 0 else None
 
 
+_LISTING_PRICE: Final = {"venda": "Valor de venda: {}", "locacao_anual": "Aluguel: {} por mês"}
+
+
+def _tour_estimate(row: Mapping[str, Any]) -> str | None:
+    """Passeio (D106): total do grupo pelo preço por pessoa que a busca mostrou."""
+    if row.get("total_cents") is None or not row.get("people"):
+        return None
+    people = plural(int(row["people"]), "pessoa", "pessoas")
+    return f"{brl(int(row['total_cents']))} para {people}"
+
+
 def option_estimate(order: Mapping[str, Any], row: Mapping[str, Any] | None) -> str | None:
     """Valor da opção escolhida como a busca mostrou ao cliente (linha de `search_result`).
     Sem linha da busca, não há valor (o cartão mostra só o imóvel)."""
     if not row:
         return None
     modality = order.get("modality")
+    if modality == "passeio":
+        return _tour_estimate(row)
     if row.get("total_cents") is not None:
         nights = _nights(order)
         suffix = f" por {plural(nights, 'noite', 'noites')}" if nights else " pela estadia"
@@ -75,8 +88,4 @@ def option_estimate(order: Mapping[str, Any], row: Mapping[str, Any] | None) -> 
     if row.get("price_cents") is None:
         return None
     price = brl(int(row["price_cents"]))
-    if modality == "venda":
-        return f"Valor de venda: {price}"
-    if modality == "locacao_anual":
-        return f"Aluguel: {price} por mês"
-    return price
+    return _LISTING_PRICE.get(str(modality), "{}").format(price)

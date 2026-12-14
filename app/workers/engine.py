@@ -75,6 +75,7 @@ from app.domain.menu import (
 from app.domain.modality import (
     DEFAULT_MODALITIES,
     LISTING_MODALITIES,
+    TOUR_MODALITIES,
     Modality,
     rental_in_text,
 )
@@ -82,12 +83,12 @@ from app.domain.places import catalog_name, neighborhood_terms
 from app.domain.pricing import InvalidStayError, Stay, quote
 from app.domain.prompts import (
     EXTRACTION_SCHEMA,
-    EXTRACTION_SYSTEM,
     WRITER_SCHEMA,
-    WRITER_SYSTEM,
     HistoryItem,
     extraction_input,
+    extraction_system,
     writer_input,
+    writer_system,
 )
 from app.domain.search import Attribute, Offer, SearchOutcome, SearchQuery, search
 from app.domain.state import (
@@ -99,6 +100,7 @@ from app.domain.state import (
     stay_from,
     with_focus,
 )
+from app.domain.tours import TourOutcome, TourQuery, search_tours
 from app.domain.validator import validate_phrase
 from app.domain.visit_chat import VisitAgenda
 
@@ -189,6 +191,13 @@ def _duration_follow_up(text: str | None) -> bool:
         and nights_from_text(text or "") is not None
         and not asks_condition(text or "")
     )
+
+
+def _tour_question(tour_date: date | None, missing: Sequence[str], question: str) -> str:
+    """Passeio (D106): a data já resolvida vai por extenso antes da pergunta, para conferir."""
+    if tour_date is not None and "tour_date" not in missing:
+        return f"Passeio em {render.br_date(tour_date)}. {question}"
+    return question
 
 
 def _follow_up(text: str) -> bool:
@@ -319,6 +328,8 @@ class TurnResult:
     search_query: dict[str, Any] | None = None
     search: SearchOutcome | None = None
     listing: ListingOutcome | None = None
+    tours: TourOutcome | None = None
+    """Passeios oferecidos nesta volta (D106)."""
     """Venda ou locação anual: imóveis do cadastro, sem datas (D052)."""
     handoff: HandoffPlan | None = None
     validator: dict[str, Any] = field(default_factory=dict)
@@ -704,9 +715,9 @@ class ConversationEngine:
             text = render.institutional_summary(ctx.institutional_profile, rules or {})
             return TurnResult(text, state, menu_choice=digit, telemetry_intent=category)
         if option.action == "search":
-            return TurnResult(
-                render.MENU_SEARCH_HINT, state, menu_choice=digit, telemetry_intent=category
-            )
+            tours_only = set(ctx.modalities) <= TOUR_MODALITIES
+            hint = render.TOUR_MENU_SEARCH_HINT if tours_only else render.MENU_SEARCH_HINT
+            return TurnResult(hint, state, menu_choice=digit, telemetry_intent=category)
         if option.action == "options":
             return TurnResult(
                 self._remembered_text(ctx),
@@ -986,7 +997,7 @@ class ConversationEngine:
             today=ctx.today, state=ctx.state, history=ctx.history, new_text=ctx.new_text or ""
         )
         response = await self.llm.complete_json(
-            system=EXTRACTION_SYSTEM, user=prompt, schema=EXTRACTION_SCHEMA
+            system=extraction_system(ctx.modalities), user=prompt, schema=EXTRACTION_SCHEMA
         )
         calls.append(response.audit("extraction"))
         parsed = loads_object(response.text)
@@ -1047,13 +1058,22 @@ class ConversationEngine:
                 return TurnResult(self._fixed_text(ctx, decision), state)
             case Action.ANSWER_ATTRIBUTE | Action.ANSWER_RULE | Action.ANSWER_INFO:
                 return self._answer(ctx, decision)
-            case Action.SEARCH if state.slots.modality in LISTING_MODALITIES:
-                return await self._search_listings(ctx, state, calls, decision)
             case Action.SEARCH:
-                return await self._search(ctx, state, calls)
+                return await self._search_by_modality(ctx, decision, calls)
             case Action.START_COMMAND:
                 # C05/D064: nunca chega aqui (encerra antes do motor); defesa contra regressão.
                 return TurnResult(render.START_AGAIN, state)
+
+    async def _search_by_modality(
+        self, ctx: TurnContext, decision: Decision, calls: list[dict[str, Any]]
+    ) -> TurnResult:
+        """Passeio (D106), venda/locação anual (D052) ou temporada."""
+        state = decision.state
+        if state.slots.modality in TOUR_MODALITIES:
+            return await self._search_tours(ctx, state, calls)
+        if state.slots.modality in LISTING_MODALITIES:
+            return await self._search_listings(ctx, state, calls, decision)
+        return await self._search(ctx, state, calls)
 
     @staticmethod
     def _handoff_text(ctx: TurnContext, reason: HandoffReason) -> str:
@@ -1087,14 +1107,17 @@ class ConversationEngine:
             case Action.OUT_OF_SCOPE:
                 return render.out_of_scope(ctx.modalities)
             case Action.ACKNOWLEDGE:
-                return render.LISTING_ACKNOWLEDGE if listing else render.ACKNOWLEDGE
+                tour = decision.state.slots.modality in TOUR_MODALITIES
+                plain = render.LISTING_ACKNOWLEDGE if listing else render.ACKNOWLEDGE
+                return render.TOUR_ACKNOWLEDGE if tour else plain
         return cls._question(ctx, decision)
 
     @staticmethod
     def _question(ctx: TurnContext, decision: Decision) -> str:
-        if decision.past_dates:
-            return render.PAST_DATES
         state = decision.state
+        tour = state.slots.modality in TOUR_MODALITIES
+        if decision.past_dates:
+            return render.TOUR_PAST_DATE if tour else render.PAST_DATES
         special: dict[str, Callable[[], str]] = {
             "modality": lambda: (
                 render.filters_echo(state.slots) + render.ask_modality(ctx.modalities)
@@ -1110,6 +1133,8 @@ class ConversationEngine:
                 return text()
         question = render.question_for(decision.missing or ("check_in", "check_out", "guests"))
         slots = state.slots
+        if tour:
+            return _tour_question(slots.check_in, decision.missing, question)
         window = render.rates_window(ctx.catalog.rates) if ctx.catalog else None
         if slots.check_in and slots.check_out and slots.check_out > slots.check_in and window:
             stay = Stay(slots.check_in, slots.check_out)
@@ -1119,6 +1144,43 @@ class ConversationEngine:
             # D080: datas resolvidas (inclusive "quinta a domingo") vão por extenso para conferir.
             return f"{render.stay_echo(slots.check_in, slots.check_out)} {question}"
         return question
+
+    async def _search_tours(
+        self, ctx: TurnContext, state: ConversationState, calls: list[dict[str, Any]]
+    ) -> TurnResult:
+        """Passeios (D106): filtros do pedido, preço por pessoa do cadastro, total do grupo
+        calculado pelo código; a IA só escreve abertura e fechamento."""
+        slots = state.slots
+        if slots.guests is None:
+            plan = self._handoff_plan(state, HandoffReason.HUMAN, None)
+            return TurnResult(render.HANDOFF, state, handoff=plan)
+        query = TourQuery(
+            people=slots.guests, destination=slots.neighborhood, category=slots.tour_category,
+            budget_max_cents=slots.budget_max_cents, sort_order=slots.sort_order,
+            generic_places=profile_cities(ctx.institutional_profile),
+        )  # fmt: skip
+        query_json = {
+            "modality": str(Modality.PASSEIO),
+            "tour_date": slots.check_in.isoformat() if slots.check_in else None,
+            "people": slots.guests,
+            "destination": slots.neighborhood,
+            "category": str(slots.tour_category) if slots.tour_category else None,
+            "budget_max_cents": slots.budget_max_cents,
+            "sort_order": str(slots.sort_order) if slots.sort_order else None,
+        }
+        outcome = search_tours(query, ctx.catalog.properties if ctx.catalog else ())
+        if not outcome.offers:
+            return TurnResult(render.TOUR_NO_RESULTS, state, search_query=query_json, tours=outcome)
+        state = record_offer(state, [o.property.code for o in outcome.offers])
+        opening, closing, validator = await self._phrases(
+            ctx, calls, options=len(outcome.offers),
+            flags=["acima_do_orcamento"] if outcome.over_budget else [],
+            over_budget=outcome.over_budget, data_stale=False, modality=Modality.PASSEIO,
+            kind=render.TOUR_KIND,
+        )  # fmt: skip
+        cards = render.render_tours(outcome, slots.check_in)
+        text = f"{opening}\n\n{cards}\n\n{closing}"
+        return TurnResult(text, state, search_query=query_json, tours=outcome, validator=validator)
 
     async def _search_listings(
         self,
@@ -1486,7 +1548,10 @@ class ConversationEngine:
         for _ in range(MAX_WRITER_ATTEMPTS):
             try:
                 response = await self.llm.complete_json(
-                    system=WRITER_SYSTEM, user=prompt, schema=WRITER_SCHEMA, max_tokens=300
+                    system=writer_system(ctx.modalities),
+                    user=prompt,
+                    schema=WRITER_SCHEMA,
+                    max_tokens=300,
                 )
                 calls.append(response.audit("writer"))
             except LLMUnavailableError:

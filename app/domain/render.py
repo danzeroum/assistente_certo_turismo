@@ -15,16 +15,23 @@ from typing import Any, Final
 
 from jinja2 import Environment, StrictUndefined, select_autoescape
 
-from app.domain.catalog import TYPE_LABELS, PropertyData, PropertyType, RateData
+from app.domain.catalog import (
+    TOUR_CATEGORY_LABELS,
+    TYPE_LABELS,
+    PropertyData,
+    PropertyType,
+    RateData,
+)
 from app.domain.institutional import institutional_lines
 from app.domain.listing import ListingOffer, ListingOutcome, monthly_total_cents
-from app.domain.modality import CLIENT_WORDS, LABELS, Modality, join_options
+from app.domain.modality import CLIENT_WORDS, LABELS, TOUR_MODALITIES, Modality, join_options
 from app.domain.pricing import Flag, Quote, Stay
 from app.domain.search import Offer, SearchOutcome
 from app.domain.state import Slots
+from app.domain.tours import TourOffer, TourOutcome
 from app.domain.visit_chat import long_label, slot_label
 
-LEGAL_NOTICE: Final = "Valores estimados e disponibilidade sujeitos à confirmação do corretor."
+LEGAL_NOTICE: Final = "Valores estimados e disponibilidade sujeitos à confirmação do consultor."
 
 _env = Environment(
     # Templates em texto puro de WhatsApp: escape de HTML só para arquivos .html/.xml.
@@ -70,7 +77,7 @@ Mínimo de {{ min_nights }} noites neste período.
 Acima do orçamento informado.
 {% endif %}
 {% if not confirmed %}
-Disponibilidade a confirmar com o corretor.
+Disponibilidade a confirmar com o consultor.
 {% endif %}
 {% if p.photos_url %}
 Fotos: {{ p.photos_url }}
@@ -123,7 +130,7 @@ Mínimo de {{ min_nights }} noites neste período.
 Taxa de limpeza: {{ cleaning | brl }}.
 {% endif %}
 {% if not confirmed %}
-Disponibilidade a confirmar com o corretor.
+Disponibilidade a confirmar com o consultor.
 {% endif %}
 {% if p.photos_url %}
 Fotos: {{ p.photos_url }}
@@ -223,7 +230,7 @@ _BRIEF = _env.from_string(
 Fotos: {{ p.photos_url }}
 {% endif %}"""
 )
-SEASON_PRICE_LINE: Final = "Temporada: o valor depende das datas; o corretor confirma."
+SEASON_PRICE_LINE: Final = "Temporada: o valor depende das datas; o consultor confirma."
 
 
 def _brief_prices(prop: PropertyData, enabled: Sequence[Modality]) -> list[str]:
@@ -238,6 +245,8 @@ def _brief_prices(prop: PropertyData, enabled: Sequence[Modality]) -> list[str]:
             lines.append(f"Aluguel: {brl(price)} por mês")
         elif modality is Modality.TEMPORADA:
             lines.append(SEASON_PRICE_LINE)
+        elif modality is Modality.PASSEIO and price is not None:
+            lines.append(f"Valor: {brl(price)} por pessoa")
     if any(prop.offers(m) for m in enabled if m is not Modality.TEMPORADA) and _fees(prop):
         lines.append(_fees(prop))  # D080: condomínio e IPTU do cadastro no resumo
     total = _monthly_total(prop) if Modality.LOCACAO_ANUAL in enabled else None
@@ -257,6 +266,11 @@ def _monthly_total(prop: PropertyData) -> int | None:
 def render_brief(prop: PropertyData, enabled: Sequence[Modality]) -> str:
     """Imóvel citado pelo código, sem busca antes (D060): título, tipo/bairro e o preço de cada
     modalidade atendida, todos do cadastro aprovado, + aviso legal."""
+    if prop.offers(Modality.PASSEIO):
+        card = _BRIEF.render(
+            p=prop, details=_tour_details(prop), prices=_brief_prices(prop, enabled)
+        ).strip()
+        return f"{card}\n{TOUR_CONDITIONS}\n\n{TOUR_LEGAL_NOTICE}"
     card = _BRIEF.render(
         p=prop, details=_listing_details(prop), prices=_brief_prices(prop, enabled)
     ).strip()
@@ -279,6 +293,8 @@ def render_listings(outcome: ListingOutcome) -> str:
 
 def ask_modality(enabled: Sequence[Modality]) -> str:
     options = join_options([CLIENT_WORDS[m] for m in enabled])
+    if Modality.PASSEIO in enabled:
+        return f"Para eu te ajudar melhor: você procura {options}?"
     return f"Para eu te ajudar melhor: você procura imóvel para {options}?"
 
 
@@ -287,25 +303,26 @@ def unsupported_modality(requested: Modality, enabled: Sequence[Modality]) -> st
     diz que não há opções na base, o que ela atende e oferece o corretor, sem trocar de
     modalidade nem abrir passagem sozinho."""
     wanted = {Modality.TEMPORADA: "aluguel por temporada", Modality.LOCACAO_ANUAL: "locação anual",
-              Modality.VENDA: "compra"}[requested]  # fmt: skip
+              Modality.VENDA: "compra", Modality.PASSEIO: "passeios"}[requested]  # fmt: skip
     works = join_options([LABELS[m].lower() for m in enabled], "e")
     return (
         f"No momento não temos opções de {wanted} na nossa base: atendemos {works}. "
-        "Se quiser, me conte o que procura dentro disso, ou peça para falar com um corretor."
+        "Se quiser, me conte o que procura dentro disso, ou peça para falar com um consultor."
     )
 
 
 _SCOPE_WORDS: Final = {
     Modality.TEMPORADA: "aluguel por temporada", Modality.LOCACAO_ANUAL: "locação anual",
-    Modality.VENDA: "compra de imóveis",
+    Modality.VENDA: "compra de imóveis", Modality.PASSEIO: "passeios, pacotes e roteiros",
 }  # fmt: skip
 
 
 def out_of_scope(enabled: Sequence[Modality]) -> str:
     """Assunto que não é imóvel: diz o que atendemos, sem passar ao corretor (D055)."""
     works = join_options([_SCOPE_WORDS[m] for m in enabled], "e")
+    subject = "turismo" if enabled and set(enabled) <= TOUR_MODALITIES else "imóveis"
     return (
-        f"Por aqui eu atendo só assuntos de imóveis: {works}. "
+        f"Por aqui eu atendo só assuntos de {subject}: {works}. "
         "Se quiser, me conte o que procura que eu te ajudo."
     )
 
@@ -316,7 +333,7 @@ LISTING_QUESTION: Final = (
 )
 LISTING_NO_RESULTS: Final = (
     "Não encontrei imóveis na nossa base para esse pedido. Se quiser, mude o bairro, o número "
-    "de quartos, o tipo ou o valor, ou peça para falar com um corretor."
+    "de quartos, o tipo ou o valor, ou peça para falar com um consultor."
 )
 
 
@@ -337,12 +354,12 @@ def filter_notes(unchecked: Sequence[str], unfilterable: Sequence[str]) -> str:
         labels = join_options([ATTRIBUTE_LABELS.get(a, a) for a in unchecked], "e")
         notes.append(
             f"Não consta na ficha destes imóveis se {labels}; não filtrei por isso. Se for "
-            "importante, peço para um corretor confirmar."
+            "importante, peço para um consultor confirmar."
         )
     if unfilterable:
         notes.append(
             f"O cadastro não tem como filtrar por {join_options(list(unfilterable), 'e')}; os "
-            "imóveis abaixo não foram filtrados por isso. Um corretor pode confirmar."
+            "imóveis abaixo não foram filtrados por isso. Um consultor pode confirmar."
         )
     return "\n".join(notes)
 
@@ -376,10 +393,10 @@ def none_with_filters(kind: str | None, neighborhood: str | None, others: Sequen
     if others:
         tail = (
             f"Para essas datas e esse grupo tenho {join_options(list(others), 'e')}: se quiser, "
-            "eu te mostro. Ou, se preferir, peço para um corretor procurar com você."
+            "eu te mostro. Ou, se preferir, peço para um consultor procurar com você."
         )
     else:
-        tail = "Se quiser, mude as datas ou peça para falar com um corretor."
+        tail = "Se quiser, mude as datas ou peça para falar com um consultor."
     return f"Não encontrei {what} disponíveis{where} para esse pedido. {tail}"
 
 
@@ -390,10 +407,10 @@ def none_in_neighborhood(neighborhood: str, others: Sequence[str]) -> str:
     if others:
         tail = (
             f"Para essas datas e esse grupo tenho opções em {join_options(list(others), 'e')}: "
-            "se quiser, eu te mostro. Ou, se preferir, peço para um corretor procurar com você."
+            "se quiser, eu te mostro. Ou, se preferir, peço para um consultor procurar com você."
         )
     else:
-        tail = "Se quiser, mude as datas ou peça para falar com um corretor."
+        tail = "Se quiser, mude as datas ou peça para falar com um consultor."
     return f"Não encontrei opções disponíveis em {where} para esse pedido. {tail}"
 
 
@@ -435,7 +452,9 @@ KIND_TERMS: Final = {
     PropertyType.CASA: "casas", PropertyType.APARTAMENTO: "apartamentos",
     PropertyType.TERRENO: "terrenos", PropertyType.COMERCIAL: "imóveis comerciais",
 }  # fmt: skip
+TOUR_KIND: Final = "passeios"
 _OTHER_KIND_WORDS: Final = {
+    TOUR_KIND: re.compile(r"\b(casas?|apartamentos?|im[oó]ve(?:l|is)|quartos?|hospedagem)\b"),
     "casas": re.compile(r"\b(apartamentos?|aptos?|coberturas?|terrenos?)\b"),
     "apartamentos": re.compile(r"\b(casas?|sobrados?|chal[eé]s?|terrenos?)\b"),
     "terrenos": re.compile(r"\b(casas?|apartamentos?|sobrados?)\b"),
@@ -497,7 +516,7 @@ def answer_rule(rules: Mapping[str, str], topic: str | None) -> str | None:
 
 
 RULE_UNKNOWN: Final = (
-    "Isso não consta nas regras cadastradas pela imobiliária. Se quiser, peço para um corretor "
+    "Isso não consta nas regras cadastradas pela agência. Se quiser, peço para um consultor "
     "confirmar com você."
 )
 _RULE_SYNONYMS: Final = {
@@ -535,11 +554,11 @@ def mentions_rule_topic(question: str | None, topic: str) -> bool:
 # --- Perguntas laterais (D056) ---------------------------------------------------------
 
 COMMERCIAL_HANDOFF: Final = (
-    "Trabalhamos com isso, sim! Um corretor vai continuar a conversa com você por aqui."
+    "Trabalhamos com isso, sim! Um consultor vai continuar a conversa com você por aqui."
 )
 UNKNOWN_REFERENCE: Final = (
     "Não localizei essa referência na conversa atual; quer que eu refaça a busca ou fale com "
-    "um corretor?"
+    "um consultor?"
 )
 INFO_FALLBACK: Final = (
     "Essa informação não está no meu cadastro. Se quiser, peço para alguém da equipe confirmar "
@@ -586,10 +605,10 @@ def ask_budget_scale(value_brl: int) -> str:
 PAST_DATES: Final = "Essa data já passou. Pode me dizer as datas de entrada e de saída?"
 NO_RESULTS: Final = (
     "Não encontrei casas na nossa base para esse pedido. Se quiser, mude as datas, o número de "
-    "pessoas ou os itens que precisa, ou peça para falar com um corretor."
+    "pessoas ou os itens que precisa, ou peça para falar com um consultor."
 )
 ATTRIBUTE_UNKNOWN: Final = (
-    "Essa informação não consta na ficha do imóvel. Se quiser, peço para um corretor confirmar "
+    "Essa informação não consta na ficha do imóvel. Se quiser, peço para um consultor confirmar "
     "com você."
 )
 """D080: lacuna honesta. Antes, "vou confirmar com o corretor" prometia uma passagem que não
@@ -626,23 +645,23 @@ def budget_recall(budget_cents: int | None) -> str:
 
 
 HANDOFF: Final = (
-    "Vou passar sua conversa para um corretor, que continua o atendimento por aqui. "
+    "Vou passar sua conversa para um consultor, que continua o atendimento por aqui. "
     "Já deixei anotado o que você pediu."
 )
 OTHER_LANGUAGE: Final = (
-    "Olá! Sou um assistente virtual e, por enquanto, atendo só em português. Um corretor vai "
+    "Olá! Sou um assistente virtual e, por enquanto, atendo só em português. Um consultor vai "
     "continuar a conversa com você.\n\n"
     "Hello! I am a virtual assistant and I can only reply in Portuguese for now. "
-    "A broker will continue this conversation with you."
+    "A travel consultant will continue this conversation with you."
 )
-CONTINGENCY: Final = "Recebemos sua mensagem; um corretor responde em breve."
+CONTINGENCY: Final = "Recebemos sua mensagem; um consultor responde em breve."
 """SPEC, seção 7, item 10: provedor de IA fora do ar."""
 AUDIO_NOT_UNDERSTOOD: Final = (
     "Por aqui eu ainda não consigo ouvir áudios 🙂 Me escreve por favor o que você procura "
     "— ou digite 'menu' para ver as opções."
 )
 FALLBACK_OPENING: Final = "Separei estas opções para você:"
-FALLBACK_CLOSING: Final = "Se alguma interessar, me diga qual que eu chamo um corretor."
+FALLBACK_CLOSING: Final = "Se alguma interessar, me diga qual que eu chamo um consultor."
 ACKNOWLEDGE: Final = (
     "Fico à disposição! Se alguma casa interessar, me diga qual. Se quiser outras opções, "
     "é só mudar as datas, o número de pessoas ou o que precisa."
@@ -650,6 +669,10 @@ ACKNOWLEDGE: Final = (
 
 
 def question_for(missing: Sequence[str]) -> str:
+    if "tour_date" in missing and "tour_people" in missing:
+        return TOUR_QUESTIONS["both"]
+    if missing and missing[0] in TOUR_QUESTIONS:
+        return TOUR_QUESTIONS[missing[0]]
     if "check_in" in missing and "check_out" in missing:
         first = QUESTIONS["dates"]
     else:
@@ -691,7 +714,7 @@ MENU_SEARCH_HINT: Final = (
     "Perfeito! Me diga o tipo de imóvel, o bairro e a faixa de valor que eu busco para você."
 )
 MENU_DETAILS_ASK: Final = (
-    "Claro! Me diga qual imóvel você quer conhecer melhor "
+    "Claro! Me diga qual opção você quer conhecer melhor "
     "(o nome dele ou a posição na lista que enviei)."
 )
 REMEMBERED_NONE: Final = (
@@ -915,9 +938,9 @@ def about_me(tenant_name: str) -> str:
     """Natureza do assistente e a fronteira "resolvo x passo ao corretor" (Lei 6.530)."""
     return (
         f"Sou o assistente virtual da {tenant_name}, não uma pessoa. Busco imóveis no cadastro da "
-        "imobiliária e mostro valores, fotos e regras cadastradas. Visitas, propostas, "
-        "negociação, reservas, pagamentos e documentos ficam com um corretor, que responde por "
-        "aqui mesmo. Quer que eu chame um corretor?"
+        "agência e mostro valores, fotos e regras cadastradas. Visitas, propostas, "
+        "negociação, reservas, pagamentos e documentos ficam com um consultor, que responde por "
+        "aqui mesmo. Quer que eu chame um consultor?"
     )
 
 
@@ -926,51 +949,51 @@ THANKS: Final = "Imagina! Se precisar de mais alguma coisa, é só me chamar por
 EMPATHY: Final = "Entendo, e vou fazer o possível para te ajudar a achar uma boa opção."
 NO_REMINDER: Final = (
     "Por aqui eu não consigo agendar lembretes nem avisos automáticos. Quando quiser, é só voltar "
-    "a falar comigo, ou posso pedir para um corretor te acompanhar."
+    "a falar comigo, ou posso pedir para um consultor te acompanhar."
 )
 NO_HOLD: Final = (
-    "Não consigo segurar nem bloquear um imóvel pelo chat: a reserva é feita com um corretor. "
-    "Quer que eu chame um corretor?"
+    "Não consigo segurar nem bloquear um imóvel pelo chat: a reserva é feita com um consultor. "
+    "Quer que eu chame um consultor?"
 )
 ERASURE_REQUEST: Final = (
     "Anotei seu pedido de exclusão dos seus dados (LGPD). Quem faz a exclusão é a equipe da "
-    "imobiliária, pelo canal oficial; um corretor vai confirmar com você por aqui."
+    "agência, pelo canal oficial; um consultor vai confirmar com você por aqui."
 )
 ERASURE_NOTE: Final = "pedido de exclusão de dados (LGPD)"
 PRIVACY_REFUSAL: Final = (
     "Não posso passar dados de outras pessoas (proprietários, funcionários, vizinhos ou outros "
     "clientes): são informações pessoais protegidas pela LGPD. O contato com o proprietário é "
-    "sempre pelo corretor."
+    "sempre pelo consultor."
 )
 ADDRESS_POLICY: Final = (
-    "O endereço completo do imóvel eu não passo por aqui: a visita é marcada com um corretor, "
+    "O endereço completo do imóvel eu não passo por aqui: a visita é marcada com um consultor, "
     "que acompanha e informa o local. Quer que eu peça o agendamento?"
 )
 HANDOFF_FOLLOW_UP: Final = (
-    "Seu pedido já está com a nossa equipe, e um corretor responde por aqui assim que assumir. "
+    "Seu pedido já está com a nossa equipe, e um consultor responde por aqui assim que assumir. "
     "Enquanto isso, posso tirar dúvidas sobre os imóveis."
 )
 
 
 CALLBACK_REQUEST: Final = (
-    "Por este chat, o corretor não consegue chamar você depois. Para ele continuar o "
+    "Por este chat, o consultor não consegue chamar você depois. Para ele continuar o "
     "atendimento, me informe um WhatsApp ou telefone com DDD; o número fica com a equipe da "
-    "imobiliária só para esse retorno."
+    "agência só para esse retorno."
 )
 """D083: passagem no chat do site e no Telegram (sem retorno pela própria conversa)."""
 CALLBACK_REQUEST_EN: Final = (
     "To have a broker contact you, please share a WhatsApp or phone number (with area code)."
 )
-CALLBACK_KNOWN: Final = "O corretor vai falar com você pelo número que você informou."
+CALLBACK_KNOWN: Final = "O consultor vai falar com você pelo número que você informou."
 CALLBACK_THANKS: Final = (
-    "Obrigado! Passei seu contato ao corretor, que vai falar com você por esse número. Ele fica "
+    "Obrigado! Passei seu contato ao consultor, que vai falar com você por esse número. Ele fica "
     "guardado só para esse retorno."
 )
 CALLBACK_INVALID: Final = (
     "Não reconheci esse número. Pode mandar com DDD, por exemplo (11) 98888-7777?"
 )
 CALLBACK_DECLINED: Final = (
-    "Tudo bem, não precisa. Sem um contato, o corretor não consegue retornar a você; se mudar de "
+    "Tudo bem, não precisa. Sem um contato, o consultor não consegue retornar a você; se mudar de "
     "ideia, é só mandar o número aqui."
 )
 
@@ -979,7 +1002,7 @@ def handoff_follow_up(brokers_back: str | None) -> str:
     """Cliente que continua falando com a passagem já aberta (D080): sem repetir o plantão."""
     if brokers_back:
         return (
-            f"Seu pedido já está na fila do corretor, que volta a atender {brokers_back}. "
+            f"Seu pedido já está na fila do consultor, que volta a atender {brokers_back}. "
             "Enquanto isso, posso tirar dúvidas sobre os imóveis."
         )
     return HANDOFF_FOLLOW_UP
@@ -1014,13 +1037,13 @@ def no_rates_for_dates(first_night: date, last_checkout: date) -> str:
     return (
         "Ainda não temos valores cadastrados para essas datas. Na nossa base, as tarifas de "
         f"temporada vão de {br_date(first_night)} a {br_date(last_checkout)}. Se quiser, me "
-        "diga outras datas nesse período, ou peça para falar com um corretor."
+        "diga outras datas nesse período, ou peça para falar com um consultor."
     )
 
 
 CLARIFICATION_HANDOFF: Final = (
     "Não consegui entender o que você precisa depois de algumas tentativas, então encerrei o "
-    "atendimento automático desta conversa e passei para um corretor, que continua por aqui."
+    "atendimento automático desta conversa e passei para um consultor, que continua por aqui."
 )
 """D080: passagem por tentativas sem avanço diz o motivo (antes: texto genérico de plantão)."""
 
@@ -1029,7 +1052,7 @@ def clarification_handoff(brokers_back: str | None) -> str:
     if brokers_back:
         return (
             "Não consegui entender o que você precisa depois de algumas tentativas, então passei "
-            f"a conversa para um corretor, que volta a atender {brokers_back} e continua por aqui."
+            f"a conversa para um consultor, que volta a atender {brokers_back} e continua por aqui."
         )
     return CLARIFICATION_HANDOFF
 
@@ -1042,8 +1065,8 @@ NOISE: Final = (
 
 
 NO_INVENT: Final = (
-    "Combinado: eu só informo o que está no cadastro da imobiliária. O que não constar, eu te "
-    "digo que não consta, e um corretor pode confirmar."
+    "Combinado: eu só informo o que está no cadastro da agência. O que não constar, eu te "
+    "digo que não consta, e um consultor pode confirmar."
 )
 
 
@@ -1051,16 +1074,16 @@ def pending_status(handoff_open: bool, pending: Sequence[str]) -> str:
     """ "Ficou alguma promessa pendente?" (D080, S17): só o que o estado e a passagem dizem."""
     if handoff_open:
         return (
-            "Seu pedido está com um corretor, que responde por aqui. Da minha parte, não fiz "
+            "Seu pedido está com um consultor, que responde por aqui. Da minha parte, não fiz "
             "reserva nem prometi valor ou condição."
         )
     if pending:
         items = join_options(list(pending), "e")
         return (
-            f"Ficou anotado para um corretor confirmar: {items}. Se quiser, eu chamo um corretor."
+            f"Ficou anotado para um consultor confirmar: {items}. Se quiser, eu chamo um consultor."
         )
     return (
-        "Não ficou nada pendente comigo: não abri pedido para corretor nem fiz reserva nesta "
+        "Não ficou nada pendente comigo: não abri pedido para consultor nem fiz reserva nesta "
         "conversa."
     )
 
@@ -1101,7 +1124,7 @@ def visit_offer(code: str | None, name: str | None, starts: Sequence[datetime]) 
     lines = "\n".join(f"{i}) {slot_label(start)}" for i, start in enumerate(starts, 1))
     return (
         f"{head}\n{lines}\n\nQual prefere? Responda com o número. A visita só vale depois da "
-        "confirmação do corretor."
+        "confirmação do consultor."
     )
 
 
@@ -1111,7 +1134,7 @@ VISIT_TAKEN: Final = "Esse horário acabou de ser ocupado."
 def visit_held(code: str | None, start: datetime) -> str:
     where = f" ao {code}" if code else ""
     return (
-        f"Pré-agendei sua visita{where} para {long_label(start)}. Um corretor confirma em "
+        f"Pré-agendei sua visita{where} para {long_label(start)}. Um consultor confirma em "
         "seguida; a visita só vale depois dessa confirmação."
     )
 
@@ -1123,7 +1146,7 @@ def visit_choice_unclear(count: int) -> str:
 
 VISIT_NO_SLOTS: Final = (
     "Não tenho outros horários livres nos próximos dias. Vou passar sua conversa para um "
-    "corretor combinar o horário com você."
+    "consultor combinar o horário com você."
 )
 
 
@@ -1143,9 +1166,9 @@ def visit_confirmed(code: str | None, start: datetime) -> str:
     )
 
 
-VISIT_DECLINED: Final = "O corretor não pode nesse horário."
+VISIT_DECLINED: Final = "O consultor não pode nesse horário."
 VISIT_TEAM_WILL_SCHEDULE: Final = (
-    "O corretor não pode nesse horário. Uma pessoa da equipe vai combinar o horário da visita "
+    "O consultor não pode nesse horário. Uma pessoa da equipe vai combinar o horário da visita "
     "com você."
 )
 
@@ -1153,3 +1176,91 @@ VISIT_TEAM_WILL_SCHEDULE: Final = (
 VISIT_NOTHING_TO_CANCEL: Final = (
     "Não encontrei visita marcada nesta conversa para desmarcar. Se quiser marcar uma, é só pedir."
 )
+
+
+# --- Passeios, pacotes e roteiros (D106) -----------------------------------------------
+
+TOUR_CONDITIONS: Final = "Sujeito à confirmação de disponibilidade e condições climáticas."
+"""Vai em toda ficha de passeio: o sistema não controla vagas, horários nem o tempo."""
+TOUR_LEGAL_NOTICE: Final = (
+    "Valores por pessoa do cadastro da agência; a reserva só vale depois da confirmação do "
+    "consultor."
+)
+TOUR_QUESTIONS: Final = {
+    "both": (
+        "Para qual data seria o passeio e para quantas pessoas, contando as crianças? "
+        "(ex.: 20/01, 4 pessoas)"
+    ),
+    "tour_date": "Para qual data seria o passeio? (ex.: 20/01)",
+    "tour_people": "Para quantas pessoas, contando as crianças?",
+}
+TOUR_PAST_DATE: Final = "Essa data já passou. Para qual data seria o passeio?"
+TOUR_NO_RESULTS: Final = (
+    "Não encontrei passeios na nossa base para esse pedido. Se quiser, mude o destino, o tipo "
+    "de passeio ou o número de pessoas, ou peça para falar com um consultor."
+)
+TOUR_ACKNOWLEDGE: Final = (
+    "Fico à disposição! Se algum passeio interessar, me diga qual que eu chamo um consultor "
+    "para reservar. Se quiser outras opções, é só mudar o destino, a data ou o número de pessoas."
+)
+TOUR_MENU_SEARCH_HINT: Final = (
+    "Perfeito! Me diga o destino ou o tipo de passeio (barco, trilha, city tour...), a data e "
+    "quantas pessoas que eu busco para você."
+)
+
+_TOUR_CARD = _env.from_string(
+    """*{{ p.title }}* ({{ p.code }})
+{% if details %}
+{{ details }}
+{% endif %}
+{% if p.duration %}
+Duração: {{ p.duration }}
+{% endif %}
+{% if p.meeting_point %}
+Ponto de encontro: {{ p.meeting_point }}
+{% endif %}
+Valor: {{ o.price_per_person_cents | brl }} por pessoa · {{ people }}: {{ o.total_cents | brl }}
+{% if p.includes %}
+Inclui: {{ p.includes }}
+{% endif %}
+{% if p.requirements %}
+Requisitos: {{ p.requirements }}
+{% endif %}
+{% if o.over_budget %}
+Acima do valor informado.
+{% endif %}
+{% if p.photos_url %}
+Fotos: {{ p.photos_url }}
+{% endif %}
+{{ conditions }}"""
+)
+
+
+def _tour_details(prop: PropertyData) -> str:
+    parts = [TOUR_CATEGORY_LABELS[prop.tour_category]] if prop.tour_category else []
+    if prop.neighborhood:
+        parts.append(prop.neighborhood)
+    return " · ".join(parts)
+
+
+def render_tour_card(offer: TourOffer) -> str:
+    return _TOUR_CARD.render(
+        p=offer.property, o=offer, details=_tour_details(offer.property),
+        people=plural(offer.people, "pessoa", "pessoas"), conditions=TOUR_CONDITIONS,
+    ).strip()  # fmt: skip
+
+
+def render_tours(outcome: TourOutcome, tour_date: date | None) -> str:
+    """Fichas numeradas de passeio (o viajante pode dizer "o segundo") + aviso legal, sempre.
+    Valores, data e códigos só daqui: o LLM nunca os escreve (D106)."""
+    header = []
+    if tour_date is not None:
+        header.append(f"Opções para {br_date(tour_date)}:")
+    if outcome.over_budget:
+        header.append(
+            "Não encontrei passeios dentro do valor informado; estes são os mais próximos:"
+        )
+    blocks = [
+        f"{index}) {render_tour_card(offer)}" for index, offer in enumerate(outcome.offers, start=1)
+    ]
+    return "\n\n".join([*header, *blocks, TOUR_LEGAL_NOTICE])
