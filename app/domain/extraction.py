@@ -16,7 +16,7 @@ from typing import Annotated, Any, Final
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.core.masking import mask_pii
-from app.domain.catalog import PropertyType, SortOrder
+from app.domain.catalog import PropertyType, SortOrder, TourCategory
 from app.domain.modality import UNDEFINED, Modality
 from app.domain.places import central_in_text
 from app.domain.search import Attribute
@@ -65,6 +65,13 @@ class SlotsUpdate(BaseModel):
     bedrooms_min: Annotated[int, Field(ge=1, le=MAX_BEDROOMS)] | None = None
     sort_order: SortOrder | None = None
     """Mais barato (`price_asc`) ou mais caro (`price_desc`) primeiro (D055)."""
+    tour_category: TourCategory | None = None
+    """Passeio (D106): categoria pedida; desconhecida vira "não informado"."""
+
+    @field_validator("tour_category", mode="before")
+    @classmethod
+    def _known_category(cls, value: Any) -> Any:
+        return value if value in {c.value for c in TourCategory} else None
 
     @field_validator("modality", mode="before")
     @classmethod

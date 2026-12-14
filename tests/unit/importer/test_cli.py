@@ -9,7 +9,13 @@ from app.importer.__main__ import main
 def test_template_command(tmp_path: Path) -> None:
     out = tmp_path / "modelo.xlsx"
     assert main(["template", "--out", str(out)]) == 0
-    assert load_workbook(out).sheetnames == ["Imoveis", "Tarifas", "Bloqueios", "Regras"]
+    assert load_workbook(out).sheetnames == [
+        "Passeios",
+        "Imoveis",
+        "Tarifas",
+        "Bloqueios",
+        "Regras",
+    ]
 
 
 def test_sample_then_check(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

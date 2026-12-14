@@ -25,7 +25,7 @@ from app.models.enums import DutyStatus, MemberRole, TenantStatus, Tone, values
 
 MODALITIES_CHECK = (
     "cardinality(modalities) >= 1 AND "
-    "modalities <@ ARRAY['temporada', 'locacao_anual', 'venda']::varchar[]"
+    "modalities <@ ARRAY['temporada', 'locacao_anual', 'venda', 'passeio']::varchar[]"
 )
 
 

@@ -31,7 +31,59 @@ class SortOrder(StrEnum):
     PRICE_DESC = "price_desc"
 
 
+class TourCategory(StrEnum):
+    """Categoria do passeio (planilha `categoria`, extração `tour_category`; D106)."""
+
+    BARCO = "barco"
+    TRILHA = "trilha"
+    CITY_TOUR = "city_tour"
+    TRANSFER = "transfer"
+    PACOTE = "pacote"
+    AVENTURA = "aventura"
+    CULTURAL = "cultural"
+
+
 CEP_DIGITS: Final = 8
+
+TOUR_CATEGORY_LABELS: Final = {
+    TourCategory.BARCO: "Passeio de barco",
+    TourCategory.TRILHA: "Trilha",
+    TourCategory.CITY_TOUR: "City tour",
+    TourCategory.TRANSFER: "Transfer",
+    TourCategory.PACOTE: "Pacote",
+    TourCategory.AVENTURA: "Aventura",
+    TourCategory.CULTURAL: "Cultural",
+}
+_TOUR_CATEGORY_ALIASES: Final = {
+    "barco": TourCategory.BARCO, "passeio de barco": TourCategory.BARCO,
+    "escuna": TourCategory.BARCO, "lancha": TourCategory.BARCO, "nautico": TourCategory.BARCO,
+    "trilha": TourCategory.TRILHA, "caminhada": TourCategory.TRILHA,
+    "ecoturismo": TourCategory.TRILHA, "city tour": TourCategory.CITY_TOUR,
+    "city_tour": TourCategory.CITY_TOUR, "citytour": TourCategory.CITY_TOUR,
+    "tour pela cidade": TourCategory.CITY_TOUR, "cultural": TourCategory.CULTURAL,
+    "aldeia": TourCategory.CULTURAL, "aldeia indigena": TourCategory.CULTURAL,
+    "canoagem": TourCategory.AVENTURA, "caiaque": TourCategory.AVENTURA,
+    "cachoeira": TourCategory.TRILHA,
+    "transfer": TourCategory.TRANSFER, "traslado": TourCategory.TRANSFER,
+    "translado": TourCategory.TRANSFER, "pacote": TourCategory.PACOTE,
+    "roteiro": TourCategory.PACOTE, "aventura": TourCategory.AVENTURA,
+    "mergulho": TourCategory.AVENTURA, "rapel": TourCategory.AVENTURA,
+    "rafting": TourCategory.AVENTURA, "4x4": TourCategory.AVENTURA,
+}  # fmt: skip
+
+
+def _fold_name(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text.strip().lower().replace("_", " "))
+    return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).split())
+
+
+def parse_tour_category(text: str) -> TourCategory | None:
+    """ "Escuna", "City tour", "Traslado"… → categoria; `None` se não reconhecida."""
+    folded = _fold_name(text)
+    return _TOUR_CATEGORY_ALIASES.get(folded) or _TOUR_CATEGORY_ALIASES.get(
+        folded.replace(" ", "_")
+    )
+
 
 TYPE_LABELS: Final = {
     PropertyType.CASA: "Casa",
@@ -93,6 +145,15 @@ class PropertyData:
     nunca entra em ficha, resposta ao cliente ou texto para o LLM (protege o proprietário)."""
     postal_code: str | None = None
     """D101: CEP `00000-000` (coluna opcional `cep`), mesma regra do endereço."""
+    # --- Passeio (D106). Destino = `neighborhood`; vagas máximas = `max_guests`. ---
+    meeting_point: str | None = None
+    """Ponto de encontro/embarque: público (vai na ficha e no link do mapa)."""
+    tour_category: TourCategory | None = None
+    duration: str | None = None
+    """Texto livre do cadastro, ex.: "4 horas", "dia inteiro", "3 dias e 2 noites"."""
+    price_per_person_cents: int | None = None
+    includes: str | None = None
+    requirements: str | None = None
 
     def offers(self, modality: Modality) -> bool:
         return modality in self.modalities
@@ -103,6 +164,8 @@ class PropertyData:
             return self.sale_price_cents
         if modality is Modality.LOCACAO_ANUAL:
             return self.monthly_rent_cents
+        if modality is Modality.PASSEIO:
+            return self.price_per_person_cents
         return None
 
 
@@ -141,6 +204,12 @@ class BlockData:
 PRIVATE_FIELDS: Final = ("address", "postal_code")
 """D101: campos só da equipe. Vazios, ficam fora do hash do catálogo (planilha antiga mantém o
 mesmo hash e não pede nova aprovação só por causa da coluna nova)."""
+TOUR_FIELDS: Final = (
+    "meeting_point", "tour_category", "duration", "price_per_person_cents", "includes",
+    "requirements",
+)  # fmt: skip
+"""D106: campos do passeio. Vazios, também ficam fora do hash (mesma razão do D101)."""
+OPTIONAL_HASH_FIELDS: Final = (*PRIVATE_FIELDS, *TOUR_FIELDS)
 
 
 def postal_code(text: str | None) -> str | None:
@@ -156,9 +225,13 @@ def postal_code(text: str | None) -> str | None:
 
 def maps_query(prop: PropertyData) -> str | None:
     """Busca do mapa da visita (D101): com endereço, `endereço, bairro, CEP`; sem, o de antes
-    (`título, bairro`). O catálogo não tem cidade: o CEP desambigua quando existe."""
+    (`título, bairro`). O catálogo não tem cidade: o CEP desambigua quando existe.
+    Passeio (D106): o ponto de encontro (embarque) e o destino."""
+    if prop.meeting_point:
+        parts: tuple[str | None, ...] = (prop.meeting_point, prop.neighborhood)
+        return ", ".join(x for x in parts if x)
     if prop.address:
-        parts: tuple[str | None, ...] = (prop.address, prop.neighborhood, prop.postal_code)
+        parts = (prop.address, prop.neighborhood, prop.postal_code)
     else:
         parts = (prop.title, prop.neighborhood)
     text = ", ".join(x for x in parts if x)

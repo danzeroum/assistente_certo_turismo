@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Final
 
-from app.domain.catalog import PropertyType, parse_property_type, postal_code
+from app.domain.catalog import PropertyType, parse_property_type, parse_tour_category, postal_code
 from app.domain.modality import DEFAULT_MODALITIES, InvalidModalityError, Modality, parse_list
 from app.importer.cells import (
     CellError,
@@ -35,7 +35,7 @@ from app.importer.model import (
     Severity,
     WorkbookData,
 )
-from app.importer.schema import BLOQUEIOS, IMOVEIS, REGRAS, TARIFAS, Column, Kind, Sheet
+from app.importer.schema import BLOQUEIOS, IMOVEIS, PASSEIOS, REGRAS, TARIFAS, Column, Kind, Sheet
 
 MAX_GUESTS_PER_BEDROOM: Final = 4
 """Acima disso a capacidade vira aviso (D017); não bloqueia."""
@@ -126,7 +126,7 @@ def _opt_str(value: object) -> str | None:
 
 
 def _properties(
-    rows: list[RawRow], issues: _Issues
+    rows: list[RawRow], issues: _Issues, *, required: bool = True
 ) -> tuple[dict[str, tuple[PropertyData, int]], set[str]]:
     """Casas válidas e todos os códigos citados (para não acusar "código inexistente"
     nas outras abas quando o problema é outra coluna da casa)."""
@@ -175,9 +175,62 @@ def _properties(
         )
         found[code] = (prop, raw.number)
         _warn_capacity(prop, raw.number, issues)
-    if not seen:
+    if not seen and required:
         issues.error(IMOVEIS.name, "nenhuma casa cadastrada: preencha ao menos uma linha")
     return found, set(seen)
+
+
+# --- Passeios (D106) ------------------------------------------------------------------
+
+
+def _tours(
+    rows: list[RawRow], issues: _Issues, taken: set[str]
+) -> tuple[dict[str, tuple[PropertyData, int]], set[str]]:
+    """Passeios válidos e ativos + todos os códigos citados. Código repetido na própria aba ou
+    já usado na aba Imoveis é erro (o código identifica a opção na conversa)."""
+    found: dict[str, tuple[PropertyData, int]] = {}
+    seen: dict[str, int] = {}
+    for raw in _data_rows(rows):
+        row = _Row(PASSEIOS, raw, issues)
+        values = {c.name: row.get(c.name) for c in PASSEIOS.columns}
+        code = _opt_str(values["codigo"])
+        if code is not None and (code in seen or code in taken):
+            where = f"linha {seen[code]}" if code in seen else "aba Imoveis"
+            row._fail("codigo", f"código {code} repetido (já usado na {where})")
+        elif code is not None:
+            seen[code] = raw.number
+        category = _tour_category(row, values)
+        if row.failed or code is None:
+            continue
+        if values["ativo"] is False:
+            issues.warning(PASSEIOS.name, f"{code}: inativo, não será oferecido", raw.number)
+            continue
+        found[code] = (_tour_data(code, values, category), raw.number)
+    return found, set(seen)
+
+
+def _tour_data(code: str, values: dict[str, object], category: object) -> PropertyData:
+    return PropertyData(
+        code=code, title=str(values["titulo"]), neighborhood=_opt_str(values["destino"]),
+        photos_url=_opt_str(values["link_fotos"]), max_guests=_opt_int(values["vagas_maximas"]),
+        bedrooms=None, suites=None, bathrooms=None, parking_spots=None, has_pool=None,
+        accepts_pets=None, allows_parties=None, ac_in_bedrooms=None, has_wifi=None,
+        has_barbecue=None, beach_distance_m=None, public_notes=None,
+        modalities=(Modality.PASSEIO,), meeting_point=_opt_str(values["ponto_encontro"]),
+        tour_category=parse_tour_category(category) if isinstance(category, str) else None,
+        duration=_opt_str(values["duracao"]),
+        price_per_person_cents=_opt_int(values["preco_por_pessoa"]),
+        includes=_opt_str(values["inclui"]), requirements=_opt_str(values["requisitos"]),
+    )  # fmt: skip
+
+
+def _tour_category(row: _Row, values: dict[str, object]) -> str | None:
+    text = _opt_str(values["categoria"])
+    if text is not None and parse_tour_category(text) is None:
+        row._fail(
+            "categoria", "use Barco, Trilha, City tour, Transfer, Pacote, Aventura ou Cultural"
+        )
+    return text
 
 
 def _postal_code(row: _Row, values: dict[str, object]) -> str | None:
@@ -430,7 +483,9 @@ def _rules(rows: list[RawRow], issues: _Issues) -> dict[str, str]:
 
 def validate_workbook(raw: Mapping[str, list[RawRow]], *, today: date) -> ImportReport:
     issues = _Issues()
-    properties, codes = _properties(list(raw.get(IMOVEIS.name, [])), issues)
+    tour_rows = _data_rows(list(raw.get(PASSEIOS.name, [])))
+    properties, codes = _properties(list(raw.get(IMOVEIS.name, [])), issues, required=not tour_rows)
+    tours, _ = _tours(tour_rows, issues, codes)
     rates = _rates(list(raw.get(TARIFAS.name, [])), codes, issues)
     _check_rate_periods(rates, issues)
     blocks = _blocks(list(raw.get(BLOQUEIOS.name, [])), codes, issues)
@@ -447,7 +502,7 @@ def validate_workbook(raw: Mapping[str, list[RawRow]], *, today: date) -> Import
             )
 
     data = WorkbookData(
-        properties=[p for p, _ in properties.values()],
+        properties=[p for p, _ in properties.values()] + [t for t, _ in tours.values()],
         rates=[r for r, _ in rates],
         blocks=blocks,
         rules=rules,

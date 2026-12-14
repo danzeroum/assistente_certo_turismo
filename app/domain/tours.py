@@ -1,0 +1,93 @@
+"""Busca de passeios, pacotes e roteiros (D106). Puro, sem I/O.
+
+O preço é o cadastrado por pessoa; o total do grupo é preço x pessoas, calculado aqui (nunca
+pela IA). Vagas e horários de saída não são controlados pelo sistema: a ficha sempre diz que a
+disponibilidade e as condições climáticas são confirmadas pelo consultor.
+
+Filtros: passeio oferecido e com preço; destino (palavra inteira; cidade genérica não filtra);
+categoria quando pedida; grupo ≤ vagas máximas (vazio = sem limite cadastrado).
+Valor informado: total do grupo ≤ valor; nada cabe → os até 3 mais baratos acima, marcados.
+Ordem: menor preço por pessoa (ou o maior, se pedido "mais caro"), depois o código.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+
+from app.domain.catalog import PropertyData, SortOrder, TourCategory
+from app.domain.modality import Modality
+from app.domain.places import in_neighborhood, neighborhood_terms
+from app.domain.search import MAX_OFFERS
+
+
+@dataclass(frozen=True)
+class TourQuery:
+    people: int
+    destination: str | None = None
+    category: TourCategory | None = None
+    budget_max_cents: int | None = None
+    """Valor total para o grupo."""
+    sort_order: SortOrder | None = None
+    generic_places: frozenset[str] = frozenset()
+    """Cidades/regiões da própria agência (perfil institucional): não filtram."""
+
+
+@dataclass(frozen=True)
+class TourOffer:
+    property: PropertyData
+    price_per_person_cents: int
+    people: int
+    total_cents: int
+    over_budget: bool = False
+
+
+@dataclass(frozen=True)
+class TourOutcome:
+    offers: tuple[TourOffer, ...]
+    over_budget: bool
+
+
+def tour_total_cents(price_per_person_cents: int, people: int) -> int:
+    return price_per_person_cents * people
+
+
+def _offer(prop: PropertyData, people: int) -> TourOffer:
+    price = prop.price_per_person_cents or 0
+    return TourOffer(prop, price, people, tour_total_cents(price, people))
+
+
+def _matches(prop: PropertyData, query: TourQuery, terms: list[str]) -> bool:
+    if not prop.offers(Modality.PASSEIO) or prop.price_per_person_cents is None:
+        return False
+    if query.category is not None and prop.tour_category is not query.category:
+        return False
+    if prop.max_guests is not None and query.people > prop.max_guests:
+        return False
+    return in_neighborhood(prop, terms)
+
+
+def _rank(order: SortOrder | None) -> Callable[[PropertyData], tuple[int, str]]:
+    if order is SortOrder.PRICE_DESC:
+        return lambda p: (-(p.price_per_person_cents or 0), p.code)
+    return lambda p: (p.price_per_person_cents or 0, p.code)
+
+
+def search_tours(
+    query: TourQuery, properties: Sequence[PropertyData], *, limit: int = MAX_OFFERS
+) -> TourOutcome:
+    terms = neighborhood_terms(query.destination, query.generic_places)
+    found = sorted(
+        (p for p in properties if _matches(p, query, terms)),
+        key=_rank(query.sort_order),
+    )
+    offers = [_offer(p, query.people) for p in found]
+    budget = query.budget_max_cents
+    if budget is None:
+        return TourOutcome(tuple(offers[:limit]), over_budget=False)
+    fitting = [o for o in offers if o.total_cents <= budget]
+    if fitting:
+        return TourOutcome(tuple(fitting[:limit]), over_budget=False)
+    above = sorted(offers, key=lambda o: (o.total_cents, o.property.code))[:limit]
+    flagged = tuple(replace(o, over_budget=True) for o in above)
+    return TourOutcome(flagged, over_budget=bool(flagged))
