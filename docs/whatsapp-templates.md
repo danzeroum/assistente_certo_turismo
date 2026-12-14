@@ -14,12 +14,12 @@ Avisos só vão para quem tem consentimento registrado (`consent`, finalidade
 
 Para o corretor da vez (rodízio), quando o assistente passa a conversa.
 
-> Nova passagem da {{1}}: {{2}}. Hóspede: {{3}}. Pedido: {{4}}. Responda 1 para assumir a conversa.
+> Nova passagem da {{1}}: {{2}}. Viajante: {{3}}. Pedido: {{4}}. Responda 1 para assumir a conversa.
 
 | Parâmetro | Conteúdo | Exemplo |
 |---|---|---|
 | {{1}} | nome da imobiliária | Imobiliária Demo Riviera |
-| {{2}} | motivo | escolheu uma casa |
+| {{2}} | motivo | escolheu uma opção |
 | {{3}} | telefone do hóspede | +5511955554444 |
 | {{4}} | resumo do pedido | 12 pessoas · 28/12/2026 a 02/01/2027 · piscina · escolheu CASA06 |
 
@@ -27,7 +27,7 @@ Para o corretor da vez (rodízio), quando o assistente passa a conversa.
 
 Cópia para o gestor (RF29: "gestor sempre em cópia").
 
-> Cópia para o gestor da {{1}}: passagem ({{2}}) do hóspede {{3}} enviada para {{4}}. Pedido: {{5}}.
+> Cópia para o gestor da {{1}}: passagem ({{2}}) do viajante {{3}} enviada para {{4}}. Pedido: {{5}}.
 
 | Parâmetro | Conteúdo |
 |---|---|
@@ -42,7 +42,7 @@ Cópia para o gestor (RF29: "gestor sempre em cópia").
 Para o gestor aos 15 minutos comerciais sem ninguém assumir (RF12). O operador recebe o
 mesmo alerta por e-mail.
 
-> Atenção, {{1}}: a passagem ({{2}}) do hóspede {{3}} está há {{4}} minutos sem corretor. Assuma pelo painel ou peça a um corretor para responder 1 ao aviso.
+> Atenção, {{1}}: a passagem ({{2}}) do viajante {{3}} está há {{4}} minutos sem consultor. Assuma pelo painel ou peça a um consultor para responder 1 ao aviso.
 
 | Parâmetro | Conteúdo |
 |---|---|
@@ -78,7 +78,7 @@ Resumo de 5 linhas toda segunda (RF32), só para o gestor com consentimento `wee
 
 > Resumo da semana na {{1}} ({{2}}):
 > Contatos atendidos: {{3}}
-> Passagens ao corretor: {{4}}
+> Passagens ao consultor: {{4}}
 > Fechamentos: {{5}}
 > Valor das opções enviadas: {{6}}
 > Detalhes no painel: {{7}}
@@ -105,13 +105,13 @@ para quem pediu PARAR.
 
 > Olá! Aqui é da {{1}}. Vimos sua mensagem e queremos continuar seu atendimento. Podemos falar por aqui?
 
-### `retomada_visita`
+### `retomada_reserva`
 
-> Olá! Aqui é da {{1}}. Queremos combinar a sua visita. Responda esta mensagem para escolhermos o melhor horário.
+> Olá! Aqui é da {{1}}. Queremos confirmar a sua reserva. Responda esta mensagem para combinarmos os detalhes do passeio.
 
 | Parâmetro | Conteúdo | Exemplo |
 |---|---|---|
-| {{1}} | nome da imobiliária | Imobiliária Demo Riviera |
+| {{1}} | nome da agência | Agência Demo Litoral & Trilhas |
 
 Enquanto não forem aprovados, o envio pelo app falha na Meta e a mensagem fica gravada como
 `failed` com o motivo (a equipe vê na bolha e liga para o cliente).

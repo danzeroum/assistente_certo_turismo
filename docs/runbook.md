@@ -179,7 +179,7 @@ entram; operador usa o painel. Cada pessoa precisa ter o autenticador (TOTP) cad
    `docker compose -f deploy/docker-compose.yml exec caddy caddy reload --config /etc/caddy/Caddyfile`.
 
 **Pendências humanas:** contas Apple Developer e Google Play (publicar o app), projeto Firebase
-(push) e aprovação na Meta dos modelos `retomada_atendimento` e `retomada_visita`
+(push) e aprovação na Meta dos modelos `retomada_atendimento` e `retomada_reserva`
 (`docs/whatsapp-templates.md`).
 
 **Ligar o push (FCM), no dia em que o projeto Firebase existir (D099):**

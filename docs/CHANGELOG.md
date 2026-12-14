@@ -5,6 +5,19 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Adicionado (Assistente Certo Turismo, D106 e D107)
+- Modalidade `passeio`: aba **Passeios** na planilha (preço por pessoa em centavos, vagas,
+  destino, ponto de encontro, categoria, duração, inclui, requisitos, ativo) e migração 0026.
+- Consultor Virtual de Turismo: qualifica destino, data, pessoas e restrições; fichas por
+  template Jinja com o aviso "Sujeito à confirmação de disponibilidade e condições climáticas";
+  pedido de reserva, roteiro personalizado ou grupo acima das vagas vira Passagem para Consultor.
+- Demos "Agência Demo Litoral & Trilhas" (8 passeios fictícios) e "Kaya Ecoturismo (piloto)"
+  (7 passeios reais de Bertioga), com chat de demonstração em `/experimente/<chave>`.
+- Textos do painel, do chat do site, das mensagens e dos templates trocados para o vocabulário
+  de agência (consultor, viajante, passeio, reserva).
+- Modelo de retomada `retomada_reserva` no lugar de `retomada_visita` (nova aprovação na Meta).
+- Passagem de passeio com data e total do grupo; página inicial pública para agências de turismo.
+
 ### Segurança
 - Cada conversa nova guarda a versão do aviso de privacidade que o titular recebeu (RF02, D105).
   Imobiliária sem aviso ganha a v1 com o texto padrão.

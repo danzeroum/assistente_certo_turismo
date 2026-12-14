@@ -36,7 +36,33 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | Revogação limpa aparelhos de push e resiliência de disco na mídia (D103) | ✅ concluído | PR próprio | entra na próxima versão |
 | Auditoria pse-suite v0.24.0: régua `make pse-check` e rate limit do app (D104) | ✅ concluído | danzeroum/rental-desk-ai#54 | entra na próxima versão |
 | Aviso de privacidade na conversa, prazos de guarda e aceites PSE ratificados (D105) | ✅ concluído (go-live bloqueado até os DPAs, revisão 2027-01-11) | danzeroum/rental-desk-ai#54 | entra na próxima versão |
+| Assistente Certo Turismo: vertical de passeios e piloto Kaya (D106, D107) | ✅ concluído (mobile e templates da Meta pendentes) | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
+
+---
+
+## Assistente Certo Turismo: vertical de passeios e piloto Kaya (D106, D107) — 14/12/2026
+
+### Entregue
+- Modalidade `passeio` no domínio (`app/domain/tours.py`, `modality.py`, `catalog.py`, `state.py`,
+  `decision.py`), busca por destino, categoria, pessoas e orçamento, com total por pessoas.
+- Prompts do Consultor Virtual de Turismo (`TOUR_EXTRACTION_SYSTEM`, `TOUR_WRITER_SYSTEM`), usados
+  quando a agência só tem passeios. Valores, datas e códigos continuam só nas fichas Jinja.
+- Aba Passeios na planilha, validação e snapshot; migração 0026 com checks no banco.
+- Demos `make seed-demo`: Agência Demo Litoral & Trilhas e Kaya Ecoturismo (piloto), chat em
+  `/experimente/<chave>` (só tenant de demonstração, canal ligado e fora de OUT_OF_SERVICE).
+- Vocabulário de turismo em mensagens, templates, painel, operador e chat do site.
+
+### Testes
+- Novos: `tests/unit/domain/test_tours.py`, `test_tour_chat.py`,
+  `tests/unit/importer/test_tours_import.py`, `tests/integration/test_tour_demo.py`.
+- Testes de segurança (RLS, CSRF, LGPD, mídia) sem alteração de regra; só textos de UI.
+
+### Depende de humano
+- `mobile/` (Flutter): o SDK não está no ambiente; os textos do app continuam de imobiliária.
+- Templates da Meta com os novos corpos (ver `docs/whatsapp-templates.md`) precisam de nova aprovação.
+- A Kaya precisa revisar o catálogo: ponto de encontro, vagas, fotos e o preço das duas
+  Cachoeiras do Elefante.
 
 ---
 

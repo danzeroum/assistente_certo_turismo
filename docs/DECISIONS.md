@@ -3032,3 +3032,69 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
   - **Tirar o transcritor do manifesto:** seria falso, porque ele roda em produção.
   - **Migração para guardar o rótulo do aviso:** a chave estrangeira já prova mais.
   - **Vencimento cobrado em todo PR:** travaria hotfix por causa de uma pendência jurídica.
+
+## D106 · Vertical de Turismo: modalidade `passeio` no mesmo motor (Assistente Certo Turismo)
+
+- **Contexto:** este repositório (`Assistente_Certo_Turismo`) é uma derivação independente do
+  `rental-desk-ai` para validar o produto com agências de turismo (passeios, pacotes, roteiros e
+  transfers). A fundação auditada (RLS com FORCE, login em 3 passos, CSRF, auditoria encadeada,
+  janela de 24 h, mídia sem EXIF, retenção, zero PII em logs) não pode mudar.
+- **Escolha:**
+  - **Modalidade nova `passeio`** (`Modality.PASSEIO`, `TOUR_MODALITIES`), ao lado de temporada,
+    locação anual e venda. A agência de turismo é um tenant com `modalities = ['passeio']`. As
+    modalidades imobiliárias seguem funcionando (e testadas), sem custo para a derivação.
+  - **Catálogo na mesma tabela `property`**, com colunas opcionais novas (migração 0026):
+    `meeting_point`, `tour_category`, `duration`, `price_per_person_cents`, `includes`,
+    `requirements`. O destino reaproveita `neighborhood` (busca por palavra inteira e cidades
+    genéricas, D054/D079) e as vagas máximas reaproveitam `max_guests`. Passeio sem preço por
+    pessoa é recusado pelo banco (`tour_has_price`). Campos vazios ficam fora do hash do
+    catálogo (`OPTIONAL_HASH_FIELDS`), como na D101: planilha antiga não pede nova aprovação.
+  - **Aba `Passeios` na planilha** (`codigo`, `titulo`, `destino`, `ponto_encontro`,
+    `categoria`, `duracao`, `preco_por_pessoa`, `vagas_maximas`, `inclui`, `requisitos`,
+    `link_fotos`, `ativo`). Basta a aba Imoveis **ou** a Passeios; numa planilha só de passeios
+    a falta de Imoveis, Tarifas e Bloqueios não gera aviso. Passeio inativo fica fora com aviso.
+    Código repetido entre as duas abas é erro.
+  - **Busca pura** em `app/domain/tours.py`: destino, categoria, grupo ≤ vagas, valor informado
+    sobre o total do grupo, mais barato primeiro (ou mais caro, se pedido). O total é
+    preço por pessoa × pessoas, calculado pelo código.
+  - **Decisão:** passeio pede a data (guardada em `check_in`) e o número de pessoas; data
+    passada é perguntada de novo. Escolher, "reservar", visitar ou propor sobre um passeio é
+    passagem ao consultor com motivo `choose` — nunca a agenda de visitas de imóvel.
+  - **Ficha só por template Jinja** (`render.render_tours`): título, código, categoria,
+    destino, duração, ponto de encontro, valor por pessoa e total do grupo, inclui, requisitos,
+    o aviso fixo "Sujeito à confirmação de disponibilidade e condições climáticas." e o aviso
+    legal de que a reserva só vale após o consultor confirmar.
+  - **Prompts de turismo** (`TOUR_EXTRACTION_SYSTEM`, `TOUR_WRITER_SYSTEM`), escolhidos quando a
+    agência só tem passeios. O esquema JSON ganha `tour_category`. A IA continua sem ver nem
+    escrever preço, data ou código; o validador recusa frase que chame passeio de casa ou
+    imóvel.
+  - **Terminologia** dos textos ao cliente e do painel: corretor → consultor, imobiliária →
+    agência, hóspede → viajante, imóvel → passeio (no painel). Identificadores, papéis do banco
+    (`corretor`, `gestor`), rotas e nomes de templates da Meta ficam como estão.
+  - **Página `/experimente/<chave>`**: o chat do site real (webchat.js, API pública, fila, motor
+    e painel), só para agência marcada como demonstração e com o canal ligado.
+- **Alternativas descartadas:**
+  - Renomear tabelas, papéis e rotas (`property` → `tour`, `corretor` → `consultor`): migração
+    pesada, risco nos testes de RLS e isolamento, e nenhum ganho para o cliente.
+  - Tabela `tour` separada: duplicaria snapshot, aprovação, hash, citação por código e
+    isolamento; o motor já trata o catálogo como uma lista de opções com código.
+  - Controle de vagas por saída/horário: fora do escopo da validação; a ficha avisa e o
+    consultor confirma.
+
+## D107 · Piloto com catálogo da Kaya Ecoturismo (Bertioga)
+
+- **Contexto:** o dono do produto quer começar a validação do turismo com a Kaya Ecoturismo e
+  enviou os textos de divulgação de 7 passeios.
+- **Escolha:**
+  - Catálogo em `app/importer/pilot_kaya.py`, transcrito dos textos **sem inventar nada**:
+    preço, duração, distância, nível e o que está incluso como no texto; vagas máximas, ponto
+    de encontro exato, fotos e regras (cancelamento, pagamento) ficam vazios porque não
+    constam. A ficha omite a linha vazia e o consultor informa.
+  - Categoria nova `cultural` (Aldeia Indígena do Rio Silveira), também no `CHECK` da 0026.
+  - `make seed-demo` cria a "Kaya Ecoturismo (piloto)" marcada como demonstração (`is_demo`),
+    ativa, só com passeios e com o chat de demonstração ligado.
+  - Antes de atender cliente real, a própria agência revisa e aprova a planilha pelo painel.
+- **Pendência com a agência:** "Cachoeira do Elefante 3 km" e "Cachoeira do Elefante 10 km"
+  aparecem com o mesmo valor (R$ 90,00) nos textos; ficou como está até a agência confirmar.
+- **Alternativa descartada:** completar os campos faltantes com valores plausíveis — violaria a
+  regra 1 do projeto (a IA e o sistema nunca inventam fatos).
