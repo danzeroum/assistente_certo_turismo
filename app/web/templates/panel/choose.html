@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Escolher imobiliária{% endblock %}
+{% block title %}Escolher agência{% endblock %}
 {% block content %}
-<h1>Escolha a imobiliária</h1>
+<h1>Escolha a agência</h1>
 {% if not options %}
-<p>Você ainda não está vinculado a nenhuma imobiliária. Peça um convite ao gestor.</p>
+<p>Você ainda não está vinculado a nenhuma agência. Peça um convite ao gestor.</p>
 {% endif %}
 {% for o in options %}
 <form method="post" action="/painel/escolher" class="cartao acoes">

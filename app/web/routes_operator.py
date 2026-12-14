@@ -50,9 +50,9 @@ FILTERS: Final = {
 }
 DEFAULT_FILTER: Final = "ativas"
 EMPTY_FILTER: Final = {
-    "ativas": "Nenhuma imobiliária ativa agora",
-    "suspensas": "Nenhuma imobiliária suspensa ou arquivada",
-    "todas": "Nenhuma imobiliária cadastrada",
+    "ativas": "Nenhuma agência ativa agora",
+    "suspensas": "Nenhuma agência suspensa ou arquivada",
+    "todas": "Nenhuma agência cadastrada",
 }
 
 

@@ -26,7 +26,7 @@
     <div class="opcao">
       <strong>{{ r.option.code }}{% if r.option.title %} · {{ r.option.title }}{% endif %}</strong>
       {% if r.option.estimate_label %}<br>{{ r.option.estimate_label }}<br>
-      <span class="aviso-valor">Valor estimado, sujeito à confirmação do corretor.</span>{% endif %}
+      <span class="aviso-valor">Valor estimado, sujeito à confirmação do consultor.</span>{% endif %}
     </div>
     {% endif %}
   </div>
@@ -141,14 +141,14 @@
             hx-post="/painel/conversas/{{ p.conversation_id }}/ficha" hx-target="#conversa" hx-swap="innerHTML">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="show" value="{{ p.show }}">
         <input type="hidden" name="client_id" value="{{ p.client_id }}">
-        <label for="imovel-{{ p.conversation_id }}">Enviar ficha do imóvel (código ou bairro)</label>
+        <label for="imovel-{{ p.conversation_id }}">Enviar ficha do passeio (código ou bairro)</label>
         <div class="acoes">
           <input id="imovel-{{ p.conversation_id }}" name="property_code" maxlength="100" autocomplete="off"
                  hx-get="/painel/conversas/{{ p.conversation_id }}/imoveis" hx-trigger="input changed delay:300ms"
                  hx-target="#imoveis-{{ p.conversation_id }}" hx-swap="innerHTML">
           <button class="secundario">Enviar ficha</button>
         </div>
-        <p class="dica">A ficha sai pelo modelo do sistema, com o aviso “sujeito à confirmação do corretor”.</p>
+        <p class="dica">A ficha sai pelo modelo do sistema, com o aviso “sujeito à confirmação do consultor”.</p>
       </form>
       <div id="imoveis-{{ p.conversation_id }}" class="imoveis-busca" aria-live="polite"></div>
     {% endif %}

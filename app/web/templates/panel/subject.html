@@ -6,7 +6,7 @@
 {% block content %}
 <h1>Direitos do titular</h1>
 {{ abas([("titulares", "/painel/titular", "Titulares"), ("acessos", "/painel/acessos", "Acessos do suporte")], "titulares", "Privacidade") }}
-<p class="dica">Um hóspede pediu para ver ou apagar os dados dele? Busque pelo telefone (WhatsApp) por <code>telegram:</code> e o número do chat (Telegram) ou pelo código <code>site:</code> do chat do site, como aparecem nas passagens. Responda em até 15 dias.
+<p class="dica">Um viajante pediu para ver ou apagar os dados dele? Busque pelo telefone (WhatsApp) por <code>telegram:</code> e o número do chat (Telegram) ou pelo código <code>site:</code> do chat do site, como aparecem nas passagens. Responda em até 15 dias.
 Quem escreve PARAR na conversa já deixa de receber mensagens automáticas sozinho.</p>
 <form method="post" action="/painel/titular" class="cartao acoes">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -20,7 +20,7 @@ Quem escreve PARAR na conversa já deixa de receber mensagens automáticas sozin
   <p>{{ summary.conversations }} conversa(s), {{ summary.messages }} mensagem(ns)
   {% if summary.first_at %}de {{ summary.first_at | local("%d/%m/%Y") }} a {{ summary.last_at | local("%d/%m/%Y") }}{% endif %}.
   {% if summary.opted_out %}<span class="selo">pediu PARAR</span>{% endif %}</p>
-  {% if summary.open_handoffs %}<p class="aviso alerta">{{ icone_aviso("alerta") }}<span>Há {{ summary.open_handoffs }} passagem(ns) em andamento com este hóspede.</span></p>{% endif %}
+  {% if summary.open_handoffs %}<p class="aviso alerta">{{ icone_aviso("alerta") }}<span>Há {{ summary.open_handoffs }} passagem(ns) em andamento com este viajante.</span></p>{% endif %}
   <form method="post" action="/painel/titular" class="acoes">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="phone" value="{{ phone }}">
@@ -32,7 +32,7 @@ Quem escreve PARAR na conversa já deixa de receber mensagens automáticas sozin
     <label>Para apagar tudo, digite APAGAR <input name="confirm" autocomplete="off"></label>
     <button name="action" value="apagar" class="perigo">Apagar os dados</button>
   </form>
-  <p class="dica">Apagar remove conversas, mensagens, áudios transcritos e passagens. O registro de auditoria fica, sem telefone nem texto do hóspede.</p>
+  <p class="dica">Apagar remove conversas, mensagens, áudios transcritos e passagens. O registro de auditoria fica, sem telefone nem texto do viajante.</p>
 </section>
 {% endif %}
 {% endblock %}

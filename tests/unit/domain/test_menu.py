@@ -183,7 +183,7 @@ async def test_invalid_digit_redoes_the_menu_without_losing_context() -> None:
     await chat.say("menu")
     result = await chat.say("7")
     assert "Desculpa, essa opção não existe." in result.text
-    assert "buscar imóveis" in result.text.lower()
+    assert "buscar passeios e pacotes" in result.text.lower()
     assert result.state.last_offered == offered
     assert result.menu_fallback and result.menu_presented
     # O cardápio continua funcionando depois do toque errado.
@@ -205,7 +205,7 @@ def test_options_for_applies_custom_numbers_labels_order() -> None:
     options = options_for(config)
     assert [o.number for o in options] == [9, 1]
     assert options[0].label == "Falar com a equipe"
-    assert options[1].label == "Buscar imóveis"
+    assert options[1].label == "Buscar passeios e pacotes"
 
 
 def test_options_for_ignores_unknown_numbers() -> None:
@@ -217,7 +217,7 @@ async def test_customized_menu_reflects_in_conversation() -> None:
     chat = Chat(menu_config={"numbers": [9], "labels": {"9": "Atendimento humano"}})
     result = await chat.say("menu")
     assert "9. Atendimento humano" in result.text
-    assert "1. Buscar imóveis" not in result.text
+    assert "1. Buscar passeios e pacotes" not in result.text
 
 
 # --- Escolha por dígito (função pura) --------------------------------------------------

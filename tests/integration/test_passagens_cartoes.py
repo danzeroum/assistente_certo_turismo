@@ -233,7 +233,7 @@ async def test_chosen_option_shows_title_estimate_and_disclaimer(
         ))  # fmt: skip
     page = panel.get("/painel/passagens").text
     assert "CASA03 · " in page and "R$ 6.400,00 por 5 noites" in page
-    assert "Valor estimado, sujeito à confirmação do corretor." in page
+    assert "Valor estimado, sujeito à confirmação do consultor." in page
 
 
 async def test_option_without_search_shows_no_value(

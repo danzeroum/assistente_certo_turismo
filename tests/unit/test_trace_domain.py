@@ -82,7 +82,7 @@ def test_summaries_are_readable_and_masked() -> None:
     assert reply == "Ligue para [TELEFONE]"
     access = {"reason": "chamado", "reason_detail": "nº 7", "phone": "+55 11 9****-5998"}
     assert (
-        summarize("trace_viewed", access) == "Chamado do cliente: nº 7 · hóspede +55 11 9****-5998"
+        summarize("trace_viewed", access) == "Chamado do cliente: nº 7 · viajante +55 11 9****-5998"
     )
     assert summarize("support_access", {}) == "sem motivo registrado"
     other = summarize("block_added", {"user_id": "x", "code": "CASA01", "nota": "tel 11996685998"})

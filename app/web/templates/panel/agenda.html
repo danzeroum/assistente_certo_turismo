@@ -16,10 +16,10 @@
   <h2 id="t-visitas">Próximas visitas</h2>
   {% if not visits %}
   <div class="vazio">{{ icone("calendario") }}<strong>Nenhuma visita nos próximos dias</strong>
-    <span class="dica">Quando o cliente escolhe um horário, a visita aparece aqui como pré-agendada até o corretor confirmar.</span></div>
+    <span class="dica">Quando o cliente escolhe um horário, a visita aparece aqui como pré-agendada até o consultor confirmar.</span></div>
   {% else %}
   <div class="tabela"><table class="responsiva">
-    <thead><tr><th>Quando</th><th>Imóvel</th><th>Corretor</th><th>Situação</th><th><span class="oculto">Ações</span></th></tr></thead>
+    <thead><tr><th>Quando</th><th>Passeio</th><th>Consultor</th><th>Situação</th><th><span class="oculto">Ações</span></th></tr></thead>
     <tbody>
     {% for v in visits %}
     <tr>
@@ -48,7 +48,7 @@
 
 <section class="cartao" aria-labelledby="t-google">
   <h2 id="t-google">Google Agenda</h2>
-  <p class="dica">Com o Google Agenda conectado, os seus compromissos bloqueiam horários antes de o assistente oferecer, e a visita confirmada entra na sua agenda (só imóvel, horário e o link da passagem; o contato do cliente fica no painel).</p>
+  <p class="dica">Com o Google Agenda conectado, os seus compromissos bloqueiam horários antes de o assistente oferecer, e a visita confirmada entra na sua agenda (só passeio, horário e o link da passagem; o contato do cliente fica no painel).</p>
   {% if not google_available %}
   <p class="aviso" role="status">{{ icone_aviso("info") }}<span>O Google Agenda ainda não está disponível neste servidor. Vale a agenda interna.</span></p>
   {% elif is_broker and own %}
@@ -71,7 +71,7 @@
   {% if ctx.is_manager %}
   {% if brokers %}
   <div class="tabela"><table class="responsiva">
-    <thead><tr><th>Corretor</th><th>Agenda</th><th>Última leitura</th><th><span class="oculto">Ações</span></th></tr></thead>
+    <thead><tr><th>Consultor</th><th>Agenda</th><th>Última leitura</th><th><span class="oculto">Ações</span></th></tr></thead>
     <tbody>
     {% for s, label, last in brokers %}
     <tr><td data-rotulo="Corretor">{{ s.name }}</td>
@@ -86,8 +86,8 @@
     {% endfor %}
     </tbody>
   </table></div>
-  <p class="dica">Cada corretor conecta a própria agenda, entrando no painel com o acesso dele.</p>
-  {% else %}<p class="dica">Nenhum corretor ativo na equipe.</p>{% endif %}
+  <p class="dica">Cada consultor conecta a própria agenda, entrando no painel com o acesso dele.</p>
+  {% else %}<p class="dica">Nenhum consultor ativo na equipe.</p>{% endif %}
   {% endif %}
 </section>
 
@@ -102,7 +102,7 @@
       <input type="number" name="{{ key }}" value="{{ value }}" min="{{ low }}" max="{{ high }}" step="1" inputmode="numeric" required></label>
   {% endfor %}
   </div>
-  <p class="dica">A grade de cada corretor vem da escala de plantão (Equipe e plantão) ou, sem escala, do horário da equipe.</p>
+  <p class="dica">A grade de cada consultor vem da escala de plantão (Equipe e plantão) ou, sem escala, do horário da equipe.</p>
   <div class="barra-acao"><span></span><button>Salvar</button></div>
 </form>
 {% endif %}

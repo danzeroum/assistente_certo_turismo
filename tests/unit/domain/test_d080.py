@@ -500,7 +500,7 @@ async def test_handoff_already_open_gets_a_follow_up_not_the_same_text() -> None
     )  # fmt: skip
     result = await chat.engine.run(ctx)
     assert result.text == render.handoff_follow_up("amanhã a partir das 9h")
-    assert "já está na fila do corretor" in result.text
+    assert "já está na fila do consultor" in result.text
 
 
 # --- 5. Extras identificados na bateria ------------------------------------------------------
@@ -598,7 +598,7 @@ async def test_clarification_handoff_says_why() -> None:
 def test_rate_limit_notice_is_transparent() -> None:
     text = rate_limit_notice(600)
     assert "muitas mensagens em sequência" in text and "10 minutos" in text
-    assert "ficaram guardadas" in text and "corretor" in text
+    assert "ficaram guardadas" in text and "consultor" in text
     assert "cerca de 1 minuto," in rate_limit_notice(45)
 
 
@@ -667,8 +667,8 @@ async def test_relative_range_after_dates_keeps_the_flow() -> None:
 @pytest.mark.parametrize(
     ("handoff_open", "pending", "expected"),
     [(False, [], "Não ficou nada pendente comigo"),
-     (False, ["LT03: aceita pet"], "Ficou anotado para um corretor confirmar: LT03: aceita pet"),
-     (True, [], "Seu pedido está com um corretor")],
+     (False, ["LT03: aceita pet"], "Ficou anotado para um consultor confirmar: LT03: aceita pet"),
+     (True, [], "Seu pedido está com um consultor")],
 )  # fmt: skip
 async def test_pending_question_answers_from_the_state(
     handoff_open: bool, pending: list[str], expected: str

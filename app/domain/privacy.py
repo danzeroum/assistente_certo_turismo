@@ -19,8 +19,8 @@ O que usamos: o número de telefone, o nome do perfil do WhatsApp e as mensagens
 e imagens que você envia nesta conversa.
 
 Para quê: responder ao seu pedido de hospedagem (datas, pessoas, casas e valores \
-estimados) e passar a conversa a um corretor quando preciso. Base legal: procedimentos \
-preliminares a um contrato, a seu pedido (LGPD, art. 7º, V). Métricas da imobiliária \
+estimados) e passar a conversa a um consultor quando preciso. Base legal: procedimentos \
+preliminares a um contrato, a seu pedido (LGPD, art. 7º, V). Métricas da agência \
 são agregadas e sem identificação (legítimo interesse).
 
 Com quem compartilhamos, só para prestar o serviço: a Meta e o parceiro oficial do \

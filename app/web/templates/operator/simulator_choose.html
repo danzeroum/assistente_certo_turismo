@@ -5,12 +5,12 @@
 {% block title %}Demonstração ao Vivo{% endblock %}
 {% block content %}
 <header class="cabecalho"><div><h1>Demonstração ao Vivo</h1>
-<p class="dica">Demonstração interativa do assistente comercial com consulta real ao catálogo e passagem ao corretor. De um lado, a conversa do cliente no WhatsApp; do outro, o que o assistente anotou e
+<p class="dica">Demonstração interativa do assistente comercial com consulta real ao catálogo e passagem ao consultor. De um lado, a conversa do cliente no WhatsApp; do outro, o que o assistente anotou e
   decidiu. Os clientes são telefones de teste: nenhuma resposta é enviada ao WhatsApp.</p></div></header>
 {% if problem %}<p class="aviso alerta" role="alert">{{ icone_aviso("alerta") }}<span>{{ problem }}</span></p>{% endif %}
-<h2>Escolha a imobiliária da demonstração</h2>
+<h2>Escolha a agência da demonstração</h2>
 {% if not eligible %}
-<p class="cartao">Nenhuma imobiliária pode receber conversas de teste agora. O simulador abre em imobiliárias de
+<p class="cartao">Nenhuma agência pode receber conversas de teste agora. O simulador abre em agências de
   demonstração (<code>make seed-demo</code>), com número de teste ou ainda sem número conectado.</p>
 {% else %}
 <div class="grade">
@@ -27,7 +27,7 @@
   {% endfor %}
 </div>
 {% endif %}
-{% if excluded %}<p class="dica">{{ excluded }} imobiliária(s) com número oficial atendendo clientes reais ficam de fora:
+{% if excluded %}<p class="dica">{{ excluded }} agência(s) com número oficial atendendo clientes reais ficam de fora:
   conversas de teste entrariam nos relatórios delas.</p>{% endif %}
-<p class="dica">Entrar registra um acesso de suporte na trilha da imobiliária, com o motivo escolhido.</p>
+<p class="dica">Entrar registra um acesso de suporte na trilha da agência, com o motivo escolhido.</p>
 {% endblock %}

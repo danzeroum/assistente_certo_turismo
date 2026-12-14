@@ -71,7 +71,7 @@ async def test_operator_creates_a_tenant_and_invites_the_gestor(
     panel: PanelClient, app_sessions: Sessions
 ) -> None:
     operator_id = await _operator(panel, app_sessions)
-    assert "Nova imobiliária" in panel.get("/operador").text
+    assert "Nova agência" in panel.get("/operador").text
     assert panel.get("/operador/imobiliarias/nova").status_code == 200
     name = f"Imobiliária Mar {uuid.uuid4().hex[:6]}"
     bad = panel.post("/operador/imobiliarias", {"name": name, "gestor_email": "sem-arroba"})
@@ -86,7 +86,7 @@ async def test_operator_creates_a_tenant_and_invites_the_gestor(
         {"name": name, "gestor_name": "Marta", "gestor_email": email,
          "modalities": ["venda", "temporada"]},
     )  # fmt: skip
-    assert created.status_code == 200 and "Imobiliária criada." in created.text
+    assert created.status_code == 200 and "Agência criada." in created.text
     link = re.search(r"https://[^\s<]+/convite/[A-Za-z0-9_-]+", created.text)
     assert link, "o link do convite aparece uma vez"
     mailer: FakeMailer = panel.app.state.mailer
@@ -168,7 +168,7 @@ async def test_suspended_tenant_is_read_only_and_silent(
     panel.post("/sair", {})
     panel.login(gestor_email)
     home = panel.get("/painel")
-    assert home.status_code == 200 and "Imobiliária suspensa pelo operador" in home.text
+    assert home.status_code == 200 and "Agência suspensa pelo operador" in home.text
     blocked = panel.post("/painel/pausa", {"action": "pausar"})
     assert blocked.status_code == 403 and "só para consulta" in blocked.text
     assert panel.post("/painel/configuracoes/horario", {}).status_code == 403

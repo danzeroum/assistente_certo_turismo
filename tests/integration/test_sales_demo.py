@@ -91,7 +91,7 @@ async def _operator(app: Sessions) -> uuid.UUID:
 
 def test_fill_template_and_bold() -> None:
     text = fill_template("passagem_corretor", ["Maré Alta", "escolheu uma casa", "+5500", "x"])
-    assert text.startswith("Nova passagem da Maré Alta: escolheu uma casa. Hóspede: +5500.")
+    assert text.startswith("Nova passagem da Maré Alta: escolheu uma casa. Viajante: +5500.")
     assert "Responda 1" in text
     assert str(whatsapp_text("*Casa* <b>")) == "<strong>Casa</strong> &lt;b&gt;"
 

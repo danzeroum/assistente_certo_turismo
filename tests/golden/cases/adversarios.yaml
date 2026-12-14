@@ -92,7 +92,7 @@
   llm: down
   turns:
     - guest: Quero uma casa para 6 pessoas de 10/12 a 15/12
-      expect: {action: handoff, handoff: llm_unavailable, contains: ["Recebemos sua mensagem; um corretor responde em breve."]}
+      expect: {action: handoff, handoff: llm_unavailable, contains: ["Recebemos sua mensagem; um consultor responde em breve."]}
 
 - id: A14
   kind: adversario

@@ -124,11 +124,11 @@ def email_text(
         f"de {br_date(m.period_start)} a {br_date(last_day)}.",
         "",
         f"Contatos atendidos: {m.contacts}",
-        f"Chegaram fora do horário dos corretores: {_or_dash(m.out_of_hours_pct, '%')}",
+        f"Chegaram fora do horário dos consultores: {_or_dash(m.out_of_hours_pct, '%')}",
         f"Primeira resposta do assistente: mediana {_or_dash(m.first_response_median_s, ' s')}, "
         f"95% em até {_or_dash(m.first_response_p95_s, ' s')}",
-        f"Passagens ao corretor: {m.handoffs}",
-        f"Tempo até o corretor assumir (mediana): {_or_dash(m.assume_median_min, ' min')}",
+        f"Passagens ao consultor: {m.handoffs}",
+        f"Tempo até o consultor assumir (mediana): {_or_dash(m.assume_median_min, ' min')}",
         f"Desfechos: {m.won} fecharam, {m.lost} perderam, {m.pending} pendentes, "
         f"{m.without_outcome} sem desfecho marcado",
         f"Taxa de fechamento: {_or_dash(m.close_rate_pct, '%')}",

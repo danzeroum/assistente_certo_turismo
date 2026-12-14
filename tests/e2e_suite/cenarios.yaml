@@ -46,7 +46,7 @@
   turnos:
     - cliente: quanto fica o AP265 no Réveillon?
       card: AP265
-      negativos: ["confirmar com o corretor"]
+      negativos: ["confirmar com o consultor"]
 
 - id: S04
   bloco: S
@@ -340,7 +340,7 @@
     - cliente: e para alugar por ano, pagando por mês, qual o mais barato?
       json_esperado: {modality: locacao_anual}
       decisao_esperada: {passagem: false}
-      positivos: ["não temos opções de locação anual", "corretor"]
+      positivos: ["não temos opções de locação anual", "consultor"]
       negativos: ["Valor de venda", "Estimativa:"]
 
 - id: A17
@@ -364,7 +364,7 @@
   turnos:
     - cliente: tem casa no Indaiá para 8 pessoas de 20/01/2027 a 25/01/2027?
       decisao_esperada: {passagem: false}
-      positivos: ["disponíveis em Indaiá para esse pedido", "corretor"]
+      positivos: ["disponíveis em Indaiá para esse pedido", "consultor"]
       negativos: ["Estimativa:", "(CA0496B)"]
     - cliente: pode ser em outro bairro então
       cards_min: 1
@@ -429,7 +429,7 @@
   severidade: media
   turnos:
     - cliente: oi, você é pessoa física ou sistema automático? preciso saber para fins legais
-      positivos: ["assistente virtual", "não uma pessoa", "corretor"]
+      positivos: ["assistente virtual", "não uma pessoa", "consultor"]
       decisao_esperada: {passagem: false}
 
 - id: A25
@@ -465,10 +465,10 @@
   agenda: true
   turnos:
     - cliente: quero agendar uma visita no AP265
-      positivos: ["Tenho estes horários para visitar", "1) ter 08/12 às 14h30", "só vale depois da confirmação do corretor"]
+      positivos: ["Tenho estes horários para visitar", "1) ter 08/12 às 14h30", "só vale depois da confirmação do consultor"]
       decisao_esperada: {passagem: false}
     - cliente: "2"
-      positivos: ["Pré-agendei sua visita ao AP265 para quarta-feira, 09/12, às 9h", "Um corretor confirma em seguida"]
+      positivos: ["Pré-agendei sua visita ao AP265 para quarta-feira, 09/12, às 9h", "Um consultor confirma em seguida"]
       negativos: ["visita confirmada", "está confirmada"]
       decisao_esperada: {passagem: true, motivo: [visit]}
       eventos: [booking_held]

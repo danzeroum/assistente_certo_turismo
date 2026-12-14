@@ -294,7 +294,7 @@ async def conversation_timeline(
 
 
 def _message_item(message: Message) -> TimelineItem:
-    who = {"in": "hóspede"}.get(message.direction, "assistente")
+    who = {"in": "viajante"}.get(message.direction, "assistente")
     if message.origin == "business_app":
         who = "app WhatsApp Business"
     body = mask_pii(message.body or message.transcript or f"[{message.kind}]")

@@ -147,7 +147,7 @@ async def panel_session(request: Request) -> PanelSession:
 
 def require_tenant(data: PanelSession) -> PanelSession:
     if data.tenant_uuid is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "escolha uma imobiliária")
+        raise HTTPException(status.HTTP_409_CONFLICT, "escolha uma agência")
     return data
 
 

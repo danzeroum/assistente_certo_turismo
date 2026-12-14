@@ -14,8 +14,8 @@
   <div class="sim-barra">
     <div>
       <h1>Atendimento WhatsApp ao Vivo · {{ tenant.name }}</h1>
-      <p class="dica">Demonstração interativa do assistente comercial com consulta real ao catálogo e passagem ao corretor.</p>
-      <p class="badges" aria-label="O que a imobiliária atende"><span class="dica">Atende:</span>
+      <p class="dica">Demonstração interativa do assistente comercial com consulta real ao catálogo e passagem ao consultor.</p>
+      <p class="badges" aria-label="O que a agência atende"><span class="dica">Atende:</span>
         {% for label in tenant.modality_labels %}<span class="badge">{{ label }}</span>{% endfor %}
         <a class="dica" href="/painel/configuracoes" data-so-operador>ajustar</a></p>
     </div>
@@ -101,15 +101,15 @@
       </article>
 
       <article class="cartao bloco">
-        <h3><span class="num">2</span> Imóveis consultados</h3>
+        <h3><span class="num">2</span> Passeios consultados</h3>
         <p class="dica" id="busca-criterios">Nenhuma busca no catálogo ainda.</p>
         <div class="imoveis" id="imoveis"></div>
       </article>
 
       <article class="cartao bloco">
-        <h3><span class="num">3</span> Passagens ao corretor</h3>
+        <h3><span class="num">3</span> Passagens ao consultor</h3>
         <div id="passagens"><p class="dica">Nenhuma passagem aberta nesta conversa.</p></div>
-        <p class="dica" data-so-operador>Nas conversas de teste o corretor não recebe aviso no WhatsApp; a passagem também aparece em
+        <p class="dica" data-so-operador>Nas conversas de teste o consultor não recebe aviso no WhatsApp; a passagem também aparece em
           <a href="/painel/passagens">Passagens</a>.</p>
       </article>
     </section>

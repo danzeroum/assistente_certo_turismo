@@ -1,14 +1,13 @@
 # ruff: noqa: F811 - a fixture `team` vem de test_panel_manager
-"""Página inicial pública (D091, revista na D092): o que é o Assistente Certo para imobiliárias de
-temporada antes do login, sem preço do produto, com prévia `og:*` completa (é o link que vai no
-WhatsApp), rodapé oficial e CSP sem nada embutido. Com sessão ativa, o botão principal leva ao
-painel de cada papel. O texto não promete o que o produto não faz (SPEC seção 1)."""
+"""Página inicial pública (D091, revista na D092 e na D106): o que é o Assistente Certo para
+agências de turismo antes do login, sem preço do produto, com prévia `og:*` completa (é o link
+que vai no WhatsApp), rodapé oficial e CSP sem nada embutido. Com sessão ativa, o botão principal
+leva ao painel de cada papel. O texto não promete o que o produto não faz (SPEC seção 1)."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from datetime import date
 from html import unescape
 from pathlib import Path
 
@@ -17,7 +16,9 @@ import pytest
 from app.core.config import Settings
 from app.domain.handoff_card import option_estimate
 from app.domain.notices import reason_label, summary_text
-from app.domain.render import LEGAL_NOTICE, br_date, brl
+from app.domain.render import TOUR_LEGAL_NOTICE, render_tour_card
+from app.domain.tours import TourOffer, tour_total_cents
+from app.importer.tour_sample import build_tour_sample
 from app.web.routes_auth import LANDING_SUBTITLE
 from tests.conftest import make_settings
 from tests.integration.panel_client import PanelClient, panel_client
@@ -26,9 +27,9 @@ from tests.integration.test_panel_manager import Team, team  # noqa: F401
 pytestmark = pytest.mark.integration
 ROOT = Path(__file__).resolve().parents[2]
 SITE = "https://assistentecerto.com"
-HERO = "Seu WhatsApp respondendo hóspede às 23h de sábado."
+HERO = "Seu WhatsApp respondendo viajante às 23h de sábado."
 PASSOS = (
-    "O hóspede chama.",
+    "O viajante chama.",
     "O assistente responde com o seu catálogo.",
     "Quem quer fechar vai para a sua equipe.",
     "Sua equipe fecha.",
@@ -58,7 +59,7 @@ def test_anonymous_visitor_sees_the_landing_with_login_buttons(panel: PanelClien
     assert HERO in page and LANDING_SUBTITLE in page
     assert all(f"<h3>{passo}</h3>" in page for passo in PASSOS)
     assert page.count('class="passo-num"') == 4  # um só sistema de numeração
-    assert "Para imobiliárias de aluguel por temporada" in page
+    assert "Para agências de passeios, pacotes e transfers" in page
     assert "Quando alguém da equipe assume, o assistente sai da conversa." in page
     assert not [frase for frase in NAO_PROMETE if frase in page.lower()]
     assert "landing-paisagem" not in page and "pilar" not in page
@@ -73,44 +74,49 @@ def test_anonymous_visitor_sees_the_landing_with_login_buttons(panel: PanelClien
 
 
 def test_landing_has_no_price(panel: PanelClient) -> None:
-    """Sem preço do produto. O mock do hero mostra a diária de uma casa fictícia: só ali há R$."""
+    """Sem preço do produto. O mock do hero mostra o valor de um passeio fictício: só ali há R$."""
     page = panel.get("/").text.lower()
     mock = re.search(r'<figure class="landing-tela">.*?</figure>', page, re.S)
-    assert mock and "r$ 2.400" in mock.group(0)
+    assert mock and "r$ 540,00" in mock.group(0)
     assert not re.search(r"r\$|preço|plano|mensalidade|/mês", page.replace(mock.group(0), ""))
 
 
 def test_hero_mock_shows_the_conversation_and_the_team_card(panel: PanelClient) -> None:
-    """D096: o mock repete, palavra por palavra, o que o produto monta. O balão do assistente é o
-    cartão de `render.py`; o cartão da equipe é o `_handoff_card.html` de uma passagem aberta, como
-    o corretor a vê antes de assumir (sem telefone)."""
+    """D096: o mock repete, palavra por palavra, o que o produto monta. O balão do assistente é a
+    ficha de passeio de `render.py` (sem a linha do link de fotos); o cartão da equipe é o
+    `_handoff_card.html` de uma passagem aberta, como o consultor a vê antes de assumir (sem
+    telefone)."""
     page = panel.get("/").text
     mock = re.search(r'<figure class="landing-tela">.*?</figure>', page, re.S)
     assert mock
     figure = mock.group(0)
     assert figure.count('class="fala hospede"') == 2
     assert figure.count('class="fala assistente"') == 1
-    assert "<strong>Casa com piscina na Riviera</strong> (CASA03)" in figure
-    check_in, check_out = date(2027, 11, 14), date(2027, 11, 17)
-    estimate = f"Estimativa: {brl(240000)} (3 noites, {br_date(check_in)} a {br_date(check_out)})"
-    assert estimate in figure and LEGAL_NOTICE in figure
-    order = {"guests": 6, "check_in": check_in.isoformat(), "check_out": check_out.isoformat(),
-             "required": ["piscina"]}  # fmt: skip
+    tour = next(p for p in build_tour_sample().properties if p.code == "ILHA01")
+    assert tour.price_per_person_cents is not None
+    total = tour_total_cents(tour.price_per_person_cents, 3)
+    offer = TourOffer(tour, tour.price_per_person_cents, 3, total, over_budget=False)
+    lines = [line for line in render_tour_card(offer).split("\n") if not line.startswith("Fotos:")]
+    bubble = re.sub(r"\*([^*]+)\*", r"<strong>\1</strong>", "<br>".join(lines))
+    assert f'<p class="fala assistente">{bubble}<br>' in figure and TOUR_LEGAL_NOTICE in figure
+    order = {"modality": "passeio", "guests": 3, "check_in": "2027-01-20",
+             "neighborhood": "Ilhabela"}  # fmt: skip
     card = (ROOT / "app" / "web" / "templates" / "panel" / "_handoff_card.html").read_text()
-    value_notice = "Valor estimado, sujeito à confirmação do corretor."
+    value_notice = "Valor estimado, sujeito à confirmação do consultor."
     assert value_notice in card and value_notice in figure
     assert '<article class="passagem">' in figure and ">Assumir<" in figure
-    assert summary_text({"pedido": order, "casa_escolhida": "CASA03"}) in figure
+    assert summary_text({"pedido": order, "casa_escolhida": "ILHA01"}) in figure
     assert f"Marina · {reason_label('choose')}" in figure
-    assert f"{option_estimate(order, {'total_cents': 240000})}<br>" in figure
-    assert "<strong>CASA03 · Casa com piscina na Riviera</strong>" in figure
+    estimate = option_estimate(order, {"total_cents": total, "people": 3})
+    assert estimate == "R$ 540,00 para 3 pessoas" and f"{estimate}<br>" in figure
+    assert "<strong>ILHA01 · Escuna Volta à Ilha</strong>" in figure
     assert "Conversas para a equipe" in figure and "Passagens" not in figure
     assert "Visita" not in figure and "Abrir" not in figure  # aberta: só Assumir
     assert "+55" not in figure  # o corretor só vê o telefone depois de assumir
 
 
 def test_mock_reads_like_the_agency_whatsapp() -> None:
-    """Na tela da imobiliária, o hóspede fala à esquerda e o que ela envia fica à direita."""
+    """Na tela da agência, o viajante fala à esquerda e o que ela envia fica à direita."""
     css = (ROOT / "app" / "web" / "static" / "painel.css").read_text(encoding="utf-8")
     assert re.search(r"\.landing-conversa \.fala\.hospede \{ align-self: flex-start;", css)
     assert re.search(r"\.landing-conversa \.fala\.assistente \{ align-self: flex-end;", css)
@@ -121,7 +127,7 @@ def test_landing_has_absolute_open_graph_for_whatsapp(panel: PanelClient) -> Non
     assert _meta(page, "og:site_name") == "Assistente Certo"
     assert _meta(page, "og:type") == "website"
     assert _meta(page, "og:url") == f"{SITE}/"
-    title = "Atendimento de reservas no WhatsApp para imobiliárias de temporada · Assistente Certo"
+    title = "Atendimento de reservas no WhatsApp para agências de turismo · Assistente Certo"
     assert _meta(page, "og:title") == title and f"<title>{title}</title>" in page
     assert _meta(page, "og:description") == LANDING_SUBTITLE
     assert re.fullmatch(rf"{SITE}/static/marca/og-image\.png\?v=[0-9a-f]{{12}}",
@@ -171,9 +177,10 @@ def test_landing_answers_the_common_questions(panel: PanelClient) -> None:
     page = panel.get("/").text
     assert 'href="#perguntas">Perguntas</a>' in page and 'id="perguntas"' in page
     assert page.count("<details>") == 6
-    for question in ("Preciso trocar de número?", "Como atualizo valores e datas?",
-                     "E quando o assistente não sabe responder?", "Quanto tempo leva para começar?",
-                     "Onde ficam os dados?", "Também atende venda e locação?"):  # fmt: skip
+    questions = ("Preciso trocar de número?", "Como atualizo valores e datas?",
+                 "E quando o assistente não sabe responder?", "Quanto tempo leva para começar?",
+                 "Onde ficam os dados?", "E roteiro personalizado ou grupo grande?")  # fmt: skip
+    for question in questions:
         assert f"<summary>{question}</summary>" in page
     assert "2 dias só lendo as conversas, sem responder" in page and "modo sombra" not in page
-    assert "também responde sobre imóveis de venda e aluguel mensal. A temporada é o foco." in page
+    assert "o pedido vai para um consultor, com destino, data e número de pessoas" in page

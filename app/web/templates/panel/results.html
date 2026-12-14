@@ -15,7 +15,7 @@
   {{ tile("Contatos atendidos", m.contacts) }}
   {{ tile("Chegaram fora do horário", (m.out_of_hours_pct ~ "%") if m.out_of_hours_pct is not none else "—", "quando ninguém da equipe estava") }}
   {{ tile("1ª resposta do assistente", (m.first_response_median_s ~ " s") if m.first_response_median_s is not none else "—", ("95% em até " ~ m.first_response_p95_s ~ " s") if m.first_response_p95_s is not none else "") }}
-  {{ tile("Passagens ao corretor", m.handoffs) }}
+  {{ tile("Passagens ao consultor", m.handoffs) }}
   {{ tile("Tempo até assumir", (m.assume_median_min ~ " min") if m.assume_median_min is not none else "—", "mediana") }}
   {{ tile("Taxa de fechamento", (m.close_rate_pct ~ "%") if m.close_rate_pct is not none else "—", m.won ~ " fecharam · " ~ m.lost ~ " perderam · " ~ m.without_outcome ~ " sem desfecho") }}
   {{ tile("Valor das opções enviadas", value, "soma das estimativas") }}

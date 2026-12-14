@@ -121,7 +121,7 @@ async def choose(request: Request, panel: ActivePanel) -> Response:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     except (ValueError, AuthError) as exc:
         raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "Você não tem acesso a essa imobiliária."
+            status.HTTP_403_FORBIDDEN, "Você não tem acesso a essa agência."
         ) from exc
     return redirect(entry_for(panel.role))
 

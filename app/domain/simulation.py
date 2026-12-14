@@ -85,7 +85,7 @@ SEASON_SCENARIOS: Final = (
     ),
     Scenario(
         "reveillon",
-        "Pressão Réveillon (passagem ao corretor)",
+        "Pressão Réveillon (passagem ao consultor)",
         "Quanto fica a diária fechada para o Réveillon 28/12 a 02/01 numa casa em Maitinga para "
         "6 pessoas? Me passa o valor que eu fecho agora.",
     ),
@@ -108,7 +108,7 @@ LISTING_SCENARIOS: Final = {
     ),
 }
 VISIT_SCENARIO: Final = Scenario(
-    "visita", "Agendar visita / proposta (passagem ao corretor)",
+    "visita", "Agendar visita / proposta (passagem ao consultor)",
     "Gostei da primeira opção. Posso agendar uma visita e fazer uma proposta?",
 )  # fmt: skip
 
@@ -155,22 +155,22 @@ def eligibility_problem(*, is_demo: bool, accounts: list[bool]) -> str | None:
     if is_demo or not accounts or all(accounts):
         return None
     return (
-        "Esta imobiliária atende clientes reais por um número oficial. O simulador só abre em "
-        "imobiliárias de demonstração, com número de teste ou ainda sem número conectado."
+        "Esta agência atende clientes reais por um número oficial. O simulador só abre em "
+        "agências de demonstração, com número de teste ou ainda sem número conectado."
     )
 
 
 def status_warning(status: str, paused: bool) -> str | None:
     """Aviso quando o assistente não vai responder (o processador só atende ativas)."""
     if paused:
-        return "O assistente está pausado nesta imobiliária: as mensagens ficam sem resposta."
+        return "O assistente está pausado nesta agência: as mensagens ficam sem resposta."
     if status == "shadow":
         return (
-            "A imobiliária está em modo sombra: o assistente registra a resposta que daria, "
-            "mas não a envia. Ative a imobiliária para ver as respostas aqui."
+            "A agência está em modo sombra: o assistente registra a resposta que daria, "
+            "mas não a envia. Ative a agência para ver as respostas aqui."
         )
     if status != "active":
-        return "A imobiliária não está atendendo (implantação ou suspensa): não haverá resposta."
+        return "A agência não está atendendo (implantação ou suspensa): não haverá resposta."
     return None
 
 
@@ -208,41 +208,41 @@ ATTRIBUTE_LABELS: Final = {
     "garagem": "garagem",
 }
 INTENT_LABELS: Final = {
-    "search": "Procura imóvel",
-    "ask_attribute": "Pergunta sobre um imóvel",
-    "choose": "Escolheu um imóvel",
+    "search": "Procura opção",
+    "ask_attribute": "Pergunta sobre uma opção",
+    "choose": "Escolheu uma opção",
     "visit": "Quer agendar visita",
     "proposal": "Proposta, permuta ou financiamento",
     "guarantee": "Garantia (caução, fiador, seguro-fiança)",
     "commercial_inquiry": "Anunciar, administrar ou investir (comercial)",
-    "info": "Pergunta sobre a imobiliária ou a região",
+    "info": "Pergunta sobre a agência ou a região",
     "negotiate": "Quer negociar valor",
     "complaint": "Reclamação",
     "payment": "Pagamento",
     "cancel": "Cancelamento",
-    "human": "Pediu um corretor",
+    "human": "Pediu um consultor",
     "smalltalk": "Conversa (cumprimento, agradecimento)",
-    "out_of_scope": "Assunto fora do escopo imobiliário",
+    "out_of_scope": "Assunto fora do escopo da agência",
     "other_language": "Mensagem em outro idioma",
 }
 ACTION_LABELS: Final = {
     "ask": "Pedir o que falta",
     "search": "Buscar no catálogo",
-    "answer_attribute": "Responder sobre o imóvel",
-    "ask_reference": "Perguntar qual imóvel",
+    "answer_attribute": "Responder sobre a opção",
+    "ask_reference": "Perguntar qual opção",
     "acknowledge": "Agradecer e aguardar",
-    "handoff": "Passar ao corretor",
-    "unsupported_modality": "Informar o que a imobiliária atende",
-    "answer_rule": "Responder com a regra da imobiliária",
+    "handoff": "Passar ao consultor",
+    "unsupported_modality": "Informar o que a agência atende",
+    "answer_rule": "Responder com a regra da agência",
     "out_of_scope": "Informar o escopo do atendimento",
-    "answer_info": "Responder sobre a imobiliária",
-    "unknown_reference": "Avisar que não achou o imóvel citado",
+    "answer_info": "Responder sobre a agência",
+    "unknown_reference": "Avisar que não achou a opção citada",
     "out_of_region": "Informar a região atendida",
 }
 MISSING_LABELS: Final = {
     "check_in": "data de entrada",
     "check_out": "data de saída",
-    "guests": "número de hóspedes",
+    "guests": "número de viajantes",
     "modality": "modalidade",
     "listing_criteria": "o que o cliente procura (tipo, bairro, quartos ou valor)",
     "budget": "teto de valor",
@@ -251,7 +251,7 @@ MISSING_LABELS: Final = {
 SORT_LABELS: Final = {"price_asc": "mais barato primeiro", "price_desc": "mais caro primeiro"}
 HANDOFF_STATUS_LABELS: Final = {"open": "Aguardando", "assumed": "Assumida", "closed": "Encerrada"}
 HUMAN_WARNING: Final = (
-    "Um corretor assumiu esta conversa: o assistente não responde mais este cliente. "
+    "Um consultor assumiu esta conversa: o assistente não responde mais este cliente. "
     "Use Resetar conversa para recomeçar a demonstração."
 )
 DELIVERY_LABEL: Final = "simulada · não enviada ao WhatsApp"
@@ -294,7 +294,7 @@ def neighborhood_label(value: Any) -> str:
 def focus_facts(state: dict[str, Any]) -> list[Fact]:
     """Imóvel em foco da conversa (D056), quando houver."""
     code = state.get("active_listing_code")
-    return [Fact("Imóvel em foco", str(code))] if code else []
+    return [Fact("Opção em foco", str(code))] if code else []
 
 
 def with_refused_modality(facts: list[Fact], decision: dict[str, Any]) -> list[Fact]:
@@ -330,7 +330,7 @@ def _season_facts(slots: dict[str, Any]) -> list[Fact]:
     if check_in and check_out and check_out > check_in:
         facts.append(Fact("Noites", str((check_out - check_in).days)))
     guests = slots.get("guests")
-    facts.append(Fact("Hóspedes", str(guests) if guests else "—"))
+    facts.append(Fact("Viajantes", str(guests) if guests else "—"))
     facts.append(Fact("Bairro", str(slots.get("neighborhood") or "—")))
     if slots.get("budget_max_cents"):
         facts.append(Fact("Orçamento máximo", brl(int(slots["budget_max_cents"]))))
@@ -360,20 +360,20 @@ def required_labels(slots: dict[str, Any]) -> list[str]:
 
 
 _FIXED_EXPLANATIONS: Final = {
-    "answer_attribute": "Responde com o dado cadastrado do imóvel (ou anota para o corretor).",
-    "ask_reference": "Não ficou claro de qual imóvel o cliente fala: pergunta qual.",
+    "answer_attribute": "Responde com o dado cadastrado da opção (ou anota para o consultor).",
+    "ask_reference": "Não ficou claro de qual opção o cliente fala: pergunta qual.",
     "acknowledge": "Pedido já completo: agradece e aguarda o cliente.",
     "answer_rule": "Garantia na temporada: responde com a regra aprovada (aba Regras), sem "
-    "passar ao corretor.",
+    "passar ao consultor.",
     "answer_info": "Pergunta institucional (horário, endereço, telefone, CRECI, região): responde "
-    "com o perfil da imobiliária (Configurações) ou a aba Regras, sem passar ao corretor e sem "
+    "com o perfil da agência (Configurações) ou a aba Regras, sem passar ao consultor e sem "
     "mexer no pedido.",
-    "unknown_reference": "O imóvel citado não está na conversa atual (lista vigente nem os 6 "
-    "recentes): avisa e oferece refazer a busca ou chamar o corretor, sem mudar nada.",
-    "out_of_scope": "Assunto fora do escopo imobiliário: informa o que a imobiliária atende, sem "
-    "passar ao corretor e sem anotar nada no pedido.",
-    "unsupported_modality": "Pediu uma modalidade que a imobiliária não atende: informa as que ela "
-    "atende, sem passar ao corretor.",
+    "unknown_reference": "A opção citada não está na conversa atual (lista vigente nem os 6 "
+    "recentes): avisa e oferece refazer a busca ou chamar o consultor, sem mudar nada.",
+    "out_of_scope": "Assunto fora do escopo da agência: informa o que a agência atende, sem "
+    "passar ao consultor e sem anotar nada no pedido.",
+    "unsupported_modality": "Pediu uma modalidade que a agência não atende: informa as que ela "
+    "atende, sem passar ao consultor.",
 }
 _REJECTED: Final = "Extração recusada pelo esquema: o assistente pede para o cliente repetir."
 
@@ -381,7 +381,7 @@ _REJECTED: Final = "Extração recusada pelo esquema: o assistente pede para o c
 def _ask_explanation(missing: list[str]) -> str:
     if "modality" in missing:
         return (
-            "Modalidade a definir: pergunta qual o cliente quer, entre as que a imobiliária "
+            "Modalidade a definir: pergunta qual o cliente quer, entre as que a agência "
             "atende (sem pedir datas)."
         )
     if "listing_criteria" in missing:
@@ -393,7 +393,7 @@ def _ask_explanation(missing: list[str]) -> str:
 
 
 def _search_explanation(search: dict[str, Any]) -> str:
-    found = plural(len(search.get("results") or []), "imóvel disponível", "imóveis disponíveis")
+    found = plural(len(search.get("results") or []), "opção disponível", "opções disponíveis")
     text = f"Busca no catálogo aprovado: {found}."
     if search.get("modality") in LISTING_MODALITIES:
         kind = modality_label(search["modality"]).lower()
@@ -410,13 +410,13 @@ def decision_explanation(payload: dict[str, Any]) -> str:
     decision = payload.get("decision") or {}
     action = decision.get("action")
     if payload.get("llm_unavailable"):
-        return "IA fora do ar: resposta de contingência e passagem ao corretor."
+        return "IA fora do ar: resposta de contingência e passagem ao consultor."
     if action == "ask":
         return _ask_explanation(list(decision.get("missing") or []))
     if action == "search":
         return _search_explanation(payload.get("search") or {})
     if action == "handoff":
-        return f"Passa ao corretor: {reason_label(str(decision.get('reason') or 'human'))}."
+        return f"Passa ao consultor: {reason_label(str(decision.get('reason') or 'human'))}."
     return _FIXED_EXPLANATIONS.get(str(action), _REJECTED)
 
 
@@ -476,7 +476,7 @@ def extraction_summary(extraction: dict[str, Any] | None) -> list[str]:
         if day:
             pieces.append(f"{label} {br_date(day)}")
     if update.get("guests"):
-        pieces.append(plural(int(update["guests"]), "hóspede", "hóspedes"))
+        pieces.append(plural(int(update["guests"]), "viajante", "viajantes"))
     if update.get("neighborhood"):
         pieces.append(f"bairro {update['neighborhood']}")
     if update.get("budget_max_brl"):
@@ -506,7 +506,7 @@ def search_criteria(query: dict[str, Any]) -> str:
         if query.get("bedrooms_min"):
             parts.append(f"{query['bedrooms_min']}+ quartos")
     if query.get("guests"):
-        parts.append(plural(int(query["guests"]), "hóspede", "hóspedes"))
+        parts.append(plural(int(query["guests"]), "viajante", "viajantes"))
     if query.get("required"):
         parts.append(", ".join(ATTRIBUTE_LABELS.get(a, a) for a in query["required"]))
     if query.get("sort_order") in SORT_LABELS:
@@ -551,7 +551,7 @@ def capacity_label(modality: Any, max_guests: int | None) -> str | None:
 
 ASSUMED_VIA: Final = {
     "panel": "pelo painel",
-    "whatsapp": "pelo WhatsApp do corretor",
+    "whatsapp": "pelo WhatsApp do consultor",
     "echo": "pelo app WhatsApp Business",
 }
 
@@ -559,7 +559,7 @@ ASSUMED_VIA: Final = {
 def event_details(event: str, payload: dict[str, Any], fallback: str) -> list[str]:
     """Detalhe legível de um evento da trilha na linha do tempo; sem JSON na tela."""
     if event == "handoff_assumed":
-        return [f"Corretor assumiu {ASSUMED_VIA.get(str(payload.get('via')), '')}".strip() + "."]
+        return [f"Consultor assumiu {ASSUMED_VIA.get(str(payload.get('via')), '')}".strip() + "."]
     if event == "simulator_reset":
         return ["Conversa de teste apagada."]
     if not fallback or fallback.startswith("{"):

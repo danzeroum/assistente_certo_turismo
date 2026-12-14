@@ -57,7 +57,7 @@ class TestNotices:
         assert summary_text({}) == "sem detalhes ainda"
 
     def test_reason_label(self) -> None:
-        assert reason_label("choose") == "escolheu uma casa"
+        assert reason_label("choose") == "escolheu uma opção"
         assert reason_label("desconhecido") == "desconhecido"
 
     def test_guest_waiting_with_and_without_phone(self) -> None:

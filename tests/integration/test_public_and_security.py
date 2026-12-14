@@ -18,7 +18,10 @@ PUBLIC = {
     "/", "/login", "/login/totp", "/totp/cadastro", "/sair", "/senha/esqueci", "/ajuda", "/termos",
     "/politica-de-privacidade", "/status", "/fluxo", "/health", "/health/live",
 }  # fmt: skip
-PUBLIC_PREFIXES = ("/convite/", "/senha/nova/", "/privacidade/", "/ajuda/", "/webhooks/", "/static")
+PUBLIC_PREFIXES = ("/convite/", "/senha/nova/", "/privacidade/", "/ajuda/", "/webhooks/", "/static",
+                   "/experimente/")  # fmt: skip
+"""`/experimente/<chave>` (D106): página do chat de demonstração, pública por desenho; só abre
+para agência de demonstração com o canal ligado (404 para qualquer outra, em test_tour_demo)."""
 WEBCHAT_API = "/api/webchat/"
 """API pública do chat do site (D082): sem login nem CSRF de painel por desenho; protegida por
 origem autorizada por canal, sessão no cabeçalho e limites por IP (conferido abaixo)."""

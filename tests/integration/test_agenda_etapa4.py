@@ -296,7 +296,7 @@ async def test_broker_2_declines_reoffers_without_that_slot_and_stops_at_the_lim
     [declined] = await _bookings(world.app, world.tenant)
     assert declined.status == "cancelled" and declined.declined_by == ids["ana"]
     reoffer = _texts_to(world, f"+{GUEST}")[-1]
-    assert reoffer.startswith("O corretor não pode nesse horário. Tenho estes horários")
+    assert reoffer.startswith("O consultor não pode nesse horário. Tenho estes horários")
     state = await _guest_state(world)
     offered = state["offered_slots"]
     assert isinstance(offered, list) and offered and state["booking_id"] is None
@@ -315,7 +315,7 @@ async def test_broker_2_declines_reoffers_without_that_slot_and_stops_at_the_lim
 
     # Segunda recusa passa o limite (1): a equipe combina; cliente e gestora avisados.
     await world.say("2", sender=owner_phone.removeprefix("+"))
-    assert _texts_to(world, f"+{GUEST}")[-1].startswith("O corretor não pode nesse horário. Uma")
+    assert _texts_to(world, f"+{GUEST}")[-1].startswith("O consultor não pode nesse horário. Uma")
     assert "Limite de novas ofertas atingido" in _texts_to(world, owner_phone)[-1]
     assert any(m.to == GESTORA.removeprefix("+") and "recusou 2 horário" in m.body
                for m in world.gateway.templates)  # fmt: skip

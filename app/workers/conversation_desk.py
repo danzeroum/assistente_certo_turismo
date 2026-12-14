@@ -76,16 +76,16 @@ PAGE: Final = 50
 SEND_LOCK_SECONDS: Final = 60
 PROPERTY_RESULTS: Final = 8
 DEFAULT_TAKEOVER_MINUTES: Final = 1440
-NOT_FOUND_HANDOFF: Final = "Passagem não encontrada nesta imobiliária."
-NOT_FOUND_CONVERSATION: Final = "Conversa não encontrada nesta imobiliária."
+NOT_FOUND_HANDOFF: Final = "Passagem não encontrada nesta agência."
+NOT_FOUND_CONVERSATION: Final = "Conversa não encontrada nesta agência."
 MSG_NOT_YOURS_HANDOFF: Final = "Esta passagem está com outra pessoa da equipe."
 MSG_NOT_YOURS_CONVERSATION: Final = "Só quem assumiu a passagem ou o gestor vê esta conversa."
-MSG_NUMBER_OFF: Final = "O número de WhatsApp da imobiliária está desconectado."
+MSG_NUMBER_OFF: Final = "O número de WhatsApp da agência está desconectado."
 MSG_CHANNEL_OFF: Final = "O canal desta conversa está desconectado."
 MSG_RECIPIENT_GONE: Final = "Este contato não recebe mais mensagens."
 MSG_OUTCOME_NOT_YOURS: Final = "Só quem assumiu a passagem ou o gestor marca o desfecho."
 MSG_MANAGER_ONLY: Final = "Só o gestor reatribui uma passagem."
-NOT_FOUND_MEDIA: Final = "Imagem não encontrada nesta imobiliária."
+NOT_FOUND_MEDIA: Final = "Imagem não encontrada nesta agência."
 DEFAULT_MEDIA_RETENTION_DAYS: Final = 90
 
 

@@ -45,7 +45,7 @@ def steps(f: OnboardingFacts, now: datetime) -> list[Step]:
     spec = [
         (
             "Conectar o WhatsApp",
-            "o número que a imobiliária já usa, pelo parceiro oficial",
+            "o número que a agência já usa, pelo parceiro oficial",
             "/painel/canais#whatsapp",
             f.has_number,
         ),
@@ -63,7 +63,7 @@ def steps(f: OnboardingFacts, now: datetime) -> list[Step]:
         ),
         (
             "Conversar com o assistente",
-            f"pelo menos {SIMULATOR_MINIMUM} mensagens no simulador, como um hóspede",
+            f"pelo menos {SIMULATOR_MINIMUM} mensagens no simulador, como um viajante",
             "/painel/simulador",
             f.simulator_turns >= SIMULATOR_MINIMUM,
         ),
@@ -81,7 +81,7 @@ def steps(f: OnboardingFacts, now: datetime) -> list[Step]:
         ),
         (
             "Ativar o atendimento",
-            "a partir daqui o assistente responde aos hóspedes",
+            "a partir daqui o assistente responde aos viajantes",
             "/painel/sombra",
             f.status == ACTIVE,
         ),

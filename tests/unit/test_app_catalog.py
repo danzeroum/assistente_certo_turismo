@@ -31,7 +31,7 @@ def _prop(**overrides: object) -> PropertyData:
 def test_season_price_comes_from_the_rates_or_says_it_depends() -> None:
     assert price_label(_prop(), ALL, 45_000) == "Diárias a partir de R$ 450,00"
     assert price_label(_prop(), ALL, None) is not None
-    assert "corretor" in (price_label(_prop(), ALL, None) or "")
+    assert "consultor" in (price_label(_prop(), ALL, None) or "")
 
 
 def test_annual_and_sale_prices_come_from_the_registry() -> None:

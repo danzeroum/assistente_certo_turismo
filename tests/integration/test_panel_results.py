@@ -53,10 +53,7 @@ async def test_results_and_duty(
     assert "Contatos por dia" not in panel.get("/painel/resultados?periodo=hoje").text
     assert panel.get("/painel/resultados?periodo=xyz").status_code == 200  # volta ao padrão
 
-    assert (
-        "Seguir o horário da imobiliária"
-        in panel.get(f"/painel/membros/{corretor_id}/plantao").text
-    )
+    assert "Seguir o horário da agência" in panel.get(f"/painel/membros/{corretor_id}/plantao").text
     bad = panel.post(f"/painel/membros/{corretor_id}/plantao", {"d0_inicio": "10:00"})
     assert bad.status_code == 400
     ok = panel.post(
