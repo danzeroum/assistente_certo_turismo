@@ -15,12 +15,17 @@ from typing import Any, Final
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, Response
+from sqlalchemy import select
 
 from app.api.health import _check
 from app.core.db import ping_database
 from app.core.redis import ping_redis
+from app.core.rls import tenant_session
+from app.domain.lifecycle import OUT_OF_SERVICE
+from app.models import Tenant
 from app.web.common import WEB_DIR, render
 from app.web.markdown import title_of, to_html
+from app.workers.channels import route_web_tenant, web_channel
 
 router = APIRouter()
 CONTENT: Final = WEB_DIR / "content"
@@ -102,7 +107,7 @@ async def status_page(request: Request) -> Response:
         ("Painel e recebimento de mensagens", "ok"),
         ("Banco de dados", db),
         ("Fila de atendimento", cache_ok),
-        ("Respostas aos hóspedes", worker),
+        ("Respostas aos viajantes", worker),
         ("Lembretes, avisos e sincronizações", scheduler),
     ]
     healthy = all(value == "ok" for _, value in parts)
@@ -112,3 +117,22 @@ async def status_page(request: Request) -> Response:
         {"parts": parts, "healthy": healthy},
         status_code=200 if healthy else 503,
     )
+
+
+@router.get("/experimente/{key}", response_class=HTMLResponse)
+async def try_chat(request: Request, key: str) -> Response:
+    """Página da demonstração de turismo (D106): o chat do site de verdade (webchat.js, API
+    pública, fila, motor e painel), só para agências marcadas como demonstração, com o canal
+    ligado e esta própria origem autorizada. Qualquer outro caso é 404, sem dizer o porquê."""
+    sessions = request.app.state.sessions
+    tenant_id = await route_web_tenant(sessions, key)
+    if tenant_id is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    async with tenant_session(sessions, tenant_id) as session:
+        channel = await web_channel(session, key)
+        tenant = await session.scalar(select(Tenant).where(Tenant.id == tenant_id))
+    if tenant is None or channel is None or not channel.enabled or not tenant.is_demo:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    if tenant.status in OUT_OF_SERVICE:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    return render(request, "public/experimente.html", {"agency": tenant.name, "key": key})

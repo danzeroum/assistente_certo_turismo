@@ -24,8 +24,10 @@ from app.domain.modality import Modality
 from app.importer.convert import Conversion, Mode, convert_catalog
 from app.importer.listing_sample import LISTING_TENANT_NAME, build_listing_sample
 from app.importer.model import BlockData, RateData, WorkbookData
+from app.importer.pilot_kaya import PILOT_TENANT_NAME, build_pilot_catalog
 from app.importer.sample import DEMO_TENANT_NAME, build_sample
 from app.importer.service import approve_snapshot, prepare_import, save_draft
+from app.importer.tour_sample import TOUR_TENANT_NAME, build_tour_sample
 from app.importer.workbook import build_workbook
 from app.models import (
     AppUser,
@@ -40,6 +42,7 @@ from app.models import (
 from app.models.enums import MemberRole, TenantStatus
 from app.onboarding import SLUG_CHANNEL, create_tenant, slugify
 from app.workers.channel import seal_token
+from app.workers.channels import save_web, web_status
 
 DEMO_GESTOR_EMAIL = "gestor-demo@rentaldesk.invalid"
 """Domínio reservado (.invalid): ninguém recebe e-mail; o operador entra como suporte."""
@@ -148,6 +151,79 @@ async def seed_listing_demo(
         )
     await set_demo_profile(app, tenant_id)
     return DemoResult(tenant_id, slug, created, version, phone_connected=False)
+
+
+TOUR_GESTOR_EMAIL = "gestor-demo-turismo@rentaldesk.invalid"
+PILOT_GESTOR_EMAIL = "gestor-piloto-kaya@rentaldesk.invalid"
+TOUR_MODALITIES_DEMO = [Modality.PASSEIO.value]
+TOUR_PROFILE: Final = {
+    "business_hours": "Todos os dias, das 8h às 18h",
+    "service_region": "Litoral Norte de São Paulo e Paraty",
+}
+"""Perfil da agência fictícia (D106): sem endereço, telefone nem CADASTUR inventados."""
+PILOT_PROFILE: Final = {"service_region": "Bertioga e Serra do Mar"}
+"""Piloto (D107): só o que consta nos textos da agência (passeios em Bertioga)."""
+
+
+@dataclass(frozen=True)
+class TourDemo:
+    name: str
+    gestor_email: str
+    catalog: WorkbookData
+    profile: dict[str, str]
+    file_name: str
+
+
+TOUR_DEMOS: Final = (
+    TourDemo(TOUR_TENANT_NAME, TOUR_GESTOR_EMAIL, build_tour_sample(), TOUR_PROFILE,
+             "demo-litoral-trilhas.xlsx"),
+    TourDemo(PILOT_TENANT_NAME, PILOT_GESTOR_EMAIL, build_pilot_catalog(), PILOT_PROFILE,
+             "piloto-kaya.xlsx"),
+)  # fmt: skip
+
+
+@dataclass(frozen=True)
+class TourDemoResult:
+    demo: DemoResult
+    name: str
+    web_key: str | None
+    """Chave pública do chat do site (página de demonstração `/experimente/<chave>`)."""
+
+
+async def seed_tour_demo(
+    ops: async_sessionmaker[AsyncSession],
+    app: async_sessionmaker[AsyncSession],
+    demo: TourDemo,
+    *,
+    now: datetime,
+    public_base_url: str,
+) -> TourDemoResult:
+    """Agência de turismo de demonstração (D106/D107): só passeios, catálogo aprovado, ativa e
+    com o chat do site ligado para a própria página de demonstração."""
+    slug = slugify(demo.name)
+    tenant_id, created = await existing_tenant(app, slug), False
+    if tenant_id is None:
+        new = await create_tenant(
+            ops, app, name=demo.name, gestor_email=demo.gestor_email,
+            gestor_name="Gestor da demonstração", is_demo=True,
+        )  # fmt: skip
+        tenant_id, slug, created = new.tenant_id, new.slug, True
+    version = await load_catalog(
+        app, tenant_id, demo.gestor_email, demo.catalog, now=now, file_name=demo.file_name
+    )
+    async with tenant_session(app, tenant_id) as session:
+        await session.execute(
+            update(Tenant).where(Tenant.id == tenant_id).values(
+                modalities=TOUR_MODALITIES_DEMO, institutional_profile=demo.profile
+            )
+        )  # fmt: skip
+        await save_web(
+            session, tenant_id, enabled=True, origins_raw=public_base_url, allow_local=True,
+            user_id=None,
+        )  # fmt: skip
+        key = (await web_status(session)).key
+    result = DemoResult(tenant_id, slug, created, version, phone_connected=False)
+    return TourDemoResult(result, demo.name, key)
 
 
 async def load_catalog(
