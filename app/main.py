@@ -46,9 +46,9 @@ from app.workers.engine import ConversationEngine
 from app.workers.handoffs import HandoffService
 from app.workers.live_simulator import LiveSimulator
 from app.workers.queue import WorkQueue
-from app.workers.sales_demo_chat import SalesDemoChat
 from app.workers.sheets import SheetSyncService
 from app.workers.simulator import Simulator
+from app.workers.test_drive import TestDriveService
 from app.workers.visits import VisitService
 
 log = get_logger(__name__)
@@ -99,8 +99,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             visits=app.state.visits,
         )
         app.state.live_simulator = LiveSimulator(sessions=app.state.sessions, queue=app.state.queue)
-        app.state.sales_demo = SalesDemoChat(
-            sessions=app.state.sessions, redis=app.state.redis, queue=app.state.queue
+        app.state.test_drive = TestDriveService(
+            sessions=app.state.sessions,
+            redis=app.state.redis,
+            queue=app.state.queue,
+            storage=build_media_storage(settings),
         )
         app.state.link_checker = build_link_checker(settings)
         app.state.calendars = CalendarService(

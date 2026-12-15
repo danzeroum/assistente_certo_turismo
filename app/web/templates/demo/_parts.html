@@ -1,38 +1,41 @@
 {% macro guest(view, oob) %}
-<div id="msgs-hospede" class="mensagens"{% if oob %} hx-swap-oob="true"{% endif %} data-total="{{ view.chat | length }}{{ 't' if view.typing }}">
-  {% if not view.chat %}
-  <p class="sistema">Escreva como um hóspede escreveria ou toque numa sugestão.</p>
+<div id="msgs-viajante" class="mensagens"{% if oob %} hx-swap-oob="true"{% endif %} data-total="{{ view.messages | length }}{{ 't' if view.typing }}">
+  {% if not view.messages %}
+  <p class="sistema">Escreva como um viajante escreveria ou toque numa sugestão. Os passeios, os valores e as datas vêm do catálogo da agência.</p>
   {% endif %}
-  {% for e in view.chat %}
-  <div class="balao {{ 'meu' if e.inbound else 'dele' }}"><p>{{ e.text | whatsapp }}</p><time>{{ e.at | local("%H:%M") }}</time></div>
+  {% for m in view.messages %}
+  <div class="balao {{ 'meu' if m.inbound else 'dele' }}"><p>{{ m.text | whatsapp }}</p><time>{{ m.time }}</time></div>
   {% endfor %}
   {% if view.typing %}<p class="digitando" role="status">digitando…</p>{% endif %}
-  {% if view.assumed %}<p class="sistema">Um corretor assumiu: o assistente fica em silêncio nesta conversa por 24 h.
-    Na vida real o corretor continua pelo app WhatsApp Business. Para testar de novo, toque em Recomeçar.</p>{% endif %}
 </div>
 {% endmacro %}
 
-{% macro broker(view, oob) %}
-<div id="msgs-corretor" class="mensagens"{% if oob %} hx-swap-oob="true"{% endif %} data-total="{{ view.broker | length }}">
-  {% if not view.broker %}
-  <p class="sistema">Nenhum aviso ainda. Peça uma opção e diga qual quer (ex.: "quero a primeira") ou peça para falar com uma pessoa.</p>
+{% macro notice(view, oob) %}
+<div id="demo-aviso"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if view.closed %}<p class="erro" role="alert">{{ view.closed }}</p>
+  {% elif view.quota_notice %}<p class="sistema" role="status">{{ view.quota_notice }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro brain(view, oob) %}
+<div id="anotacoes-conteudo" class="mensagens"{% if oob %} hx-swap-oob="true"{% endif %} data-total="{{ view.messages | length }}">
+  <dl class="fatos">
+    {% for f in view.facts %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
+  </dl>
+  {% if view.decision %}
+  <h3>Última decisão</h3>
+  <p><strong>{{ view.decision.action }}</strong></p>
+  <p>{{ view.decision.explanation }}</p>
+  {% for n in view.decision.notes %}<p class="sistema">{{ n }}</p>{% endfor %}
+  {% else %}
+  <p class="sistema">Mande uma mensagem: aqui aparece o que o assistente entendeu e decidiu. Valores, datas e passeios vêm só do catálogo, nunca da IA.</p>
   {% endif %}
-  {% for e in view.broker %}
-  <div class="balao {{ 'meu' if e.inbound else 'dele' }}">
-    {% if e.template %}<span class="rotulo">mensagem automática (template aprovado)</span>{% endif %}
-    <p>{{ e.text | whatsapp }}</p><time>{{ e.at | local("%H:%M") }}</time></div>
+  {% for h in view.handoffs %}
+  <h3>Passagem ao consultor</h3>
+  <p><strong>{{ h.reason }}</strong> · {{ h.when }} · {{ h.status_label }}</p>
+  <p>{{ h.summary }}</p>
+  <p class="sistema">Passagem de teste: fica no painel da agência, sem aviso pelo WhatsApp, e é apagada quando este link termina.</p>
   {% endfor %}
-</div>
-{% endmacro %}
-
-{% macro action(agency, view, csrf, oob) %}
-<div id="acao-corretor" class="acao-corretor"{% if oob %} hx-swap-oob="true"{% endif %}>
-  {% if view.can_assume %}
-  <form method="post" action="/demo/{{ agency.pnid }}/assumir" hx-post="/demo/{{ agency.pnid }}/assumir" hx-swap="none">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button>Responder 1 (assumir a conversa)</button>
-  </form>
-  {% endif %}
 </div>
 {% endmacro %}
 

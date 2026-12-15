@@ -310,21 +310,21 @@ class LiveSimulator:
             slots = (conversation.state_json or {}).get("slots") or {}
             state.facts = sim.slot_facts(slots, info.modalities)
             state.required = sim.required_labels(slots)
-            state.messages = await self._messages(session, conversation.id)
+            state.messages = await self.read_messages(session, conversation.id)
             state.intent = await self._intent(session, conversation.id)
-            events = await self._events(session, conversation.id)
-            state.decision = _decision(events)
+            events = await self.read_events(session, conversation.id)
+            state.decision = decision_view(events)
             state.facts = sim.with_refused_modality(state.facts, _last_decision(events))
             state.facts += sim.focus_facts(conversation.state_json or {})
             state.timeline = [
                 _timeline_entry(e) for e in events if e.event_type not in TIMELINE_SKIP
             ]
             state.search = await self._search(session, conversation.id)
-            state.handoffs = await self._handoffs(session, conversation.id)
+            state.handoffs = await self.read_handoffs(session, conversation.id)
         return state
 
     @staticmethod
-    async def _messages(session: AsyncSession, conversation_id: uuid.UUID) -> list[ChatMessage]:
+    async def read_messages(session: AsyncSession, conversation_id: uuid.UUID) -> list[ChatMessage]:
         rows = await session.scalars(
             select(Message)
             .where(Message.conversation_id == conversation_id)
@@ -354,7 +354,7 @@ class LiveSimulator:
         return sim.INTENT_LABELS.get(str(payload.get("intent")), str(payload.get("intent")))
 
     @staticmethod
-    async def _events(session: AsyncSession, conversation_id: uuid.UUID) -> list[AuditLog]:
+    async def read_events(session: AsyncSession, conversation_id: uuid.UUID) -> list[AuditLog]:
         rows = await session.scalars(
             select(AuditLog)
             .where(AuditLog.conversation_id == conversation_id)
@@ -388,7 +388,7 @@ class LiveSimulator:
         return SearchView(_when(found.created_at), sim.search_criteria(query), cards)
 
     @staticmethod
-    async def _handoffs(session: AsyncSession, conversation_id: uuid.UUID) -> list[HandoffView]:
+    async def read_handoffs(session: AsyncSession, conversation_id: uuid.UUID) -> list[HandoffView]:
         rows = await session.scalars(
             select(Handoff)
             .where(Handoff.conversation_id == conversation_id)
@@ -431,7 +431,7 @@ def _last_decision(events: list[AuditLog]) -> dict[str, Any]:
     return dict((last.payload or {}).get("decision") or {}) if last else {}
 
 
-def _decision(events: list[AuditLog]) -> DecisionView | None:
+def decision_view(events: list[AuditLog]) -> DecisionView | None:
     last = next((e for e in reversed(events) if e.event_type == "response_sent"), None)
     if last is None:
         return None

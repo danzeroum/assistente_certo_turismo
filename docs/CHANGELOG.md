@@ -5,6 +5,19 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Adicionado (D112)
+- Test-drive de agência: o operador cria em `/operador/demo` um link para qualquer agência de
+  passeios, com validade, limite de mensagens e modo Cliente ou Apresentação; cada visitante
+  conversa no seu próprio telefone fictício, e revogar ou vencer apaga só as conversas daquele
+  link. Essas conversas não disparam push no celular da equipe.
+
+### Alterado (D112)
+- `seed-demo` cria só a Agência Demo Litoral & Trilhas e a Kaya Ecoturismo (piloto); o número
+  de teste da Meta liga na Litoral.
+
+### Removido (D112)
+- Kit de vendas das imobiliárias (Maré Alta, Pousada Recanto da Enseada) e seus links.
+
 ### Corrigido (D111)
 - O chat da página `/experimente` não recebia as respostas (403 "site não autorizado" na busca
   de mensagens, que o navegador faz sem o cabeçalho `Origin`).

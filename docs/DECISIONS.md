@@ -3216,3 +3216,58 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
   - Usar o cabeçalho `Host` como origem: vem do cliente; o `Referer` conferido contra a lista
     dá a mesma garantia sem confiar no `Host`.
   - Mandar `Origin` à mão no `webchat.js`: o navegador não deixa definir esse cabeçalho.
+
+## D112 · `seed-demo` só de turismo e test-drive de agência no lugar do kit de vendas
+
+- **Contexto:** o `seed-demo` ainda criava as imobiliárias do produto de origem (Riviera, Maré
+  Alta, Pousada Recanto da Enseada) e o kit `/demo` só falava com elas, por números `demo-…`
+  de WhatsApp. Com uma conta de WhatsApp por agência (`channel_for`, implantação e saúde leem
+  `WhatsAppAccount ... limit(1)`), um número `demo-<slug>` na Kaya conflitaria com o número
+  oficial dela. O operador quer mandar a um prospect (ou à própria Kaya) um link de 3–4 dias
+  para conversar com o assistente da agência, com o catálogo e o motor reais.
+- **Escolha:**
+  - `seed-demo` cria só a **Agência Demo Litoral & Trilhas** e a **Kaya Ecoturismo
+    (piloto)**. Com `DEMO_PHONE_NUMBER_ID` e `DEMO_WHATSAPP_TOKEN`, o número de teste da Meta
+    é ligado à Litoral (nunca à Kaya). `seed_demo`/`seed_listing_demo` ficam só como dados de
+    teste.
+  - **Test-drive** (`/operador/demo` → `/demo/entrar/<token>` → `/demo`): o operador escolhe
+    qualquer agência de passeios ativa e com planilha aprovada (a Litoral por padrão), a
+    validade (4 h, 3 ou 7 dias), o limite de mensagens (padrão 200, de 10 a 2000) e o modo:
+    **Cliente** (conversa limpa, sugestões, recomeçar) ou **Apresentação** (conversa + painel
+    "O que o assistente anotou": pedido, decisão e passagens).
+  - **Sem canal novo:** cada visitante (cookie `rd_demo`) ganha um telefone fictício próprio
+    na faixa reservada `+55009999909xxxx` (dentro da faixa do simulador, `5500999990`), e a
+    mensagem entra por `ingest_for_tenant` → fila → worker → motor. A resposta é gravada como
+    simulada (nada vai para a Meta) e a passagem não avisa ninguém por WhatsApp; fica no
+    painel. O canal oficial (WhatsApp/Telegram) da agência não muda.
+  - **Cota do link**, compartilhada por todos os visitantes: um `UPDATE demo_link SET
+    messages_used = messages_used + 1 WHERE ... messages_used < max_messages RETURNING`
+    atômico. A partir de 80% a tela avisa quanto resta.
+  - **Expurgo escopado ao link:** `demo_visitor` guarda o telefone fictício de cada visitante.
+    Revogar apaga na hora os contatos desses telefones (conversas, mensagens, buscas e
+    passagens em cascata, e as imagens do disco) e grava `test_drive_purged` no `audit_log`;
+    link vencido é apagado pelo scheduler (`expurgo_test_drive`, a cada 5 min). Outro link da
+    mesma agência, as conversas reais, as métricas agregadas e o `audit_log` ficam. A limpeza
+    diária das agências `is_demo` pula a faixa do test-drive (senão um test-drive de 3 dias na
+    Kaya sumiria à noite).
+  - **RLS:** `demo_link` e `demo_visitor` ganham `tenant_id` e RLS **forçado**. `demo_link`
+    tem leitura global (o visitante chega só com o token, guardado em hash, como em
+    `tenant_route`), criação e alteração pelo operador ou sob o tenant do link e nenhum
+    `DELETE` para a aplicação; `demo_visitor` é isolada por tenant (o operador também lê).
+    O estado da agência (suspensa/arquivada fecha o link) é lido sob o RLS dela.
+  - **Migração 0027:** links antigos do kit (sem agência) ganham os padrões e vencem na hora,
+    já marcados como expurgados, antes do `NOT NULL`. Nada é apagado.
+- **Alternativas descartadas:**
+  - Canal `demo-<slug>` de WhatsApp por agência: conflita com a conta oficial (uma por
+    agência) e exigiria mexer em roteamento, implantação e saúde.
+  - Um telefone por link: visitantes do mesmo link veriam a conversa um do outro.
+  - Expurgo noturno de tudo o que é demo: apagaria test-drives em andamento e conversas
+    reais de quem fechar contrato.
+  - **Sem push no celular** (decisão do produto, 15/12): nova mensagem e nova passagem de uma
+    conversa de test-drive não viram push do app (`PushDispatcher` confere o telefone da
+    conversa), para alerta de teste nunca se misturar com viajante real numa agência já em
+    produção. A conversa segue visível no painel (tempo real) e no modo Apresentação. A faixa
+    de telefones fictícios dos testes automatizados (`+5500999990` + 5 dígitos) vai só até
+    `89999`, para não cair na faixa do test-drive.
+- **Em aberto:** as conversas de test-drive entram nos números do painel (Resultados) até o
+  expurgo do link.

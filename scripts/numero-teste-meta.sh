@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Liga o número de teste da Meta (Cloud API) à "Imobiliária Demo Riviera".
+# Liga o número de teste da Meta (Cloud API) à "Agência Demo Litoral & Trilhas" (nunca à Kaya).
 # Guia: docs/numero-teste-meta.md
 #
 # Rode na raiz do repositório, no servidor já instalado:
@@ -53,7 +53,7 @@ chmod 600 .env
 compose up -d --wait --force-recreate app worker scheduler > /dev/null
 info "serviços reiniciados com a configuração nova"
 
-step "3/4 Conectando o número ${PNID} à Imobiliária Demo Riviera"
+step "3/4 Conectando o número ${PNID} à Agência Demo Litoral & Trilhas"
 if [[ ${#SUDO[@]} -gt 0 ]]; then
   sudo --preserve-env=DEMO_WHATSAPP_TOKEN docker compose --project-directory . -f deploy/docker-compose.yml \
     --env-file .env exec -T -e DEMO_WHATSAPP_TOKEN scheduler python -m app.cli seed-demo --phone-number-id "${PNID}"
@@ -79,6 +79,6 @@ info "Token de verificação:  ${VERIFY}"
 info "Clique em 'Verificar e salvar' e assine o campo 'messages'."
 info ""
 info "Depois, mande do seu WhatsApp para o número de teste: Casa para 8 pessoas de 28/12 a 02/01"
-info "e veja a conversa no painel (Operador → Entrar como suporte → Demo Riviera)."
-info "Se a Meta ainda bloquear os envios (erro 130497), ponha a Demo Riviera em modo sombra"
+info "e veja a conversa no painel (Operador → Entrar como suporte → Agência Demo Litoral & Trilhas)."
+info "Se a Meta ainda bloquear os envios (erro 130497), ponha a Agência Demo Litoral & Trilhas em modo sombra"
 info "(Situação → voltar ao modo sombra): as respostas aparecem em 'Situação' sem enviar."

@@ -10,7 +10,7 @@
     <a href="/operador"{% if atual == "saude" %} aria-current="page"{% endif %}>Saúde</a>
     <a href="/operador/rastreio"{% if atual == "rastreio" %} aria-current="page"{% endif %}>Rastreio</a>
     <a href="/operador/simulador"{% if atual == "demo" %} aria-current="page"{% endif %}>Demonstração ao Vivo</a>
-    <a href="/operador/demo"{% if atual == "links" %} aria-current="page"{% endif %}>Links de demo</a>
+    <a href="/operador/demo"{% if atual == "links" %} aria-current="page"{% endif %}>Links de test-drive</a>
   </nav>
   <form class="busca-operador" method="post" action="/operador/rastreio" role="search">
     <input type="hidden" name="csrf" value="{{ csrf }}">

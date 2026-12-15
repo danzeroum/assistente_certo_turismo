@@ -49,12 +49,12 @@ reset-totp: ## Apaga o autenticador de quem perdeu o celular (EMAIL=...)
 	@test -n "$(EMAIL)" || { echo "use: make reset-totp EMAIL=pessoa@exemplo.com" >&2; exit 2; }
 	$(COMPOSE) exec -T app python -m app.cli reset-totp --email "$(EMAIL)"
 
-seed-demo: ## Cria/renova a Imobiliária Demo Riviera (RF25); PNID=<número de teste> e DEMO_WHATSAPP_TOKEN no shell
+seed-demo: ## Cria/renova as agências de turismo de demonstração (Litoral & Trilhas e Kaya); PNID=<número de teste, vai para a Litoral> e DEMO_WHATSAPP_TOKEN no shell
 	$(COMPOSE) exec -T -e DEMO_WHATSAPP_TOKEN scheduler python -m app.cli seed-demo $(if $(PNID),--phone-number-id "$(PNID)")
 
-demo-link: ## Cria um link do kit de demonstração (LABEL="visita à Imobiliária X")
-	@test -n "$(LABEL)" || { echo 'use: make demo-link LABEL="visita à Imobiliária X"' >&2; exit 2; }
-	$(COMPOSE) exec -T app python -m app.cli create-demo-link --label "$(LABEL)"
+demo-link: ## Cria um link de test-drive (LABEL="test-drive da Agência X" [SLUG=...])
+	@test -n "$(LABEL)" || { echo 'use: make demo-link LABEL="test-drive da Agência X" [SLUG=kaya-ecoturismo-piloto]' >&2; exit 2; }
+	$(COMPOSE) exec -T app python -m app.cli create-demo-link --label "$(LABEL)" $(if $(SLUG),--slug "$(SLUG)")
 
 template: ## Gera a planilha modelo (planilha-modelo.xlsx) e o exemplo Demo Riviera
 	$(UV) python -m app.importer template --out planilha-modelo.xlsx

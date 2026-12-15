@@ -1,11 +1,14 @@
 {% extends "operator/_layout.html" %}
 {% set atual = "links" %}
-{% block title %}Links da demonstração{% endblock %}
+{% block title %}Links de test-drive{% endblock %}
 {% block content %}
-<header class="cabecalho"><div><h1>Links da demonstração para vendas</h1>
-<p class="dica">Quem tem o link conversa com a Agência Maré Alta e a Pousada Recanto da Enseada (fictícias),
-  sem login e sem WhatsApp. Visitas duram 4 horas; revogar encerra as visitas abertas na hora.
-  Conversas da demonstração são apagadas todo dia.</p></div></header>
+<header class="cabecalho"><div><h1>Links de test-drive</h1>
+<p class="dica">Quem tem o link conversa com o assistente da agência escolhida, com o catálogo real dela,
+  sem login e sem WhatsApp. Cada pessoa que abre o link tem a própria conversa. Nenhuma mensagem sai para o
+  WhatsApp e nenhuma reserva é feita. Quando o link vence ou é revogado, as conversas de teste e as passagens
+  que elas geraram são apagadas. Conversas reais da agência não são tocadas.</p></div></header>
+{% if error %}<p class="aviso erro" role="alert">{{ error }}</p>{% endif %}
+{% if notice %}<p class="aviso ok" role="status">{{ notice }}</p>{% endif %}
 {% if new_link %}
 <section class="cartao" role="status">
   <h2>Link criado</h2>
@@ -16,34 +19,52 @@
 {% endif %}
 <form method="post" action="/operador/demo" class="cartao">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Agência
+    <select name="tenant_id" required>
+      {% for a in agencies %}<option value="{{ a.id }}"{% if loop.first %} selected{% endif %}>{{ a.name }}{% if a.is_demo %} (demonstração){% endif %}</option>{% endfor %}
+    </select></label>
+  {% if not agencies %}<p class="aviso erro">Nenhuma agência de passeios ativa com planilha aprovada. Rode <code>make seed-demo</code> ou conclua a implantação de uma agência.</p>{% endif %}
   <label>Para quem é o link
-    <input name="label" maxlength="120" required placeholder="ex.: visita à Agência Exemplo, 25/11"></label>
+    <input name="label" maxlength="120" required placeholder="ex.: test-drive da Agência Exemplo, 15/12"></label>
   <p class="dica">Só um rótulo para você reconhecer o link. Não escreva telefone nem e-mail.</p>
-  <button>Criar link</button>
+  <label>Validade
+    <select name="validity">
+      {% for key, item in validity.items() %}<option value="{{ key }}"{% if key == default_validity %} selected{% endif %}>{{ item[1] }}</option>{% endfor %}
+    </select></label>
+  <label>Limite de mensagens (somando todas as pessoas do link)
+    <input name="max_messages" type="number" min="{{ min_max }}" max="{{ max_max }}" value="{{ default_max }}" required></label>
+  <p class="dica">Protege a cota da IA. A partir de 80% a conversa mostra quantas mensagens restam.</p>
+  <fieldset><legend>Modo de exibição</legend>
+    {% for key, label in modes.items() %}
+    <label><input type="radio" name="mode" value="{{ key }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+  </fieldset>
+  <button{% if not agencies %} disabled{% endif %}>Criar link</button>
 </form>
 <section class="cartao">
 <h2>Links criados</h2>
 <div class="tabela"><table class="responsiva">
-  <thead><tr><th>Rótulo</th><th>Criado</th><th>Último uso</th><th>Visitas</th><th>Situação</th><th><span class="oculto">Ações</span></th></tr></thead>
+  <thead><tr><th>Rótulo</th><th>Agência</th><th>Vence</th><th>Mensagens</th><th>Visitas</th><th>Situação</th><th><span class="oculto">Ações</span></th></tr></thead>
   <tbody>
-  {% for link in links %}
+  {% for row in links %}{% set link = row.link %}
   <tr>
-    <td data-rotulo="Rótulo"><span>{{ link.label }}</span></td>
-    <td data-rotulo="Criado">{{ fmt(link.created_at, "%d/%m %H:%M") }}</td>
-    <td data-rotulo="Último uso">{{ fmt(link.last_used_at, "%d/%m %H:%M") }}</td>
+    <td data-rotulo="Rótulo"><span>{{ link.label }}</span><br><small>{{ "Apresentação" if link.mode == "apresentacao" else "Cliente" }}</small></td>
+    <td data-rotulo="Agência">{{ row.agency }}</td>
+    <td data-rotulo="Vence">{{ fmt(link.expires_at, "%d/%m %H:%M") }}</td>
+    <td data-rotulo="Mensagens">{{ link.messages_used }} de {{ link.max_messages }}</td>
     <td data-rotulo="Visitas">{{ link.visits }}</td>
-    <td data-rotulo="Situação">{% if link.revoked_at %}<span class="selo sem-ponto">Revogado em {{ fmt(link.revoked_at, "%d/%m %H:%M") }}</span>{% else %}<span class="selo ok">Ativo</span>{% endif %}</td>
-    <td data-rotulo="">{% if not link.revoked_at %}
+    <td data-rotulo="Situação">{% if row.status == "ativo" %}<span class="selo ok">Ativo</span>{% else %}<span class="selo sem-ponto">{{ row.status | capitalize }}{% if link.purged_at %} · conversas apagadas{% endif %}</span>{% endif %}</td>
+    <td data-rotulo="">{% if not link.revoked_at and row.status != "vencido" %}
       <form method="post" action="/operador/demo/{{ link.id }}/revogar"
             data-confirmar="Revogar o link “{{ link.label }}”?"
-            data-confirmar-detalhe="As visitas abertas com este link terminam na hora."
+            data-confirmar-detalhe="O link deixa de abrir na hora e as conversas de teste dele são apagadas."
             data-confirmar-botao="Revogar">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="terciario">Revogar…<span class="oculto"> {{ link.label }}</span></button>
       </form>{% endif %}</td>
   </tr>
   {% else %}
-  <tr><td colspan="6">Nenhum link criado.</td></tr>
+  <tr><td colspan="7">Nenhum link criado.</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

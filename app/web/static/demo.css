@@ -74,3 +74,8 @@ button.link { background: none; border: 0; color: var(--suave); text-decoration:
   .sugestoes::-webkit-scrollbar { display: none; }
   .demo-nav { padding: 0 .5rem; font-size: .9rem; }
 }
+.celular.anotacoes .fundo-conversa { background: #fff; }
+.fatos { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; margin: 0 0 1rem; }
+.fatos dt { font-weight: 600; }
+.fatos dd { margin: 0; }
+.anotacoes h3 { font-size: 1rem; margin: 1rem 0 .25rem; }

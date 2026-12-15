@@ -1,8 +1,8 @@
 {% extends "demo/_layout.html" %}
-{% block title %}Link inválido{% endblock %}
+{% block title %}Link encerrado{% endblock %}
 {% block content %}
 <main class="demo-cartao">
-  <h1>Este link não abre mais</h1>
-  <p>O link da demonstração expirou ou foi revogado. Peça um novo a quem enviou.</p>
+  <h1>Este link de teste não abre mais</h1>
+  <p>{{ message or "O link venceu ou foi encerrado. Peça um novo à equipe do Assistente Certo." }}</p>
 </main>
 {% endblock %}

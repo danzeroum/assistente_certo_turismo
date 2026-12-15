@@ -40,7 +40,9 @@ BEGIN
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
     JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
-   WHERE c.relkind = 'r' AND c.relname <> 'tenant_route'
+   -- `tenant_route` e `demo_link` têm leitura global de propósito (D011, D112): o webhook e o
+   -- visitante do test-drive chegam antes de haver imobiliária; a escrita é escopada.
+   WHERE c.relkind = 'r' AND c.relname NOT IN ('tenant_route', 'demo_link')
      AND has_table_privilege(c.oid, 'SELECT');
 
   -- 1. Sem contexto: nada aparece (o banco falha fechado).

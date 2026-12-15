@@ -7,17 +7,16 @@ from __future__ import annotations
 
 import html
 import re
-import uuid
 from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import select
 
 from app.core.config import Settings
-from app.core.rls import global_session, tenant_session
-from app.models import AppUser, Block
+from app.core.rls import tenant_session
+from app.models import Block
 from app.models.enums import BlockSource
-from tests.integration.panel_client import PanelClient, panel_client, user_with_password
+from tests.integration.panel_client import PanelClient, panel_client
 from tests.integration.test_panel_manager import Sessions, Team, _approve_sample, team  # noqa: F401
 
 pytestmark = pytest.mark.integration
@@ -75,21 +74,6 @@ async def test_pause_asks_but_resume_does_not(panel: PanelClient, team: Team) ->
     assert forms["/painel/pausa"] == "Pausar o atendimento de Imobiliária Sol?"
     assert panel.post("/painel/pausa", {"action": "pausar"}).status_code == 303
     assert "/painel/pausa" not in _confirm_forms(panel.get("/painel").text)  # retomar: 1 clique
-
-
-async def test_revoke_demo_link_asks_naming_the_link(
-    panel: PanelClient, app_sessions: Sessions
-) -> None:
-    user_id, email, password_hash = user_with_password("op")
-    async with global_session(app_sessions) as session:
-        session.add(AppUser(id=user_id, email=email, display_name="Op", is_operator=True,
-                            password_hash=password_hash))  # fmt: skip
-    panel.login(email)
-    label = f"visita {uuid.uuid4().hex[:6]}"
-    panel.post("/operador/demo", {"label": label})
-    link = next(i for i in panel.run(panel.app.state.sales_demo.links) if i.label == label)
-    forms = _confirm_forms(panel.get("/operador/demo").text)
-    assert forms[f"/operador/demo/{link.id}/revogar"] == f"Revogar o link “{label}”?"
 
 
 async def test_channels_shows_each_notice_once(panel: PanelClient, team: Team) -> None:
