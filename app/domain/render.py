@@ -1366,6 +1366,55 @@ def render_tour_card(offer: TourOffer) -> str:
     ).strip()  # fmt: skip
 
 
+_TOUR_DETAIL = _env.from_string(
+    """*{{ p.title }}* ({{ p.code }})
+{% if details %}
+{{ details }}
+{% endif %}
+{% if p.duration %}
+Duração: {{ p.duration }}
+{% endif %}
+{% if p.highlights %}
+Destaques: {{ p.highlights }}
+{% endif %}
+{% if p.meeting_point %}
+Ponto de encontro: {{ p.meeting_point }}
+{% endif %}
+{% if price %}
+Valor: {{ price }}
+{% endif %}
+{% if p.includes %}
+Inclui: {{ p.includes }}
+{% endif %}
+{% if p.requirements %}
+Requisitos: {{ p.requirements }}
+{% endif %}
+{% if p.children_info %}
+Crianças: {{ p.children_info }}
+{% endif %}
+{% if p.photos_url %}
+Fotos: {{ p.photos_url }}
+{% endif %}
+{{ conditions }}"""
+)
+
+
+def render_tour_detail(prop: PropertyData, *, prices: bool) -> str:
+    """Ficha completa de um passeio escolhido no menu, sem data (PR 4): o valor por pessoa do
+    cadastro (se a agência mostra) e nunca o total do grupo, que pede data e pessoas."""
+    cents = prop.price_per_person_cents
+    price = unit_price_text(cents) if prices and cents is not None else None
+    return _TOUR_DETAIL.render(
+        p=prop, details=_tour_details(prop), price=price, conditions=TOUR_CONDITIONS
+    ).strip()
+
+
+def render_tour_quote(offer: TourOffer, tour_date: date) -> str:
+    """Ficha de um passeio escolhido no menu com data e pessoas (PR 4): sem o "1)" das listas
+    (os números da tela são as ações), com o total calculado pelo código e o aviso legal."""
+    return "\n\n".join([f"Para {br_date(tour_date)}:", render_tour_card(offer), TOUR_LEGAL_NOTICE])
+
+
 def render_tours(outcome: TourOutcome, tour_date: date | None) -> str:
     """Fichas numeradas de passeio (o viajante pode dizer "o segundo") + aviso legal, sempre.
     Valores, data e códigos só daqui: o LLM nunca os escreve (D106)."""

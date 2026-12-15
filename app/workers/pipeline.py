@@ -125,6 +125,7 @@ async def build_turn_context(
         # Test-drive (PR 4): a passagem é simulada, então não vira acompanhamento depois.
         handoff_open=not test_drive and await _has_open_handoff(session, conversation_id),
         test_drive=test_drive,
+        now=now,
         returns_here=returns_here(await _contact_channel(session, conversation_id)),
         callback_known=await _callback_known(session, conversation_id),
     )

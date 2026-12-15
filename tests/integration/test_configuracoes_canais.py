@@ -261,6 +261,23 @@ async def test_menu_tab_saves_only_the_menu(
     assert off.menu_config["unit_price"] is False
 
 
+async def test_menu_tab_of_a_tour_agency_shows_the_fixed_tour_menu(
+    panel: PanelClient, team: Team
+) -> None:
+    """PR 4: agência só de passeios vê o menu da navegação híbrida (fixo), não a tabela do
+    cardápio de imóveis; o valor por pessoa continua configurável. Volta à temporada no fim
+    (trava da 0026 nos testes de migração)."""
+    panel.login(team.gestor_email)
+    hours = {"d0_inicio": "09:00", "d0_fim": "18:00"}
+    panel.post("/painel/configuracoes/horario", {**hours, "modalidades": "passeio"})
+    try:
+        page = panel.get("/painel/configuracoes/menu").text
+        assert "<li>Ver todos os passeios</li>" in page and 'name="menu_opcoes"' not in page
+        assert "<li>Falar com um consultor</li>" in page and 'name="valor_por_pessoa"' in page
+    finally:
+        panel.post("/painel/configuracoes/horario", {**hours, "modalidades": "temporada"})
+
+
 async def test_team_page_of_a_tour_agency_says_consultor(panel: PanelClient, team: Team) -> None:
     """D117: agência só de passeios vê "Consultor" como papel na equipe e no convite; o valor
     gravado continua `corretor` (contrato do app e do banco). Volta à temporada no fim: os

@@ -18,7 +18,7 @@ from typing import Any, Final
 
 from app.adapters.llm import LLMClient, LLMUnavailableError, loads_object
 from app.core.logging import get_logger
-from app.domain import callback, notices, render, season, tour_groups, visit_chat
+from app.domain import callback, notices, render, season, tour_groups, tour_menu, visit_chat
 from app.domain.budget import (
     asks_condition,
     completes_thousands,
@@ -94,6 +94,9 @@ from app.domain.prompts import (
 from app.domain.search import Attribute, Offer, SearchOutcome, SearchQuery, search
 from app.domain.state import (
     ConversationState,
+    ExpectedInput,
+    OfferedOption,
+    OptionKind,
     cite_from_catalog,
     focus,
     merge_extraction,
@@ -103,6 +106,7 @@ from app.domain.state import (
     with_focus,
 )
 from app.domain.tour_groups import GroupKind, GroupRequest, GroupStep
+from app.domain.tour_menu import Act, Chip, Menu
 from app.domain.tour_policies import answer_policy, policy_in_text
 from app.domain.tour_price import unit_price_enabled
 from app.domain.tour_refine import Refinement, excluded_by_name, refine, refinement_in_text
@@ -115,7 +119,7 @@ from app.domain.tour_topics import (
     tour_list,
     tours_named,
 )
-from app.domain.tours import TourOutcome, TourQuery, search_tours
+from app.domain.tours import TourOutcome, TourQuery, quote_tour, search_tours
 from app.domain.validator import validate_phrase
 from app.domain.visit_chat import VisitAgenda
 
@@ -293,6 +297,8 @@ class TurnContext:
     agenda: VisitAgenda | None = None
     """Agenda de visitas (D085) ligada na imobiliária; `None` = pedido de visita vira passagem
     como antes (também no simulador, que não cria pré-agendamento de verdade)."""
+    now: datetime | None = None
+    """Hora da mensagem (UTC): as opções numeradas vencem depois de um tempo sem conversa."""
     test_drive: bool = False
     """Visitante do test-drive `/demo/<token>` (D112): a passagem é simulada; a resposta diz
     isso e a conversa segue explorando o catálogo (PR 4)."""
@@ -379,6 +385,9 @@ class TurnResult:
     """Dígito escolhido no menu numérico (F2), quando houve."""
     menu_fallback: bool = False
     """True quando o dígito inválido levou à reexibição compacta do menu (F2)."""
+    options: tuple[Chip, ...] = ()
+    """Turismo (PR 4): opções da resposta como botões no `/demo/` e no webchat; o texto
+    numerado continua na mensagem para os canais sem botão."""
     focused_quote: bool = False
     """A cotação determinística do imóvel citado/em foco respondeu (D068), não a ação decidida."""
     llm_calls: list[dict[str, Any]] = field(default_factory=list)
@@ -664,6 +673,49 @@ def _refined_state(
     })  # fmt: skip
 
 
+def _blank(state: ConversationState) -> bool:
+    """Conversa sem nada em andamento (nova, reiniciada ou retomada após o consultor)."""
+    return state == ConversationState(language=state.language)
+
+
+def _without_options(
+    state: ConversationState, expected: ExpectedInput | None = None
+) -> ConversationState:
+    """Reset por evento (pergunta de dado, passagem): número nenhum fica valendo."""
+    return state.model_copy(update={
+        "expected_input": expected, "last_offered_options": [], "menu_screen": None,
+        "options_offered_at": None,
+    })  # fmt: skip
+
+
+def _with_menu_memory(ctx: TurnContext, result: TurnResult) -> TurnResult:
+    """Depois da volta (turismo): a tela do menu já gravou as opções; a passagem e a pergunta
+    de dado apagam as opções; a lista numerada de uma busca da conversa vira opções pelo mesmo
+    tipo do menu, e "2" abre o 2º passeio pelo mesmo leitor."""
+    state = result.state
+    if result.menu_presented:
+        return result
+    asking = result.decision is not None and result.decision.action is Action.ASK
+    if result.handoff is not None or state.group is not None or state.callback_requested:
+        result.state = _without_options(state)
+    elif asking:
+        trip = ctx.state.expected_input is ExpectedInput.TOUR_TRIP
+        result.state = _without_options(state, ExpectedInput.TOUR_TRIP if trip else None)
+    elif result.tours is not None and result.tours.offers:
+        offers = result.tours.offers
+        listed = tour_menu.list_options(
+            [o.property.code for o in offers], [o.property.title for o in offers]
+        )
+        result.state = state.model_copy(update={
+            "expected_input": ExpectedInput.MENU_CHOICE, "last_offered_options": list(listed),
+            "menu_screen": str(tour_menu.Screen.LIST), "options_offered_at": ctx.now,
+        })  # fmt: skip
+        result.options = tour_menu.chips(listed)
+    elif ctx.state.expected_input is ExpectedInput.TOUR_TRIP:  # a pergunta já foi respondida
+        result.state = state.model_copy(update={"expected_input": None})
+    return result
+
+
 class ConversationEngine:
     def __init__(self, llm: LLMClient) -> None:
         self.llm = llm
@@ -672,6 +724,8 @@ class ConversationEngine:
         calls: list[dict[str, Any]] = []
         result = self._callback_note(ctx, await self._body(ctx, calls))
         result.state = _with_offer_flag(ctx, result)
+        if _tours(ctx):
+            result = _with_menu_memory(ctx, result)
         if ctx.test_drive and result.handoff is not None:
             result.text = f"{result.text}\n\n{render.TEST_DRIVE_HANDOFF_NOTE}"
         if result.state.offered_slots and not result.agenda_step:
@@ -683,6 +737,10 @@ class ConversationEngine:
         log.info("turno_processado", **turn_telemetry(ctx.state, result))
         if ctx.first_response:
             intro = render.intro(ctx.assistant_name, ctx.tenant_name, ctx.privacy_url)
+            if _tours(ctx) and not result.options and result.handoff is None:
+                # Entrada morna: a IA responde direto; o menu fica num chip discreto, uma vez.
+                intro = f"{intro}\n{tour_menu.MENU_HINT}"
+                result.options = (tour_menu.MENU_CHIP,)
             result.text = f"{intro}\n\n{result.text}"
         return result
 
@@ -708,6 +766,7 @@ class ConversationEngine:
             or self._callback_capture(ctx, text)
             or self._group_name_answer(ctx, text)
             or await self._visit_reply(ctx, text)
+            or self._tour_menu(ctx, text)
             or self._shortcuts(ctx, text)
         )
         if shortcut is not None:
@@ -1039,6 +1098,8 @@ class ConversationEngine:
     def _shortcuts(self, ctx: TurnContext, text: str | None) -> TurnResult | None:
         """Atalhos determinísticos antes da IA (D064): menu numérico e reações curtas;
         ``None`` quando nada se aplica e a extração normal deve rodar."""
+        if _tours(ctx):  # turismo: o menu é o da navegação híbrida (`_tour_menu`, PR 4)
+            return self._fixed_shortcut(ctx, text)
         options = menu_options(ctx.menu_config)
         if is_menu_command(text):
             shown = ctx.state.model_copy(update={"menu_presented": True})
@@ -1060,6 +1121,124 @@ class ConversationEngine:
                 menu_fallback=True,
             )
         return self._fixed_shortcut(ctx, text)
+
+    # --- Navegação híbrida de turismo (PR 4; estende a D064) --------------------------------
+
+    def _tour_menu(self, ctx: TurnContext, text: str | None) -> TurnResult | None:
+        """Cascata do menu (depois do humano ativo e das perguntas de dado em aberto): "menu" e
+        "voltar" sempre abrem o menu; cumprimento sozinho numa conversa nova abre o menu; com
+        opções abertas, dígito ou ordinal estrito escolhe. Texto livre segue para a conversa."""
+        if not _tours(ctx) or not text:
+            return None
+        state = ctx.state
+        if tour_menu.is_menu_escape(text) or tour_menu.is_back(text):
+            return self._show_menu(ctx, state, tour_menu.root_screen(welcome=False))
+        if tour_menu.is_cold_entry(text) and (ctx.first_response or _blank(state)):
+            return self._show_menu(ctx, state, tour_menu.root_screen(welcome=True))
+        return self._menu_choice(ctx, text)
+
+    def _menu_choice(self, ctx: TurnContext, text: str) -> TurnResult | None:
+        """Opções abertas na resposta anterior: dígito ou ordinal estrito escolhe; número de
+        opções vencidas reabre o menu com aviso; número fora da lista reexibe as opções."""
+        state = ctx.state
+        options = state.last_offered_options
+        if state.expected_input is not ExpectedInput.MENU_CHOICE or not options:
+            return None
+        tours_listed = sum(1 for o in options if o.kind is OptionKind.TOUR)
+        number = tour_menu.choice_number(text, tours_listed or len(options))
+        if number is None:
+            return None
+        if tour_menu.expired(state.options_offered_at, ctx.now):
+            menu = tour_menu.root_screen(welcome=False)
+            notice = f"{tour_menu.EXPIRED_NOTICE}\n\n{menu.text}"
+            return self._show_menu(ctx, state, replace(menu, text=notice))
+        option = tour_menu.pick(options, number)
+        if option is None:
+            return TurnResult(
+                tour_menu.invalid_text(options), state, menu_presented=True,
+                menu_fallback=True, options=tour_menu.chips(options),
+            )  # fmt: skip
+        return self._run_option(ctx, state, option)
+
+    def _run_option(
+        self, ctx: TurnContext, state: ConversationState, option: OfferedOption
+    ) -> TurnResult:
+        """Executa a opção escolhida, sem IA: telas do catálogo, ficha, pergunta ou passagem."""
+        choice = str(option.number)
+        if option.kind is OptionKind.TOUR:
+            return replace(self._tour_detail(ctx, state, option.value), menu_choice=choice)
+        act, target = tour_menu.action_of(option)
+        prices = unit_price_enabled(ctx.menu_config)
+        tours = _catalog_tours(ctx)
+        result: TurnResult
+        if act in {Act.ALL, Act.EASY, Act.OTHERS, Act.MORE}:
+            only_easy, page = tour_menu.page_of(target) if act is Act.MORE else (act is Act.EASY, 0)
+            trip = bool(state.slots.check_in and state.slots.guests)
+            menu = tour_menu.catalog_screen(
+                tours, only_easy=only_easy, page=page, prices=prices, trip_known=trip
+            )
+            result = self._show_menu(ctx, state, menu)
+        elif act is Act.ROOT:
+            result = self._show_menu(ctx, state, tour_menu.root_screen(welcome=False))
+        elif act in {Act.HUMAN, Act.BOOK}:
+            result = self._menu_handoff(ctx, state, target)
+        elif act is Act.QUOTE and target and state.slots.check_in and state.slots.guests:
+            result = self._tour_detail(ctx, state, target)
+        else:  # TRIP / QUOTE sem data: pergunta de dado; as opções numeradas se apagam
+            expected = ExpectedInput.TOUR_TRIP if act is Act.QUOTE else None
+            asked = _without_options(with_focus(state, target) if target else state, expected)
+            result = TurnResult(tour_menu.TRIP_QUESTION, asked)
+        result.menu_choice = choice
+        result.telemetry_intent = f"menu_{act}"
+        return result
+
+    def _menu_handoff(
+        self, ctx: TurnContext, state: ConversationState, code: str | None
+    ) -> TurnResult:
+        """ "Falar com um consultor" ou "Quero reservar": passagem com o resumo do pedido (e o
+        passeio escolhido, quando há)."""
+        if code is not None:
+            state = with_focus(cite_from_catalog(state, code), code)
+        plan = self._handoff_plan(state, HandoffReason.HUMAN, code)
+        decision = Decision(Action.HANDOFF, state, reason=HandoffReason.HUMAN)
+        text = self._handoff_text(ctx, HandoffReason.HUMAN)
+        return TurnResult(text, _without_options(state), handoff=plan, decision=decision)
+
+    def _tour_detail(self, ctx: TurnContext, state: ConversationState, code: str) -> TurnResult:
+        """Ficha completa do passeio (Jinja). Com data e pessoas, o total do grupo calculado
+        pelo código; sem elas, só o valor por pessoa do cadastro (D118)."""
+        prop = ctx.catalog.property(code) if ctx.catalog else None
+        if prop is None:  # o catálogo mudou desde a lista: volta ao menu, sem adivinhar
+            return self._show_menu(ctx, state, tour_menu.root_screen(welcome=False))
+        state = with_focus(cite_from_catalog(state, code), code)
+        slots = state.slots
+        offer = quote_tour(prop, slots.guests) if slots.check_in and slots.guests else None
+        if offer is not None and slots.check_in is not None:
+            outcome = TourOutcome((offer,), over_budget=False)
+            card = render.render_tour_quote(offer, slots.check_in)
+        else:
+            outcome = None
+            card = render.render_tour_detail(prop, prices=unit_price_enabled(ctx.menu_config))
+        menu = tour_menu.detail_screen(card, code, trip_known=offer is not None)
+        result = self._show_menu(ctx, state, menu)
+        result.tours = outcome
+        result.tour_codes = (code,)
+        return result
+
+    @staticmethod
+    def _show_menu(ctx: TurnContext, state: ConversationState, menu: Menu) -> TurnResult:
+        """Tela do menu: texto numerado + opções no estado (lidas na próxima mensagem)."""
+        shown = state.model_copy(update={
+            "menu_presented": True,
+            "expected_input": ExpectedInput.MENU_CHOICE if menu.options else None,
+            "last_offered_options": list(menu.options),
+            "menu_screen": str(menu.screen),
+            "options_offered_at": ctx.now,
+        })  # fmt: skip
+        return TurnResult(
+            menu.text, shown, menu_presented=True, options=tour_menu.chips(menu.options),
+            telemetry_intent=f"menu_{menu.screen}",
+        )  # fmt: skip
 
     def _offer_accepted(self, ctx: TurnContext, text: str | None) -> TurnResult | None:
         """ "Sim" à oferta de consultor da resposta anterior (D116): passagem com o pedido e as
@@ -1625,6 +1804,10 @@ class ConversationEngine:
         calculado pelo código; a IA só escreve abertura e fechamento. `refined` (D114): "outros
         passeios" e "só os leves" tiram da busca os já mostrados e os que não são fáceis."""
         slots = state.slots
+        asked = ctx.state.expected_input is ExpectedInput.TOUR_TRIP
+        if asked and state.active_listing_code and slots.guests and slots.check_in:
+            # Resposta ao "Calcular data e pessoas" da ficha: o total é do passeio em foco.
+            return self._tour_detail(ctx, state, state.active_listing_code)
         refined = refined or _Refined(Refinement(others=False, easy_only=False), frozenset())
         if slots.guests is None:
             plan = self._handoff_plan(state, HandoffReason.HUMAN, None)

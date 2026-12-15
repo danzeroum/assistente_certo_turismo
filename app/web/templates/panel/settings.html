@@ -81,6 +81,16 @@
 <form method="post" action="/painel/configuracoes/menu" class="cartao">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>Menu de atendimento</h2>
+  {% if tour_menu %}
+  <p class="dica">O cliente vê este menu quando só cumprimenta ("Oi", "Bom dia") ou digita
+    <strong>menu</strong>. Ele também pode escrever do jeito dele a qualquer momento: o menu nunca
+    trava a conversa.</p>
+  <ol class="menu-fixo">
+    {% for label in tour_menu %}<li>{{ label }}</li>{% endfor %}
+  </ol>
+  <p class="dica">Cada passeio da lista abre a ficha completa, com as opções calcular data e
+    pessoas, quero reservar (vai para um consultor com o resumo), ver outros passeios e menu.</p>
+  {% else %}
   <p class="dica">O cliente navega digitando o número da opção. Marque o que aparece no cardápio e,
     se quiser, renomeie os rótulos. Sem nada marcado vale o menu padrão. Os números ficam fixos
     (estáveis nas conversas em andamento).</p>
@@ -93,6 +103,7 @@
     {% endfor %}
     </tbody>
   </table></div>
+  {% endif %}
   <h2>Valores nas listas de passeios</h2>
   <label class="opcao"><input type="checkbox" name="valor_por_pessoa" value="sim" {% if unit_price %}checked{% endif %}>
     Mostrar o valor por pessoa nas listas de passeios</label>

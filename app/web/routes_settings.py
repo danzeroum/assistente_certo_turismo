@@ -26,8 +26,9 @@ from app.domain.institutional import (
     profile_from,
 )
 from app.domain.menu import MENU_ITEMS
-from app.domain.modality import LABELS, ORDER, normalize
+from app.domain.modality import LABELS, ORDER, TOUR_MODALITIES, normalize
 from app.domain.phones import InvalidPhoneError, to_e164
+from app.domain.tour_menu import ROOT_OPTIONS
 from app.domain.tour_price import UNIT_PRICE_KEY, unit_price_enabled
 from app.models import AppUser, Consent, Contact, Tenant, TenantMember
 from app.models.enums import ConsentPurpose, MemberRole, Tone
@@ -141,6 +142,9 @@ async def _settings(
         "profile_max": MAX_FIELD, "hours": _hours_rows(hours_of(tenant)),
         "menu_options": _menu_options(tenant), "takeover_choices": TAKEOVER_LABELS,
         "unit_price": unit_price_enabled(tenant.menu_config),
+        # Agência só de passeios (PR 4): o menu é o da navegação híbrida, fixo.
+        "tour_menu": [label for _, label in ROOT_OPTIONS]
+        if active_modalities and set(active_modalities) <= TOUR_MODALITIES else None,
         "error": error, "notice": notice,
     }  # fmt: skip
     return render(request, "panel/settings.html", values, status_code=400 if error else 200)
