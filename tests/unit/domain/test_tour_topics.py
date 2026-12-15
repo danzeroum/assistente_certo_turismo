@@ -60,6 +60,14 @@ def test_tours_named_by_distinctive_title_words() -> None:
     # "Elefante" tem duas versões: as duas, para o viajante escolher.
     assert [t.code for t in tours_named("cachoeira do elefante", KAYA)] == ["KAYA04", "KAYA06"]
     assert tours_named("qual trilha tem cachoeira?", KAYA) == []  # palavra comum não identifica
+    # D110: o número junto do vizinho do título separa as duas versões; número solto, não.
+    assert [t.code for t in tours_named("o elefante de 10 km", KAYA)] == ["KAYA06"]
+    assert [t.code for t in tours_named("a cachoeira do elefante de 3 km", KAYA)] == ["KAYA04"]
+    both = tours_named("elefante dia 10/01", KAYA)
+    assert [t.code for t in both] == ["KAYA04", "KAYA06"]
+    assert tours_named("dia 10, 3 pessoas", KAYA) == []
+    named = tours_named("elefante de 10 km ou a canoagem?", KAYA)
+    assert [t.code for t in named] == ["KAYA05", "KAYA06"]
     assert points_back("e lá, o que tem?") and not points_back("qual o mais leve?")
 
 
@@ -98,11 +106,11 @@ def test_care_highlights_and_recommendation_come_from_the_catalog() -> None:
     assert "condições do tempo" in care.text
     seen = answer(TourTopic.DESTAQUES, KAYA)
     assert "Cachoeira para banho, poços naturais" in seen.text
-    assert "Cachoeira do Elefante, com travessia do Rio Itapanhaú" in seen.text
+    assert "quase uma mini catarata" in seen.text and "Casa de Pedra" in seen.text
     litoral = answer(TourTopic.DESTAQUES, LITORAL)  # sem destaques cadastrados: fica de fora
     assert "TRF01" not in litoral.codes and "PAC01" not in litoral.codes
-    canoe = answer(TourTopic.DESTAQUES, KAYA, [KAYA[4]])  # sem destaques: o que houver
-    assert "inclui colete salva-vidas" in canoe.text
+    canoe = answer(TourTopic.DESTAQUES, KAYA, [KAYA[4]])
+    assert "prainhas de água doce" in canoe.text and "inclui colete salva-vidas" in canoe.text
     advice = answer(TourTopic.RECOMENDACAO, KAYA)
     assert "• Para ir com calma: *Trilha d'Água* (KAYA02)" in advice.text
     assert "• Cultura e tradição: *Aldeia Indígena do Rio Silveira* (KAYA03)" in advice.text

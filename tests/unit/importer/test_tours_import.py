@@ -69,6 +69,27 @@ def test_kaya_pilot_catalog_passes_validation_as_transcribed() -> None:
     assert all(t.neighborhood == "Bertioga" for t in tours)
 
 
+def test_kaya_pilot_details_come_from_the_original_texts() -> None:
+    """D110: todo passeio tem destaques e cuidados tirados das descrições originais; o que
+    depende da agência (crianças, ponto de encontro, vagas, fotos) continua vazio."""
+    tours = {t.code: t for t in build_pilot_catalog().properties}
+    assert all(t.highlights and t.requirements and t.includes for t in tours.values())
+    assert all(t.children_info is None for t in tours.values())
+    assert "mini catarata" in (tours["KAYA04"].highlights or "")
+    assert "rochas aquecidas pelo sol" in (tours["KAYA04"].highlights or "")
+    elefante_10 = tours["KAYA06"].highlights or ""
+    assert "Serra do Mar" in elefante_10 and "Casa de Pedra, monumento bissecular" in elefante_10
+    canoe = tours["KAYA05"]
+    assert "prainhas de água doce" in (canoe.highlights or "")
+    assert "pedras de argila" in (canoe.highlights or "")
+    assert "não precisa ter experiência" in (canoe.requirements or "")
+    assert "ponte pênsil" in (tours["KAYA01"].highlights or "")
+    assert "toalete" in (tours["KAYA01"].includes or "")
+    assert "paredão de mais de 70 m" in (tours["KAYA07"].highlights or "")
+    assert "pintura corporal" in (tours["KAYA03"].highlights or "")
+    assert "restinga" in (tours["KAYA02"].highlights or "")
+
+
 def test_tours_only_sheet_imports_without_property_sheets_or_warnings() -> None:
     content = _book(["UBA03", "Caiaque no Rio", "Ubatuba", None, "Aventura", "2 horas",
                      "95,50", 10, "Caiaque e colete", "Saber nadar", "Sim"])  # fmt: skip

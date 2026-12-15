@@ -39,7 +39,28 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | Assistente Certo Turismo: vertical de passeios e piloto Kaya (D106, D107) | ✅ concluído (mobile e templates da Meta pendentes) | PR próprio | entra na próxima versão |
 | Turismo: perguntas sobre os passeios e conjunto de ouro (D108) | ✅ concluído | PR próprio | entra na próxima versão |
 | Turismo fase 2: perfil, grupos, lista de interesse e textos públicos (D109) | ✅ concluído | PR próprio | entra na próxima versão |
+| Kaya: destaques e cuidados das descrições originais (D110) | ✅ concluído | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
+
+---
+
+## Kaya: destaques e cuidados das descrições originais (D110) — 15/12/2026
+
+### Entregue
+- Os sete passeios da Kaya com destaques e cuidados revistos contra os textos originais:
+  Cachoeiras do Elefante (mini catarata, spray d'água, rochas ao sol; descida da Serra do Mar e
+  Casa de Pedra na de 10 km), canoagem (água cristalina, peixes, prainhas de água doce, pedras de
+  argila, "não precisa ter experiência"), ponte pênsil, restinga, aldeia, Torre 47.
+- "Cachoeira do Elefante de 10 km" (ou "de 3 km") cita só aquela versão; "dia 10" não cita
+  passeio.
+
+### Testes
+- `test_tours_import.py` (detalhes da Kaya e campos pendentes vazios), `test_tour_topics.py`
+  (nomes com número); ouro T05, T08 ajustados e T37–T39 novos.
+
+### Depende de humano
+- Kaya: orientação para crianças, pontos de encontro, vagas, fotos e o preço das Cachoeiras do
+  Elefante.
 
 ---
 

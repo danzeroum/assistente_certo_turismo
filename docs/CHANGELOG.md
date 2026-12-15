@@ -5,6 +5,11 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Alterado (Kaya, D110)
+- Destaques e cuidados dos sete passeios da Kaya conferidos com as descrições originais
+  completas; nenhum dado pendente da agência foi preenchido.
+- "Cachoeira do Elefante de 10 km" (ou "de 3 km") responde só sobre aquela versão.
+
 ### Adicionado (turismo fase 2, D109)
 - Quem pede algo leve, vai com criança ou quer desafio vê primeiro os passeios de nível
   compatível depois de informar data e pessoas.

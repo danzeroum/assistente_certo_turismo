@@ -65,7 +65,7 @@
         action: answer_tour
         topic: destaques
         cited: [KAYA07]
-        contains: ["Cachoeira para banho, poços naturais e mirante"]
+        contains: ["Cachoeira para banho, poços naturais ao longo do caminho, mirante", "paredão de mais de 70 m"]
 
 - id: T06
   kind: fluxo
@@ -105,9 +105,9 @@
         action: answer_tour
         topic: cuidados
         cited: [KAYA05]
-        contains: ["não precisa de experiência"]
+        contains: ["não precisa ter experiência", "técnicas de remada"]
     - guest: E o que vamos encontrar lá?
-      expect: {action: answer_tour, topic: destaques, cited: [KAYA05], contains: ["inclui colete salva-vidas"]}
+      expect: {action: answer_tour, topic: destaques, cited: [KAYA05], contains: ["prainhas de água doce", "inclui colete salva-vidas"]}
     - guest: Somos 4 pessoas, dia 20/12. Quanto fica?
       expect: {action: search, contains: ["Opções para 20/12/2026:", "4 pessoas: R$"]}
     - guest: Quero reservar a canoagem
@@ -394,3 +394,42 @@
   turns:
     - guest: Quero reclamar, o guia do nosso grupo fechado atrasou duas horas
       expect: {action: handoff, handoff: complaint}
+
+- id: T37
+  kind: fluxo
+  catalog: kaya
+  description: Destaques da Cachoeira do Elefante de 10 km vêm do texto original da agência
+  turns:
+    - guest: O que vou encontrar na Cachoeira do Elefante de 10 km?
+      expect:
+        action: answer_tour
+        topic: destaques
+        cited: [KAYA06]
+        contains: ["quase uma mini catarata", "descida da Serra do Mar", "Casa de Pedra, monumento bissecular", "nível intermediário a difícil"]
+        not_contains: ["R$", "KAYA04"]
+
+- id: T38
+  kind: fluxo
+  catalog: kaya
+  description: Experiência para a canoagem respondida com o cadastro, sem promessa extra
+  turns:
+    - guest: Preciso ter experiência para fazer a canoagem?
+      expect:
+        action: answer_tour
+        topic: cuidados
+        cited: [KAYA05]
+        contains: ["não precisa ter experiência", "orientação sobre o trajeto e as técnicas de remada"]
+        not_contains: ["R$", "anos"]
+
+- id: T39
+  kind: fluxo
+  catalog: kaya
+  description: Cachoeira do Elefante de 3 km descrita só com o que a agência informou
+  turns:
+    - guest: Como é a Cachoeira do Elefante de 3 km?
+      expect:
+        action: answer_tour
+        topic: destaques
+        cited: [KAYA04]
+        contains: ["spray d'água", "rochas aquecidas pelo sol"]
+        not_contains: ["R$", "Casa de Pedra"]

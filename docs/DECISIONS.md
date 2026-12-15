@@ -3167,3 +3167,26 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
   - Tabela `interest_list` com painel próprio: migração, RLS e tela nova para um uso que a
     passagem já cobre na validação; fica para quando houver volume.
   - Deixar a IA extrair o nome da agência: mandaria um nome ao modelo sem necessidade.
+
+## D110 · Kaya: destaques e cuidados a partir das descrições originais completas
+
+- **Contexto:** o dono do produto enviou os textos originais completos dos sete passeios da Kaya.
+  Os destaques das Cachoeiras do Elefante e da canoagem (D109) só repetiam o título e o percurso,
+  e os outros passeios tinham detalhes do texto (ponte pênsil, prainhas, Casa de Pedra, paredão
+  de 70 m, terreno) fora do cadastro. Perguntas como "o que vou encontrar na Cachoeira do
+  Elefante de 10 km?" devolviam as duas versões do passeio.
+- **Escolha:**
+  - `destaques` e `requisitos` dos sete passeios reescritos só com o que está escrito nos
+    originais (atrativos, terreno, travessias, "não precisa ter experiência"), dentro dos limites
+    da aba Passeios (destaques ≤ 300, requisitos ≤ 500). Sem colunas nem migrações novas.
+  - Fica de fora o que é opinião ("a mais bonita") e o que depende da agência: orientação para
+    crianças, ponto de encontro ("a combinar" ou só o horário de saída), vagas, fotos e preço.
+    O R$ 90,00 das duas Cachoeiras do Elefante continua com a pendência registrada (D107).
+  - `tours_named`: número do título só identifica junto do vizinho ("10 km", "Torre 47"); "dia
+    10" não cita passeio. Quando a palavra comum ("Elefante") vem com a exclusiva ("10 km"),
+    fica só o passeio da palavra exclusiva.
+- **Alternativas descartadas:**
+  - Colunas novas (atrativos, infraestrutura): a tarefa pede a estrutura atual; `destaques`,
+    `requisitos` e `inclui` comportam o texto.
+  - Pedir ao modelo para separar as duas versões do Elefante: o passeio citado é fato e fica no
+    código, como os assuntos do D108.
