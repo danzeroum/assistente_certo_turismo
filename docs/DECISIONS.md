@@ -3466,3 +3466,74 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
 - **Alternativas descartadas:** "a partir de R$ X" (o menor valor do catálogo; resume mal
   quando os passeios têm preços muito diferentes); deixar a IA dizer o preço (proibido pela
   regra de ouro).
+
+## D119 · Navegação híbrida de turismo: menu determinístico + IA (estende a D064)
+
+- **Contexto:** no test-drive real, quem chega só com "Oi" não sabe o que pedir, e quem já
+  escreve "trilha leve sábado para 4" não quer menu. A D064 tinha um cardápio numérico de
+  imobiliária (`menu_presented`, `menu_config`), sem tela de passeio nem memória do que foi
+  numerado.
+- **Decisão:**
+  - **Telas fixas, sem IA** (`app/domain/tour_menu.py`), só para agência só de passeios:
+    - ROOT: boas-vindas e 1 Ver todos os passeios · 2 Só os leves/fáceis · 3 Por data e
+      pessoas · 4 Falar com um consultor;
+    - CATALOG_LIST: passeios numerados agrupados por nível, valor por pessoa (D118), até 9 por
+      tela (mais que isso, 8 e "9. Ver mais passeios"), "0" volta;
+    - TOUR_DETAIL: ficha completa por Jinja e 1 Calcular/alterar data e pessoas · 2 Quero
+      reservar (passagem com resumo) · 3 Ver outros passeios · 0 Menu. Com data e pessoas, a
+      ficha traz o total do grupo calculado pelo código (`tours.quote_tour`).
+  - **Estado (estende a D064):** `expected_input` (`menu_choice` ou `tour_trip`),
+    `last_offered_options` tipadas (`OfferedOption`: número, ação ou passeio, rótulo),
+    `menu_screen` e `options_offered_at`. A lista numerada de uma busca da conversa grava o
+    mesmo tipo: "2" ou "a segunda" depois da busca abre o 2º passeio pelo mesmo leitor.
+  - **Cascata no motor:** 1. humano ativo (silêncio do `muted_until`) → 2. pergunta de dado em
+    aberto (data, pessoas, nome do grupo, contato) → 3. escolha de menu (dígito, botão ou
+    ordinal estrito) → 4. conversa livre (Maritaca), herdando o foco. O menu nunca bloqueia
+    texto livre.
+  - **Entrada:** fria (só cumprimento, numa conversa nova) abre a ROOT; morna (já veio um
+    pedido) a IA responde direto e a 1ª resposta traz só a linha "digite *menu*" e um chip.
+    O menu não se repete sozinho depois.
+  - **Ordinais estritos:** só com opções abertas e a mensagem inteira casando com uma regex
+    ancorada ("o primeiro", "segunda opção", "quero a última", "último da lista"). "Segunda",
+    "quarta", "quinta" e "sexta" sozinhas não contam (dia da semana). Uma suíte negativa
+    parametrizada garante que "é minha primeira vez fazendo trilha", "na segunda-feira",
+    "última semana de dezembro" e "em primeiro lugar" nunca disparam.
+  - **Reset:**
+    - por evento: pergunta de dado e passagem apagam as opções;
+    - por tempo: 45 min sem conversa ou outro dia em São Paulo, um número antigo não é
+      executado; o menu reabre com aviso.
+    - "menu" e "voltar" sempre funcionam.
+  - **Botões:** o motor devolve texto + opções; `/demo/<token>` e o chat do site mostram
+    botões lidos do estado salvo (sem coluna nova). WhatsApp e Telegram seguem com o texto
+    numerado.
+  - **Telemetria:** logs estruturados `menu_rendered`, `menu_selected`,
+    `menu_escaped_to_llm` e `menu_expired_reprompt`, só com tela, número, via e categoria
+    (sem texto do cliente; sem tabela nova).
+  - **Painel:** a aba Menu da agência de passeios mostra o menu fixo de turismo. O cardápio
+    editável da D064 continua para imobiliária.
+- **Alternativas descartadas:**
+  - Menu sempre no começo: atrasa quem já sabe o que quer.
+  - Ordinal em qualquer lugar da frase: falsos positivos com datas ("segunda-feira").
+  - Gravar os botões em coluna da mensagem: exigiria migração; o estado já tem as opções.
+  - Prazo de 30 min (curto para quem compara passeios) e de 60 min (número velho demais):
+    ficamos em 45 min.
+
+## D120 · Depois do consultor: estado limpo; passagem simulada no test-drive
+
+- **Contexto (test-drive na VPS):**
+  - Depois de uma passagem, a conversa voltava ao assistente com os filtros e o foco de antes,
+    que o consultor já tinha tratado.
+  - No `/demo/` a passagem é simulada, mas a conversa parecia travada "à espera do
+    consultor".
+- **Decisão (opção B aprovada):**
+  - Enquanto a passagem está aberta e ninguém assumiu, o assistente segue com o aviso de
+    acompanhamento (D080).
+  - Quando alguém assume, o `muted_until` silencia o assistente.
+  - Ao devolver, marcar desfecho (ganho ou perdido, que agora também encerra o silêncio) ou
+    vencer o prazo, a próxima mensagem começa com estado limpo: sem filtros, foco ou opções. O
+    idioma fica, e o aviso de privacidade não se repete.
+  - Só passagem `OPEN` conta como "já há passagem aberta".
+  - No test-drive, a resposta da passagem ganha a nota "passagem só simulada: ninguém foi
+    avisado e ninguém assumiu", e a conversa segue explorando os passeios.
+- **Alternativa descartada:** opção A, que continuava do estado antigo (o cliente recebia
+  respostas sobre um pedido que já tinha sido atendido).

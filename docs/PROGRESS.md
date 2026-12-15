@@ -47,9 +47,42 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | Turismo PR 3c · passeios agrupados por nível (D115) | ✅ concluído | PR próprio | entra na próxima versão |
 | Turismo PR 3d · perguntas sem dado no cadastro e oferta de consultor (D116) | ✅ concluído | PR próprio | entra na próxima versão |
 | Turismo PR 3e · sinônimos, painel da agência e trava da 0026 (D117) | ✅ concluído | PR próprio | entra na próxima versão |
+| Turismo PR 4 · navegação híbrida, valor por pessoa e ajustes do test-drive (D118–D120) | ✅ concluído | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
 
 ---
+
+## Turismo PR 4 · navegação híbrida (menu + IA), valor por pessoa e ajustes do test-drive (D118–D120) — 15/12/2026
+
+**Feito:**
+- **Ajustes do test-drive real:**
+  - "outros passeios fácil", "leves" e "tranquilos" filtram sem precisar de "só";
+  - com data e pessoas já ditas, a lista "mais leve" não pede de novo;
+  - depois do consultor, a conversa recomeça limpa (opção B, D120);
+  - no `/demo/`, a passagem é simulada e a exploração continua.
+- **D118, emenda à D108 e à D115:**
+  - valor por pessoa em todas as listas do catálogo (conversa e menu), por uma função só
+    (`tour_price`);
+  - total do grupo só com data e pessoas;
+  - liga e desliga por agência em Configurações → Menu;
+  - teste de paridade entre as rotas.
+- **D119, navegação híbrida:**
+  - telas ROOT, lista do catálogo e ficha;
+  - `expected_input` e `last_offered_options` no estado;
+  - cascata humano → pergunta de dado → menu → conversa livre;
+  - ordinais estritos com suíte negativa;
+  - reset por evento e por tempo (45 min ou outro dia);
+  - botões no `/demo/` e no chat do site;
+  - telemetria em logs.
+
+**Como testar:**
+- `make test`;
+- no `/demo/<token>`: "Oi" → 1 → número de um passeio → 1 → "dia 20/12, 2 pessoas" → 2;
+- conferir que "é minha primeira vez fazendo trilha" com o menu aberto vai para a conversa.
+
+**Ficou de fora:**
+- a bateria de 174 variações (PR 5);
+- rótulos editáveis do menu de turismo no painel (o menu é fixo nesta versão).
 
 ## Turismo PR 3e · sinônimos, painel e trava da 0026 (D117) — 15/12/2026
 
