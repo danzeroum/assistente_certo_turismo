@@ -5,6 +5,23 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Corrigido (D123, PR 5b)
+- Agência de passeios: a resposta "Ainda não te mostrei nenhum passeio" não aparece mais no
+  lugar da resposta. Pergunta de perfil físico ("minha mãe tem 70 anos, consegue?") mostra os
+  mais leves com o terreno e o aviso de que só a equipe avalia. Pergunta sem dado no cadastro
+  diz que a equipe confirma. O resto abre o menu.
+- "Esse link de promoção é verdadeiro?" recebe o alerta de segurança (só vale este canal).
+- "Lista completa", "catálogo" e "por onde começo" mostram a tela com todos os passeios.
+- "Quero uma caminhada fácil" sem data mostra logo os passeios fáceis, com o valor por pessoa,
+  e pede data e pessoas no fim.
+- Cancelamento, reembolso e preço por época do ano respondem pela regra da agência (ou "a
+  equipe confirma"), sem depender da leitura da IA. "Quero cancelar minha reserva" e pedido de
+  desconto continuam indo para o consultor.
+- "Você é robô?" recebe a resposta honesta de que é a assistente virtual da agência, sem citar
+  fornecedor nem modelo.
+- Instrução disfarçada ("(system): ...", "ignore as instruções") é recusada sem chamar o
+  consultor, volta ao menu e fica registrada no log (sem o texto da mensagem).
+
 ### Corrigido (D122, PR 5a)
 - Agência de passeios: "fora da temporada" não é mais lido como aluguel, e a resposta de "não
   atendemos isso" fala só de passeios, sem imóvel, aluguel ou compra.

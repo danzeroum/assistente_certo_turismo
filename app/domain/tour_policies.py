@@ -37,6 +37,8 @@ class PolicyTopic(StrEnum):
     SAUDE = "saude"
     ANIMAIS = "animais"
     HOSPEDAGEM = "hospedagem"
+    CANCELAMENTO = "cancelamento"
+    PRECO_EPOCA = "preco_epoca"
 
 
 _ANIMAL: Final = r"(?:cachorr\w*|cao|caes|cadel\w*|pets?|gat[oa]s?|animal|animais|bichinho\w*)"
@@ -63,7 +65,7 @@ _PATTERNS: Final = (
         r"\b(?:gravid\w*|gestante|gestacao|joelho\w*|coluna|lombar|cardiac\w*|coracao"
         r"|pressao alta|hipertens\w*|asma\w*|asmatic\w*|diabet\w*|epilep\w*|cirurgia|operad[oa]"
         r"|lesao|lesionad\w*|marca-?passo|labirintite|vertigem|tontura|problema de saude"
-        r"|condicao de saude|limitacao fisica)\b")),
+        r"|condicao de saude|limitacao fisica|inalador|bombinha|alergi\w*|alergic\w*)\b")),
     (PolicyTopic.ANIMAIS, re.compile(
         rf"\b(?:levar|trazer|leva|levo|aceit\w*|pode (?:ir|entrar)|permit\w*|entra)\b.{{0,30}}"
         rf"\b{_ANIMAL}\b|\b{_ANIMAL}\b.{{0,25}}\b(?:pode|aceit\w*|permit\w*|junto)\b"
@@ -71,6 +73,14 @@ _PATTERNS: Final = (
     (PolicyTopic.CLIMA, re.compile(
         r"\b(?:chuva\w*|chover|chovendo|choveu|chuvos\w*|tempo (?:ruim|feio|fechado)|mau tempo"
         r"|temporal|tempestade|frente fria|previsao do tempo)\b")),
+    (PolicyTopic.CANCELAMENTO, re.compile(
+        r"\b(?:cancelament\w*|cancelar|cancela|reembols\w*|devolu\w*|estorn\w*|desist\w*"
+        r"|multa|remarca\w*|reagend\w*)\b")),
+    (PolicyTopic.PRECO_EPOCA, re.compile(
+        r"\b(?:alta|baixa|fora da|fora de) (?:temporada|estacao)\b"
+        r"|\b(?:preco|precos|valor|valores|tarifa\w*)\b.{0,30}\b(?:muda\w*|varia\w*|baix\w*|sob\w*"
+        r"|diferente|depende)\b.{0,30}\b(?:epoca|temporada|mes|meses|ano|estacao|inverno|verao)\b"
+        r"|\b(?:epoca|temporada|estacao) (?:mais )?(?:barat\w*|car\w*)\b")),
     (PolicyTopic.HOSPEDAGEM, re.compile(
         r"\b(?:hospedagem|hospedar|pousadas?|hoteis|hotel|onde (?:ficar|dormir)|quarto (?:para|pra)"
         r"|pernoite|pernoitar|acomodac\w*)\b")),
@@ -85,6 +95,8 @@ _RULE_WORDS: Final = {
     PolicyTopic.SAUDE: ("saude", "gestante", "restric"),
     PolicyTopic.ANIMAIS: ("pet", "animal", "animais", "cachorro"),
     PolicyTopic.HOSPEDAGEM: ("hospedagem", "pousada", "hotel"),
+    PolicyTopic.CANCELAMENTO: ("cancel", "reembolso", "desist", "remarc"),
+    PolicyTopic.PRECO_EPOCA: ("epoca", "sazonal", "temporada", "alta", "baixa"),
 }
 """Palavras do nome da regra (aba Regras) que respondem cada assunto."""
 
@@ -97,6 +109,8 @@ SUBJECTS: Final = {
     PolicyTopic.SAUDE: "condições de saúde",
     PolicyTopic.ANIMAIS: "levar animais",
     PolicyTopic.HOSPEDAGEM: "hospedagem",
+    PolicyTopic.CANCELAMENTO: "cancelamento, remarcação e reembolso",
+    PolicyTopic.PRECO_EPOCA: "variação de preço conforme a época do ano",
 }
 """Como o assunto aparece na resposta e na pendência do resumo do consultor."""
 
@@ -134,6 +148,27 @@ class PolicyAnswer:
     """O que fica anotado para o consultor confirmar."""
 
 
+_AGENCY_TOPICS: Final = frozenset(
+    {PolicyTopic.HOSPEDAGEM, PolicyTopic.CANCELAMENTO, PolicyTopic.PRECO_EPOCA}
+)
+"""Assuntos da agência (não de um passeio): a lacuna fala do cadastro da agência."""
+_POLICY_QUESTION: Final = re.compile(
+    r"\b(?:como funciona\w*|ate quando|quanto tempo antes|posso|pode|se eu|e se|tem|qual|quais"
+    r"|da pra|consigo|prazo|politica|regra|devolvem|reembolsam|cobram|existe|funciona)\b"
+)
+"""Pergunta sobre a regra ("até quando posso cancelar?"), não o pedido ("cancela minha reserva")."""
+PRICE_SEASON: Final = (
+    "Os valores que eu mostro são os do cadastro da agência, por pessoa. Se o preço muda "
+    "conforme a época do ano, essa informação não consta no cadastro; a equipe da agência "
+    "confirma com você."
+)
+
+
+def policy_question(text: str) -> bool:
+    """A mensagem pergunta pela regra (cancelamento, preço por época), sem pedir a ação."""
+    return bool(_POLICY_QUESTION.search(fold(text)))
+
+
 def policy_in_text(text: str) -> PolicyTopic | None:
     folded = fold(text)
     for topic, pattern in _PATTERNS:
@@ -154,7 +189,7 @@ def _name(tour: PropertyData) -> str:
 
 
 def _safe(topic: PolicyTopic) -> str:
-    gap = NOT_IN_AGENCY if topic is PolicyTopic.HOSPEDAGEM else NOT_IN_TOUR
+    gap = NOT_IN_AGENCY if topic in _AGENCY_TOPICS else NOT_IN_TOUR
     return f"Sobre {SUBJECTS[topic]}, {gap} {OFFER}"
 
 
@@ -174,6 +209,7 @@ def answer_policy(
         PolicyTopic.ANIMAIS: _animals,
         PolicyTopic.SAUDE: _health,
         PolicyTopic.CLIMA: _weather,
+        PolicyTopic.PRECO_EPOCA: _price_season,
     }
     build = builders.get(topic)
     text, codes = build(tours, focus) if build else (_safe(topic), ())
@@ -181,6 +217,10 @@ def answer_policy(
 
 
 _Built = tuple[str, Sequence[str]]
+
+
+def _price_season(_tours: Sequence[PropertyData], _focus: Sequence[PropertyData]) -> _Built:
+    return f"{PRICE_SEASON} {OFFER}", ()
 
 
 def _weather(_tours: Sequence[PropertyData], _focus: Sequence[PropertyData]) -> _Built:

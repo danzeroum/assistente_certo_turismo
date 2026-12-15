@@ -714,13 +714,16 @@ def question_for(missing: Sequence[str]) -> str:
 
 def intro(assistant_name: str, tenant_name: str, privacy_url: str) -> str:
     """RF02: toda primeira resposta se identifica como assistente virtual e traz o aviso."""
+    return f"Olá! Sou {_who(assistant_name, tenant_name)}. Aviso de privacidade: {privacy_url}"
+
+
+def _who(assistant_name: str, tenant_name: str) -> str:
+    """Nome do assistente do cadastro (Configurações); vazio ou o padrão "Assistente virtual"
+    viram "o assistente virtual da {agência}"."""
     name = assistant_name.strip()
-    who = (
-        f"o assistente virtual da {tenant_name}"
-        if not name or _fold(name).startswith("assistente")
-        else f"{name}, assistente virtual da {tenant_name}"
-    )
-    return f"Olá! Sou {who}. Aviso de privacidade: {privacy_url}"
+    if not name or _fold(name).startswith("assistente"):
+        return f"o assistente virtual da {tenant_name}"
+    return f"{name}, assistente virtual da {tenant_name}"
 
 
 START_WELCOME: Final = "Me conte o que você procura que eu te ajudo."
@@ -1290,6 +1293,39 @@ def tour_refine_intro(others: bool, easy_only: bool) -> str:
 
 CONSULTANT_OFFER: Final = "Quer que eu chame um consultor?"
 """D116: resposta que termina com esta pergunta deixa o "sim" seguinte abrir a passagem."""
+TOUR_PROFILE_CAVEAT: Final = (
+    "Se o passeio é indicado para quem vai, só a equipe da agência pode avaliar com você; "
+    "o terreno de cada um está abaixo, pelo cadastro."
+)
+"""PR 5b (A1): perfil físico (idade, "nunca fiz trilha"): o nível vem do cadastro, a avaliação
+é da equipe, e o assistente nunca diz que a pessoa consegue."""
+TOUR_HEALTH_CAVEAT: Final = (
+    "Se um passeio é indicado para a sua condição de saúde, só a equipe da agência pode avaliar "
+    "com você; o terreno de cada um está abaixo, pelo cadastro."
+)
+TOUR_FRAUD_ALERT: Final = (
+    "Promoções, links e pedidos de pagamento valem quando a agência os confere por este canal "
+    "oficial. Antes de clicar ou pagar, confira com a gente por aqui: a equipe verifica para "
+    "você. "
+    f"{CONSULTANT_OFFER}"
+)
+"""PR 5b (A1): "esse link de promoção é verdadeiro?" nunca recebe a resposta-coringa. Tom de
+orientação: não trata toda postagem como golpe, só indica o canal oficial para conferir."""
+TOUR_INJECTION_REFUSAL: Final = (
+    "Não consigo atender a esse tipo de pedido. Valores, disponibilidade e condições vêm só do "
+    "cadastro da agência."
+)
+"""PR 5b (C3): instrução disfarçada ("(system): ...") é recusada sem passagem ao consultor."""
+
+
+def tour_identity(assistant: str, agency: str) -> str:
+    """PR 5b (C2): diz com honestidade que é atendimento automático, sem fornecedor nem modelo."""
+    return (
+        f"Sou {_who(assistant, agency)}: um atendimento automático, que responde pelo cadastro da agência. Quando você "
+        f"quiser, um consultor da equipe continua a conversa por aqui. {CONSULTANT_OFFER}"
+    )
+
+
 TEST_DRIVE_HANDOFF_NOTE: Final = (
     "(Teste: num atendimento real, a conversa iria agora para um consultor da agência, com o "
     "resumo do pedido. Aqui a passagem é só simulada: ninguém foi avisado e ninguém assumiu. "

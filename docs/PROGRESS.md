@@ -1544,3 +1544,11 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 - Extra: "trabalho" sozinho deixou de ancorar o 1º de maio (bug antigo, também no aluguel).
 - Testes: `tests/unit/domain/test_tour_phase2a.py` (23). Massa (FakeLLM): 92 → 97 casos sem
   falha, BLOQUEADOR 2 → 0.
+
+## PR 5b · Fase 2: roteamento A1, A2, A5, C1, C2, C3 (D123)
+
+- Detectores puros em `app/domain/tour_routes.py`; assuntos `cancelamento` e `preco_epoca` em
+  `tour_policies.py`; rotas no motor (`_tour_route` antes da IA, `_tour_reroute` depois).
+- Testes: `tests/unit/domain/test_tour_phase2b.py` (68).
+- Massa: FakeLLM 97 → 133 casos sem falha (BLOQUEADOR 0). Amostra da Maritaca: 41/42 sem falha
+  (só o MENOR de crianças, A3, que fica para o PR 5c), e 10 casos extras fora da amostra passam.

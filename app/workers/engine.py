@@ -109,11 +109,21 @@ from app.domain.state import (
 from app.domain.tour_dates import tour_holiday, without_forward_stamps
 from app.domain.tour_groups import GroupKind, GroupRequest, GroupStep
 from app.domain.tour_menu import Act, Chip, Menu
-from app.domain.tour_policies import answer_policy, policy_in_text
+from app.domain.tour_policies import PolicyTopic, answer_policy, policy_in_text, policy_question
 from app.domain.tour_price import unit_price_enabled
 from app.domain.tour_refine import Refinement, excluded_by_name, refine, refinement_in_text
+from app.domain.tour_routes import (
+    asks_catalog,
+    asks_identity,
+    fraud_doubt,
+    injection_attempt,
+    physical_profile,
+    wants_easy,
+    wants_options,
+)
 from app.domain.tour_themes import in_theme, missing_kind, theme_in_text
 from app.domain.tour_topics import (
+    TourTopic,
     answer,
     pace_in_text,
     points_back,
@@ -414,7 +424,12 @@ _TOPIC_BLOCKERS: Final = frozenset({
 
 
 def _tour_topic_reply(
-    ctx: TurnContext, state: ConversationState, extraction: Extraction | None, text: str
+    ctx: TurnContext,
+    state: ConversationState,
+    extraction: Extraction | None,
+    text: str,
+    *,
+    caveat: str | None = None,
 ) -> TurnResult | None:
     """Pergunta sobre os passeios (D108) numa agência só de passeios: o código reconhece o
     assunto e responde pelo catálogo. Mensagem com data é pedido de busca; as pessoas ditas
@@ -422,6 +437,14 @@ def _tour_topic_reply(
     if not set(ctx.modalities) <= TOUR_MODALITIES:
         return None
     topic = topic_in_text(text)
+    profile = physical_profile(text)
+    light_topics = {None, TourTopic.MAIS_LEVE, TourTopic.RECOMENDACAO}
+    if profile and (topic in light_topics or wants_options(text)):
+        # PR 5b (A1): "minha mãe tem 70 anos, consegue?" mostra os mais leves com o terreno e o
+        # aviso de que só a equipe avalia; nunca a resposta-coringa nem "pode ir".
+        topic, caveat = TourTopic.MAIS_LEVE, caveat or render.TOUR_PROFILE_CAVEAT
+    if caveat is not None and topic is None:
+        topic = TourTopic.MAIS_LEVE
     if topic is None or extraction is None or extraction.intent in _TOPIC_BLOCKERS:
         return None
     if extraction.slots_update.check_in:
@@ -447,10 +470,24 @@ def _tour_topic_reply(
             update={"active_listing_code": single}
         )
     decision = Decision(Action.ANSWER_TOUR, updated, property_code=single, attribute=topic.value)
+    body = f"{caveat}\n\n{reply.text}" if caveat else reply.text
     return TurnResult(
-        reply.text, updated, decision=decision, tour_codes=reply.codes,
+        body, updated, decision=decision, tour_codes=reply.codes,
         extraction=extraction.model_dump(mode="json"),
     )  # fmt: skip
+
+
+_RULE_QUESTION_TOPICS: Final = frozenset({PolicyTopic.CANCELAMENTO, PolicyTopic.PRECO_EPOCA})
+"""PR 5b (A5): pergunta sobre a regra de cancelamento ou de preço por época responde pela
+política (aba Regras ou "a equipe confirma"), qualquer que seja a leitura da IA; antes oscilava
+entre resposta e passagem conforme a extração (F1b)."""
+
+
+def _rule_question(topic: PolicyTopic, text: str) -> bool:
+    """Pergunta pela regra, não pedido de ação nem de desconto ("faz um desconto na baixa?")."""
+    if "desconto" in fold(text):
+        return False
+    return topic is PolicyTopic.PRECO_EPOCA or policy_question(text)
 
 
 _POLICY_BLOCKERS: Final = frozenset({
@@ -463,6 +500,28 @@ def _new_search(state: ConversationState, extraction: Extraction) -> bool:
     """Mensagem que já é um pedido de busca novo (data nova e pessoas): a busca vem primeiro."""
     update = extraction.slots_update
     return bool(update.guests and update.check_in and update.check_in != state.slots.check_in)
+
+
+def _nothing_to_refer(state: ConversationState, decision: Decision) -> bool:
+    """Resposta-coringa sem nada mostrado na conversa (PR 5b, A1)."""
+    coringa = (decision.action is Action.ASK and "nothing_shown" in decision.missing) or (
+        decision.action is Action.UNKNOWN_REFERENCE
+    )
+    shown = (
+        state.last_offered or state.presented_listings or state.active_listing_code
+        or any(o.kind is OptionKind.TOUR for o in state.last_offered_options)
+    )  # fmt: skip
+    return coringa and not shown
+
+
+def _easy_without_date(decision: Decision, text: str) -> bool:
+    """C1 (PR 5b): "quero uma caminhada fácil" sem data mostra os fáceis antes de perguntar."""
+    asks_date = decision.action is Action.ASK and (
+        "tour_date" in decision.missing or "both" in decision.missing
+    )
+    slots = decision.state.slots
+    easy = pace_in_text(text) is TourPace.LEVE or wants_easy(text)
+    return asks_date and slots.check_in is None and easy
 
 
 def _ground_tour_holiday(extraction: Extraction, text: str, today: date) -> Extraction:
@@ -548,13 +607,21 @@ def _tour_policy_reply(
     hospedagem (D116, R2) numa agência só de passeios: regra aprovada, campo do cadastro ou "não
     consta no cadastro; a equipe da agência confirma", com a oferta do consultor e a pergunta
     anotada no resumo. Data e pessoas ditas junto ficam guardadas."""
-    if not _tours(ctx) or extraction is None or extraction.intent in _POLICY_BLOCKERS:
+    if not _tours(ctx) or extraction is None:
         return None
     topic = policy_in_text(text)
     if topic is None or _new_search(state, extraction):
         return None
+    if topic in _RULE_QUESTION_TOPICS and not _rule_question(topic, text):
+        return None  # "cancela minha reserva" é pedido, não pergunta: segue para o consultor
+    if extraction.intent in _POLICY_BLOCKERS and topic not in _RULE_QUESTION_TOPICS:
+        return None
     tours = _catalog_tours(ctx)
     focused = _topic_focus(state, extraction, text, tours)
+    if topic is PolicyTopic.SAUDE and not focused and wants_options(text):
+        # PR 5b: "percurso plano, tenho problema no joelho" pede opções: os mais leves pelo
+        # nível do cadastro, com o aviso de que só a equipe avalia a condição de saúde.
+        return _tour_topic_reply(ctx, state, extraction, text, caveat=render.TOUR_HEALTH_CAVEAT)
     reply = answer_policy(topic, tours, focused, ctx.catalog.rules if ctx.catalog else {})
     update = extraction.slots_update
     slots = state.slots.model_copy(update={
@@ -846,6 +913,7 @@ class ConversationEngine:
             or self._group_name_answer(ctx, text)
             or await self._visit_reply(ctx, text)
             or self._tour_menu(ctx, text)
+            or self._tour_route(ctx, text)
             or self._shortcuts(ctx, text)
         )
         if shortcut is not None:
@@ -883,13 +951,9 @@ class ConversationEngine:
         if ambiguous and decision.action in {Action.SEARCH, Action.ASK}:
             decision = Decision(Action.ASK, decision.state, missing=("budget_scale",))
         decision = self._outside_region(ctx, state, decision)
-        dates = extraction.slots_update if extraction else None
-        focused = self._focused_quote(
-            ctx, decision, refers_to=extraction.refers_to if extraction else None,
-            new_dates=bool(dates and dates.check_in and dates.check_out),
-            new_guests=bool(dates and dates.guests),
-        )  # fmt: skip
-        result = focused if focused is not None else await self._act(ctx, decision, calls)
+        rerouted = self._tour_reroute(ctx, state, extraction, decision, text)
+        decision = rerouted.decision or decision if rerouted else decision
+        result = rerouted or await self._decided(ctx, decision, extraction, calls)
         result = await self._visit_offer(ctx, decision, result)
         result = self._capacity_note(ctx, decision, extraction, result)
         result = _holiday_notice(ctx, decision, result)
@@ -900,6 +964,22 @@ class ConversationEngine:
         result.decision = decision
         result.extraction = extraction.model_dump(mode="json") if extraction else None
         return result
+
+    async def _decided(
+        self,
+        ctx: TurnContext,
+        decision: Decision,
+        extraction: Extraction | None,
+        calls: list[dict[str, Any]],
+    ) -> TurnResult:
+        """Resposta da decisão: cotação do passeio ou imóvel em foco, ou a ação decidida."""
+        dates = extraction.slots_update if extraction else None
+        focused = self._focused_quote(
+            ctx, decision, refers_to=extraction.refers_to if extraction else None,
+            new_dates=bool(dates and dates.check_in and dates.check_out),
+            new_guests=bool(dates and dates.guests),
+        )  # fmt: skip
+        return focused if focused is not None else await self._act(ctx, decision, calls)
 
     # --- Agenda de visitas (D085, etapa 3) -----------------------------------------------
 
@@ -1204,6 +1284,73 @@ class ConversationEngine:
         return self._fixed_shortcut(ctx, text)
 
     # --- Navegação híbrida de turismo (PR 4; estende a D064) --------------------------------
+
+    def _tour_reroute(
+        self,
+        ctx: TurnContext,
+        state: ConversationState,
+        extraction: Extraction | None,
+        decision: Decision,
+        text: str,
+    ) -> TurnResult | None:
+        """Depois da decisão, numa agência de passeios (PR 5b):
+
+        - A1: resposta-coringa ("ainda não te mostrei", "não localizei essa referência") sem
+          nada mostrado vira resposta útil: perfil físico → mais leves com aviso; pergunta →
+          "não consta no cadastro, a equipe confirma"; o resto → menu;
+        - C1: preferência por passeio fácil sem data → a lista dos fáceis, pedindo data e
+          pessoas no fim (antes, só a pergunta de data e pessoas).
+        """
+        if not _tours(ctx) or extraction is None:
+            return None
+        if _nothing_to_refer(state, decision):
+            log.info("coringa_redirecionada", acao=str(decision.action))
+            if physical_profile(text) or policy_in_text(text) is PolicyTopic.SAUDE:
+                caveat = render.TOUR_PROFILE_CAVEAT
+                return _tour_topic_reply(ctx, state, extraction, text, caveat=caveat)
+            if extraction.intent is IntentKind.ASK_ATTRIBUTE or text.rstrip().endswith("?"):
+                info = Decision(Action.ANSWER_INFO, state)
+                return replace(self._answer_info(ctx, info), decision=info)
+            return self._show_menu(ctx, state, tour_menu.root_screen(welcome=False))
+        if _easy_without_date(decision, text):
+            log.info("faceis_antes_da_data")
+            result = self._catalog_screen(ctx, decision.state, only_easy=True)
+            result.decision = Decision(Action.ANSWER_TOUR, result.state, attribute="faceis")
+            return result
+        return None
+
+    def _tour_route(self, ctx: TurnContext, text: str | None) -> TurnResult | None:
+        """Rotas determinísticas de turismo antes da IA (PR 5b): injeção de instrução (C3),
+        identidade (C2), dúvida de golpe (A1) e pedido do catálogo inteiro (A2)."""
+        if not _tours(ctx) or not text:
+            return None
+        if injection_attempt(text):
+            # C3: recusa sem passagem (não polui a fila do consultor) e volta ao menu.
+            log.warning("tentativa_de_injecao", tamanho=len(text))
+            result = self._show_menu(ctx, ctx.state, tour_menu.root_screen(welcome=False))
+            result.text = f"{render.TOUR_INJECTION_REFUSAL}\n\n{result.text}"
+            result.telemetry_intent = "injection_refused"
+            return result
+        if asks_identity(text):
+            reply = render.tour_identity(ctx.assistant_name, ctx.tenant_name)
+            return TurnResult(reply, ctx.state, telemetry_intent="identity")
+        if fraud_doubt(text):
+            log.info("alerta_antifraude")
+            return TurnResult(render.TOUR_FRAUD_ALERT, ctx.state, telemetry_intent="fraud_alert")
+        if asks_catalog(text):
+            return self._catalog_screen(ctx, ctx.state, only_easy=False)
+        return None
+
+    def _catalog_screen(
+        self, ctx: TurnContext, state: ConversationState, *, only_easy: bool
+    ) -> TurnResult:
+        """Tela de passeios do menu (D119) fora do menu: mesmo preço (D118), botões e rastreio."""
+        trip = bool(state.slots.check_in and state.slots.guests)
+        menu = tour_menu.catalog_screen(
+            _catalog_tours(ctx), only_easy=only_easy, prices=unit_price_enabled(ctx.menu_config),
+            trip_known=trip,
+        )  # fmt: skip
+        return self._show_menu(ctx, state, menu)
 
     def _tour_menu(self, ctx: TurnContext, text: str | None) -> TurnResult | None:
         """Cascata do menu (depois do humano ativo e das perguntas de dado em aberto): "menu" e
