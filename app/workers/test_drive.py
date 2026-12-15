@@ -39,8 +39,10 @@ from app.core.rls import global_session, tenant_session
 from app.core.security import hash_token, new_token
 from app.domain import simulation as sim
 from app.domain import test_drive as td
+from app.domain import tour_menu
 from app.domain.lifecycle import OUT_OF_SERVICE
 from app.domain.modality import TOUR_MODALITIES, Modality, normalize
+from app.domain.state import load_state
 from app.models import Contact, Conversation, DemoLink, DemoVisitor, Message, Tenant
 from app.models.enums import Direction, MessageKind, TenantStatus
 from app.workers.ingest import ingest_for_tenant
@@ -132,6 +134,8 @@ class TestDriveView:
     closed: str | None = None
     """Texto quando o link venceu, foi revogado ou a cota acabou."""
     suggestions: tuple[str, ...] = ()
+    options: tuple[tour_menu.Chip, ...] = ()
+    """Botões do menu de turismo (PR 4), lidos do estado da conversa."""
 
 
 def _eligible(tenant: Tenant) -> bool:
@@ -430,6 +434,7 @@ class TestDriveService:
         view.typing = bool(
             newest and newest[0] == Direction.INBOUND and self.clock() - newest[1] < TYPING_FOR
         )
+        view.options = tour_menu.state_chips(load_state(conversation.state_json))
         if view.mode is not td.Mode.APRESENTACAO:
             return
         state = conversation.state_json or {}

@@ -247,12 +247,35 @@ async def test_menu_tab_saves_only_the_menu(
     assert _aba_atual(page) == "/painel/configuracoes/menu" and 'name="menu_opcoes"' in page
     assert 'aria-label="Rótulo da opção 1"' in page and page.count("<button>Salvar</button>") == 1
     start = await _tenant(app_sessions, team.tenant_id)
-    saved = panel.post("/painel/configuracoes/menu", {"menu_opcoes": "1", "1": "Quero alugar"})
+    form = {"menu_opcoes": "1", "1": "Quero alugar", "valor_por_pessoa": "sim"}
+    saved = panel.post("/painel/configuracoes/menu", form)
     assert saved.headers["location"] == "/painel/configuracoes/menu?ok=salvo"
     after = await _tenant(app_sessions, team.tenant_id)
     assert after.menu_config == {"numbers": [1], "labels": {"1": "Quero alugar"}}
     assert (after.assistant_name, after.tone) == (start.assistant_name, start.tone)
-    assert 'value="Quero alugar"' in panel.get("/painel/configuracoes/menu").text
+    page = panel.get("/painel/configuracoes/menu").text
+    assert 'value="Quero alugar"' in page and 'name="valor_por_pessoa" value="sim" checked' in page
+    # PR 4: desmarcar "valor por pessoa" grava só o desligado; o padrão é ligado.
+    panel.post("/painel/configuracoes/menu", {"menu_opcoes": "1", "1": "Quero alugar"})
+    off = await _tenant(app_sessions, team.tenant_id)
+    assert off.menu_config["unit_price"] is False
+
+
+async def test_menu_tab_of_a_tour_agency_shows_the_fixed_tour_menu(
+    panel: PanelClient, team: Team
+) -> None:
+    """PR 4: agência só de passeios vê o menu da navegação híbrida (fixo), não a tabela do
+    cardápio de imóveis; o valor por pessoa continua configurável. Volta à temporada no fim
+    (trava da 0026 nos testes de migração)."""
+    panel.login(team.gestor_email)
+    hours = {"d0_inicio": "09:00", "d0_fim": "18:00"}
+    panel.post("/painel/configuracoes/horario", {**hours, "modalidades": "passeio"})
+    try:
+        page = panel.get("/painel/configuracoes/menu").text
+        assert "<li>Ver todos os passeios</li>" in page and 'name="menu_opcoes"' not in page
+        assert "<li>Falar com um consultor</li>" in page and 'name="valor_por_pessoa"' in page
+    finally:
+        panel.post("/painel/configuracoes/horario", {**hours, "modalidades": "temporada"})
 
 
 async def test_team_page_of_a_tour_agency_says_consultor(panel: PanelClient, team: Team) -> None:

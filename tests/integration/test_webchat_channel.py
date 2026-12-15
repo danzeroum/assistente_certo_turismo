@@ -157,7 +157,8 @@ async def test_panel_api_worker_and_reply_by_polling(
     opened = _api(panel, "POST", f"{key}/sessao").json()
     assert opened["privacidade"].startswith("https://") and "/privacidade/" in opened["privacidade"]
     assert opened["assistente"] and opened["imobiliaria"]
-    assert _poll(panel, key, token) == {"mensagens": [], "cursor": None, "aguardando": False}
+    empty: dict[str, Any] = {"mensagens": [], "cursor": None, "aguardando": False, "opcoes": []}
+    assert _poll(panel, key, token) == empty  # imobiliária: sem botões de menu (só turismo)
 
     worker = Worker(app_sessions, redis, keyring)
     client_id = str(uuid.uuid4())

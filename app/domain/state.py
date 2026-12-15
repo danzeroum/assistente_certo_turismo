@@ -7,6 +7,7 @@ puras: recebem um estado e devolvem outro, sem alterar o original.
 from __future__ import annotations
 
 from datetime import date, datetime
+from enum import StrEnum
 from typing import Any, Final
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -25,6 +26,35 @@ TOUR_SEARCH_SLOTS: Final = (("tour_date", "check_in"), ("tour_people", "guests")
 """Passeio (D106): data do passeio (guardada em `check_in`) e número de pessoas (`guests`)."""
 MAX_PENDING_QUESTIONS: Final = 10
 MAX_PRESENTED: Final = 6
+MAX_MENU_OPTIONS: Final = 10
+"""Opções numeradas de uma tela do menu de turismo (até 9 passeios + "0")."""
+
+
+class ExpectedInput(StrEnum):
+    """O que a última resposta deixou em aberto (PR 4, navegação híbrida; estende a D064)."""
+
+    MENU_CHOICE = "menu_choice"
+    """Opções numeradas na tela: dígito ou ordinal estrito escolhe uma delas."""
+    TOUR_TRIP = "tour_trip"
+    """Pergunta de data e pessoas para o passeio em foco ("Calcular data e pessoas")."""
+
+
+class OptionKind(StrEnum):
+    ACTION = "action"
+    TOUR = "tour"
+
+
+class OfferedOption(BaseModel):
+    """Uma opção numerada oferecida na última resposta: ação do menu ou passeio do catálogo
+    (código), com o rótulo mostrado. A lista do menu e as listas da conversa usam o mesmo
+    tipo, e um único leitor resolve "2" ou "a segunda" (PR 4)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    number: int = Field(ge=0, le=99)
+    kind: OptionKind
+    value: str
+    label: str
 
 
 class Slots(BaseModel):
@@ -95,10 +125,29 @@ class ConversationState(BaseModel):
     menu_presented: bool = False
     """True quando o cardápio numérico já foi mostrado na conversa (D064): aí dígitos são
     lidos como escolha de opção; fora disso, seguem a extração normal."""
+    expected_input: ExpectedInput | None = None
+    """Turismo (PR 4): o que a última resposta deixou em aberto. Escolha de menu só vale com
+    `menu_choice`; pergunta de dado (data, pessoas, nome) apaga as opções."""
+    last_offered_options: list[OfferedOption] = Field(
+        default_factory=list, max_length=MAX_MENU_OPTIONS
+    )
+    """Turismo (PR 4): opções numeradas da última tela ou lista, na ordem mostrada."""
+    menu_screen: str | None = None
+    """Tela do menu de turismo que mostrou as opções (root, catalog, detail, list)."""
+    options_offered_at: datetime | None = None
+    """Quando as opções foram mostradas: passado o prazo, um número antigo não é executado."""
 
     def to_json(self) -> dict[str, Any]:
         data: dict[str, Any] = self.model_dump(mode="json")
         return data
+
+
+def fresh_after_human(state: ConversationState) -> ConversationState:
+    """Atendimento humano encerrado (devolvido, desfecho marcado ou prazo vencido; PR 4): a
+    próxima mensagem começa sem os filtros, o foco e as opções de antes, que o consultor já
+    tratou. Só o idioma da conversa fica; o aviso de privacidade não se repete (ele depende da
+    primeira resposta da conversa, não do estado)."""
+    return ConversationState(language=state.language)
 
 
 def load_state(raw: dict[str, Any] | None) -> ConversationState:

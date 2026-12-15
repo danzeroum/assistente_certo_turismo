@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
+from typing import Any
 
 from app.adapters.fake_llm import FakeLLM
 from app.domain import render
@@ -120,7 +121,9 @@ async def test_questions_before_booking_are_answered_from_the_catalog() -> None:
     chat = Chat()
     kinds = await chat.say("Que tipo de passeio vocês têm?")
     assert kinds.decision is not None and kinds.decision.action is Action.ANSWER_TOUR
-    assert len(kinds.tour_codes) == 8 and "R$" not in kinds.text
+    # PR 4 (emenda à D108/D115): valor por pessoa na lista; total do grupo só com data e pessoas.
+    assert len(kinds.tour_codes) == 8 and "por pessoa" in kinds.text
+    assert "pessoas: R$" not in kinds.text
     light = await chat.say("Somos 4, qual o mais leve?")
     assert light.tour_codes == ("ILHA01", "PTY01", "PTY02")
     assert light.state.slots.guests == 4 and light.state.clarification_attempts == 0
@@ -286,3 +289,28 @@ async def test_booking_by_name_of_a_tour_already_offered() -> None:
     booked = await chat.say("Quero reservar a canoagem")
     assert booked.decision is not None and booked.decision.property_code == "KAYA05"
     assert booked.handoff is not None and booked.handoff.summary["casa_escolhida"] == "KAYA05"
+
+
+async def test_test_drive_handoff_says_it_is_simulated_and_lets_the_visitor_go_on() -> None:
+    """PR 4: no `/demo/<token>` a passagem é simulada. A resposta diz isso (sem fingir que um
+    consultor assumiu) e a conversa segue buscando passeios normalmente."""
+    chat = Chat()
+    ctx: dict[str, Any] = {
+        "today": TODAY, "tenant_name": "Agência Demo", "assistant_name": "Lia",
+        "tone": "formal", "privacy_url": "https://x/p", "first_response": False, "history": [],
+        "catalog": chat.catalog, "data_fresh": True, "modalities": TOURS, "test_drive": True,
+    }  # fmt: skip
+    handoff = await chat.engine.run(
+        TurnContext(state=chat.state, new_text="quero falar com um consultor", **ctx)
+    )
+    assert handoff.handoff is not None and handoff.text.endswith(render.TEST_DRIVE_HANDOFF_NOTE)
+    more = await chat.engine.run(
+        TurnContext(state=handoff.state, new_text="trilha em Ubatuba dia 10/02 para 2", **ctx)
+    )
+    assert more.handoff is None and more.tours is not None and more.tours.offers
+
+
+async def test_real_handoff_has_no_test_drive_note() -> None:
+    chat = Chat()
+    result = await chat.say("quero falar com um consultor")
+    assert result.handoff is not None and render.TEST_DRIVE_HANDOFF_NOTE not in result.text

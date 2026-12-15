@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from itertools import pairwise
 from typing import Final
 
@@ -27,6 +28,7 @@ from app.domain.catalog import (
     TourPace,
 )
 from app.domain.cues import fold
+from app.domain.tour_price import unit_price_of
 
 
 class TourTopic(StrEnum):
@@ -168,21 +170,23 @@ def answer(
     focus: Sequence[PropertyData] = (),
     *,
     trip_known: bool = False,
+    prices: bool = False,
 ) -> TopicAnswer:
     """Resposta montada do catálogo. `focus`: passeios de que o viajante fala; vazio = todos.
-    `trip_known`: data e pessoas já ditas (a lista por nível não pede de novo)."""
+    `trip_known`: data e pessoas já ditas (a lista por nível não pede de novo). `prices`: as
+    listas do catálogo mostram o valor por pessoa (PR 4, emenda à D108/D115); total nunca."""
     if topic is TourTopic.POR_NIVEL:
-        return by_level(tours, trip_known=trip_known)
+        return by_level(tours, trip_known=trip_known, prices=prices)
     scope = list(focus) or sorted(tours, key=_by_level)
-    builders = {
-        TourTopic.TIPOS: _overview, TourTopic.MAIS_LEVE: _lightest,
+    builders: dict[TourTopic, Callable[[list[PropertyData], bool], _Built]] = {
+        TourTopic.TIPOS: partial(_overview, prices=prices), TourTopic.MAIS_LEVE: _lightest,
         TourTopic.CRIANCAS: _children, TourTopic.CUIDADOS: _care,
         TourTopic.DESTAQUES: _highlights, TourTopic.RECOMENDACAO: _recommend,
         TourTopic.COMPARACAO: _compare,
     }  # fmt: skip
     text, cited = builders[topic](scope, bool(focus))
     if trip_known:  # data e pessoas já ditas: não pede de novo
-        text = text.replace(ASK_DATE, PICK_TO_QUOTE)
+        text = text.replace(ASK_DATE, PICK_TO_QUOTE).replace(ASK_DATE_TOTAL, PICK_TO_QUOTE)
     return TopicAnswer(text, tuple(t.code for t in cited))
 
 
@@ -214,6 +218,8 @@ def pace_in_text(text: str) -> TourPace | None:
 
 
 ASK_DATE: Final = "Para ver valores, me diga a data e quantas pessoas vão."
+ASK_DATE_TOTAL: Final = "Para ver o total do grupo, me diga a data e quantas pessoas vão."
+"""Fechamento das listas com o valor por pessoa (PR 4): o que falta é o total do grupo."""
 CONSULTANT_GUIDES: Final = "Um consultor pode orientar vocês: é só pedir."
 _GROUPS: Final = (
     ("Cultura e tradição", (TourCategory.CULTURAL,)),
@@ -257,10 +263,12 @@ PICK_TO_QUOTE: Final = (
 NO_LEVEL: Final = "Nível não informado pela agência"
 
 
-def by_level(tours: Sequence[PropertyData], *, trip_known: bool = False) -> TopicAnswer:
+def by_level(
+    tours: Sequence[PropertyData], *, trip_known: bool = False, prices: bool = False
+) -> TopicAnswer:
     """Todos os passeios agrupados por nível (D115, R4), do mais fácil ao mais difícil, pelo
-    nível cadastrado; sem nível, num grupo à parte (nada é adivinhado). Sem preço: os valores
-    saem da busca, com data e pessoas."""
+    nível cadastrado; sem nível, num grupo à parte (nada é adivinhado). Com `prices` (PR 4,
+    emenda à D115), o valor por pessoa do cadastro; o total só na busca, com data e pessoas."""
     ordered = sorted(tours, key=_by_level)
     if not ordered:
         return TopicAnswer(f"A agência ainda não cadastrou passeios. {CONSULTANT_GUIDES}", ())
@@ -270,26 +278,33 @@ def by_level(tours: Sequence[PropertyData], *, trip_known: bool = False) -> Topi
         groups.setdefault(label, []).append(tour)
     blocks = [
         f"*{label}*\n" + "\n".join(
-            _line(t, TOUR_CATEGORY_LABELS[t.tour_category] if t.tour_category else None,
-                  t.duration)
+            catalog_line(t, prices=prices, level=False)
             for t in group
         )
         for label, group in groups.items()
     ]  # fmt: skip
     intro = "Estes são os nossos passeios por nível de esforço, do mais fácil ao mais difícil:"
-    closing = PICK_TO_QUOTE if trip_known else ASK_DATE
+    closing = PICK_TO_QUOTE if trip_known else _ask_date(prices)
     return TopicAnswer("\n\n".join([intro, *blocks, closing]), tuple(t.code for t in ordered))
 
 
-def tour_list(scope: Sequence[PropertyData], intro: str) -> TopicAnswer:
-    """Lista de passeios do catálogo, sem preço (D114: "outros passeios" e "só os leves" antes
-    da data): tipo, nível e duração cadastrados, e o pedido de data e pessoas para ver valores."""
-    lines = [
-        _line(t, TOUR_CATEGORY_LABELS[t.tour_category] if t.tour_category else None, _level(t),
-              t.duration)
-        for t in scope
-    ]  # fmt: skip
-    return TopicAnswer(_block(intro, lines, ASK_DATE), tuple(t.code for t in scope))
+def tour_list(scope: Sequence[PropertyData], intro: str, *, prices: bool = False) -> TopicAnswer:
+    """Lista de passeios do catálogo (D114: "outros passeios" e "só os leves" antes da data):
+    tipo, nível, duração e, com `prices` (PR 4), o valor por pessoa; pede data e pessoas."""
+    lines = [catalog_line(t, prices=prices) for t in scope]
+    return TopicAnswer(_block(intro, lines, _ask_date(prices)), tuple(t.code for t in scope))
+
+
+def catalog_line(tour: PropertyData, *, prices: bool, level: bool = True) -> str:
+    """Uma linha de passeio nas listas do catálogo (conversa e menu, PR 4): tipo, nível,
+    duração e o valor por pessoa pela mesma função da ficha (`tour_price`)."""
+    category = TOUR_CATEGORY_LABELS[tour.tour_category] if tour.tour_category else None
+    price = unit_price_of(tour) if prices else None
+    return _line(tour, category, _level(tour) if level else None, tour.duration, price)
+
+
+def _ask_date(prices: bool) -> str:
+    return ASK_DATE_TOTAL if prices else ASK_DATE
 
 
 def _compare(scope: list[PropertyData], focused: bool) -> _Built:
@@ -302,15 +317,11 @@ def _compare(scope: list[PropertyData], focused: bool) -> _Built:
     return _block("Comparando pelo que a agência informou:", lines, closing, ASK_DATE), scope
 
 
-def _overview(scope: list[PropertyData], _focused: bool) -> _Built:
-    lines = [
-        _line(t, TOUR_CATEGORY_LABELS[t.tour_category] if t.tour_category else None, _level(t),
-              t.duration)
-        for t in scope
-    ]  # fmt: skip
+def _overview(scope: list[PropertyData], _focused: bool, *, prices: bool = False) -> _Built:
+    lines = [catalog_line(t, prices=prices) for t in scope]
     intro = "Estes são os passeios que temos hoje:" if len(scope) > 1 else "Este é o passeio:"
     closing = "Posso contar qual é o mais leve, o que vocês vão encontrar e os cuidados de cada um."
-    return _block(intro, lines, closing, ASK_DATE), scope
+    return _block(intro, lines, closing, _ask_date(prices)), scope
 
 
 def _lightest(scope: list[PropertyData], focused: bool) -> _Built:

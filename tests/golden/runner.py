@@ -202,6 +202,12 @@ def fact_violations(result: TurnResult, catalog: Catalog | None = None) -> list[
         allowed_money |= {brl(tour.price_per_person_cents), brl(tour.total_cents)}
         allowed_codes.add(tour.property.code)
     allowed_codes |= set(result.tour_codes)  # D108: respostas sobre os passeios, do catálogo
+    # PR 4 (emenda à D108/D115): listas do catálogo mostram o valor por pessoa de cada passeio
+    # citado; o total do grupo continua permitido só com a busca (data e pessoas) acima.
+    for code in result.tour_codes:
+        listed = catalog.property(code) if catalog else None
+        if listed is not None and listed.price_per_person_cents is not None:
+            allowed_money.add(brl(listed.price_per_person_cents))
     if result.decision and result.decision.property_code:
         allowed_codes.add(result.decision.property_code)
         cited = catalog.property(result.decision.property_code) if catalog else None

@@ -33,7 +33,8 @@ from app.domain.institutional import profile_from
 from app.domain.modality import normalize, stocked
 from app.domain.prompts import HistoryItem
 from app.domain.search import is_data_stale
-from app.domain.state import ConversationState, load_state
+from app.domain.state import ConversationState, fresh_after_human, load_state
+from app.domain.test_drive import is_test_drive_phone
 from app.models import (
     Block,
     Contact,
@@ -48,7 +49,7 @@ from app.models import (
     SearchResult,
     Tenant,
 )
-from app.models.enums import Direction, HandoffStatus, TenantStatus
+from app.models.enums import ConversationStatus, Direction, HandoffStatus, TenantStatus
 from app.workers import agenda
 from app.workers.calendar_sync import CalendarSync
 from app.workers.engine import Catalog, ConversationEngine, TurnContext, TurnResult
@@ -95,6 +96,7 @@ async def build_turn_context(
     conversation_id: uuid.UUID | None = None,
 ) -> TurnContext:
     """Tudo o que o motor precisa para uma vez da conversa (WhatsApp e simulador do painel)."""
+    test_drive = is_test_drive_phone(await _contact_phone(session, conversation_id))
     notice_version = await session.scalar(
         select(PrivacyNotice.version).order_by(PrivacyNotice.version.desc()).limit(1)
     )
@@ -120,10 +122,25 @@ async def build_turn_context(
         modalities=stocked(enabled, offered) if catalog and catalog.properties else enabled,
         institutional_profile=profile_from(tenant.institutional_profile),
         menu_config=dict(tenant.menu_config or {}),
-        handoff_open=await _has_open_handoff(session, conversation_id),
+        # Test-drive (PR 4): a passagem é simulada, então não vira acompanhamento depois.
+        handoff_open=not test_drive and await _has_open_handoff(session, conversation_id),
+        test_drive=test_drive,
+        now=now,
         returns_here=returns_here(await _contact_channel(session, conversation_id)),
         callback_known=await _callback_known(session, conversation_id),
     )
+
+
+async def _contact_phone(session: AsyncSession, conversation_id: uuid.UUID | None) -> str | None:
+    """Telefone do contato da conversa, só para saber se é visitante do test-drive (D112)."""
+    if conversation_id is None:
+        return None
+    phone: str | None = await session.scalar(
+        select(Contact.phone_e164)
+        .join(Conversation, Conversation.contact_id == Contact.id)
+        .where(Conversation.id == conversation_id)
+    )
+    return phone
 
 
 async def _contact_channel(session: AsyncSession, conversation_id: uuid.UUID | None) -> str | None:
@@ -150,15 +167,31 @@ async def _callback_known(session: AsyncSession, conversation_id: uuid.UUID | No
     return found is not None
 
 
+def _after_human(conversation: Conversation, now: datetime) -> ConversationState:
+    """Estado do turno. Se o silêncio do atendimento humano já acabou (devolvido pelo painel,
+    desfecho marcado ou prazo vencido), a conversa volta ao assistente com estado limpo, uma
+    vez só: `muted_until` sai e o status volta a `assistant` (PR 4, opção B)."""
+    state = load_state(conversation.state_json)
+    if conversation.muted_until is None or conversation.muted_until > now:
+        return state
+    fresh = fresh_after_human(state)
+    conversation.muted_until, conversation.status = None, ConversationStatus.ASSISTANT
+    conversation.state_json = fresh.to_json()  # vale mesmo se este turno não chegar ao fim
+    log.info("retomada_apos_atendimento_humano")
+    return fresh
+
+
 async def _has_open_handoff(session: AsyncSession, conversation_id: uuid.UUID | None) -> bool:
-    """Passagem aberta ou assumida nesta conversa (D080): o motor responde acompanhamento."""
+    """Passagem aberta e ainda não assumida nesta conversa (D080): o motor responde
+    acompanhamento. Assumida, a conversa fica em silêncio (`muted_until`); quando o silêncio
+    acaba, o atendimento recomeça limpo, sem acompanhamento (PR 4, opção B)."""
     if conversation_id is None:
         return False
     found = await session.scalar(
         select(Handoff.id)
         .where(
             Handoff.conversation_id == conversation_id,
-            Handoff.status.in_((HandoffStatus.OPEN, HandoffStatus.ASSUMED)),
+            Handoff.status == HandoffStatus.OPEN,
         )
         .limit(1)
     )
@@ -347,7 +380,7 @@ class ResponsePipeline:
             ][-HISTORY_LIMIT:]
             context = await build_turn_context(
                 session, tenant, now=now, public_base_url=self.public_base_url,
-                state=load_state(conversation.state_json), history=history,
+                state=_after_human(conversation, now), history=history,
                 new_text=batch.combined_text or None,
                 first_response=conversation.first_response_at is None,
                 conversation_id=conversation.id,

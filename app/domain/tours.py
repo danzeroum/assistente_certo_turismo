@@ -76,6 +76,16 @@ def _offer(prop: PropertyData, people: int) -> TourOffer:
     return TourOffer(prop, price, people, tour_total_cents(price, people))
 
 
+def quote_tour(prop: PropertyData, people: int) -> TourOffer | None:
+    """Ficha com total de um passeio escolhido no menu (PR 4): mesmas regras da busca (preço
+    cadastrado e vagas máximas); fora delas, `None` e nada é calculado."""
+    if prop.price_per_person_cents is None or not prop.offers(Modality.PASSEIO):
+        return None
+    if prop.max_guests is not None and people > prop.max_guests:
+        return None
+    return _offer(prop, people)
+
+
 def _matches(prop: PropertyData, query: TourQuery, terms: list[str]) -> bool:
     if not prop.offers(Modality.PASSEIO) or prop.price_per_person_cents is None:
         return False

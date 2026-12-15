@@ -5,6 +5,22 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Adicionado (D119)
+- Agência de passeios: menu de navegação. "Oi" abre o menu (todos os passeios, só os leves,
+  por data e pessoas, consultor); cada passeio abre a ficha com calcular, reservar, outros e
+  menu. Números, "a segunda" e "o último" escolhem, e texto livre continua indo para a
+  conversa. "menu" e "voltar" sempre funcionam.
+- Botões das opções no `/demo/` e no chat do site.
+
+### Alterado (D118)
+- Listas de passeios mostram o valor por pessoa do cadastro; o total do grupo continua só com
+  data e pessoas. A agência pode desligar em Configurações → Menu.
+
+### Corrigido (D120)
+- Depois do atendimento do consultor, a conversa recomeça sem os filtros e opções antigos.
+- Test-drive: a passagem simulada avisa que ninguém foi chamado e a conversa continua.
+- "outros passeios fácil" e "leves" filtram sem precisar de "só".
+
 ### Corrigido (D117)
 - Agência de passeios: "algo na água", "passeio aquático" e "queremos remar" mostram os passeios
   na água do cadastro; tipo pedido que a agência não tem é dito, com as outras opções da data.

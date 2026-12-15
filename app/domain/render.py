@@ -15,6 +15,7 @@ from typing import Any, Final
 
 from jinja2 import Environment, StrictUndefined, select_autoescape
 
+from app.domain import money
 from app.domain.catalog import (
     TOUR_CATEGORY_LABELS,
     TOUR_LEVEL_LABELS,
@@ -30,6 +31,7 @@ from app.domain.modality import CLIENT_WORDS, LABELS, TOUR_MODALITIES, Modality,
 from app.domain.pricing import Flag, Quote, Stay
 from app.domain.search import Offer, SearchOutcome
 from app.domain.state import Slots
+from app.domain.tour_price import group_price_text, unit_price_text
 from app.domain.tours import TourOffer, TourOutcome
 from app.domain.visit_chat import long_label, slot_label
 
@@ -44,10 +46,8 @@ _env = Environment(
 )
 
 
-def brl(cents: int) -> str:
-    """12345678 → "R$ 123.456,78"."""
-    reais, centavos = divmod(cents, 100)
-    return f"R$ {reais:,}".replace(",", ".") + f",{centavos:02d}"
+brl: Final = money.brl
+"""Reexportado (PR 4): o formato do dinheiro mora em `money.py`, usado também pelo preço."""
 
 
 def br_date(day: date) -> str:
@@ -248,7 +248,7 @@ def _brief_prices(prop: PropertyData, enabled: Sequence[Modality]) -> list[str]:
         elif modality is Modality.TEMPORADA:
             lines.append(SEASON_PRICE_LINE)
         elif modality is Modality.PASSEIO and price is not None:
-            lines.append(f"Valor: {brl(price)} por pessoa")
+            lines.append(f"Valor: {unit_price_text(price)}")
     if any(prop.offers(m) for m in enabled if m is not Modality.TEMPORADA) and _fees(prop):
         lines.append(_fees(prop))  # D080: condomínio e IPTU do cadastro no resumo
     total = _monthly_total(prop) if Modality.LOCACAO_ANUAL in enabled else None
@@ -1271,6 +1271,12 @@ def tour_refine_intro(others: bool, easy_only: bool) -> str:
 
 CONSULTANT_OFFER: Final = "Quer que eu chame um consultor?"
 """D116: resposta que termina com esta pergunta deixa o "sim" seguinte abrir a passagem."""
+TEST_DRIVE_HANDOFF_NOTE: Final = (
+    "(Teste: num atendimento real, a conversa iria agora para um consultor da agência, com o "
+    "resumo do pedido. Aqui a passagem é só simulada: ninguém foi avisado e ninguém assumiu. "
+    "Pode continuar explorando os passeios.)"
+)
+"""Test-drive `/demo/<token>` (PR 4): a passagem não finge que um consultor assumiu."""
 # As mesmas situações das respostas da imobiliária, no vocabulário de turismo: o motor escolhe a
 # variante quando a agência só tem modalidades de passeio. Nenhuma traz valor, data ou código.
 
@@ -1320,7 +1326,7 @@ Destaques: {{ p.highlights }}
 {% if p.meeting_point %}
 Ponto de encontro: {{ p.meeting_point }}
 {% endif %}
-Valor: {{ o.price_per_person_cents | brl }} por pessoa · {{ people }}: {{ o.total_cents | brl }}
+Valor: {{ price }}
 {% if p.includes %}
 Inclui: {{ p.includes }}
 {% endif %}
@@ -1352,8 +1358,61 @@ def _tour_details(prop: PropertyData) -> str:
 def render_tour_card(offer: TourOffer) -> str:
     return _TOUR_CARD.render(
         p=offer.property, o=offer, details=_tour_details(offer.property),
-        people=plural(offer.people, "pessoa", "pessoas"), conditions=TOUR_CONDITIONS,
+        price=group_price_text(
+            offer.price_per_person_cents, plural(offer.people, "pessoa", "pessoas"),
+            offer.total_cents,
+        ),
+        conditions=TOUR_CONDITIONS,
     ).strip()  # fmt: skip
+
+
+_TOUR_DETAIL = _env.from_string(
+    """*{{ p.title }}* ({{ p.code }})
+{% if details %}
+{{ details }}
+{% endif %}
+{% if p.duration %}
+Duração: {{ p.duration }}
+{% endif %}
+{% if p.highlights %}
+Destaques: {{ p.highlights }}
+{% endif %}
+{% if p.meeting_point %}
+Ponto de encontro: {{ p.meeting_point }}
+{% endif %}
+{% if price %}
+Valor: {{ price }}
+{% endif %}
+{% if p.includes %}
+Inclui: {{ p.includes }}
+{% endif %}
+{% if p.requirements %}
+Requisitos: {{ p.requirements }}
+{% endif %}
+{% if p.children_info %}
+Crianças: {{ p.children_info }}
+{% endif %}
+{% if p.photos_url %}
+Fotos: {{ p.photos_url }}
+{% endif %}
+{{ conditions }}"""
+)
+
+
+def render_tour_detail(prop: PropertyData, *, prices: bool) -> str:
+    """Ficha completa de um passeio escolhido no menu, sem data (PR 4): o valor por pessoa do
+    cadastro (se a agência mostra) e nunca o total do grupo, que pede data e pessoas."""
+    cents = prop.price_per_person_cents
+    price = unit_price_text(cents) if prices and cents is not None else None
+    return _TOUR_DETAIL.render(
+        p=prop, details=_tour_details(prop), price=price, conditions=TOUR_CONDITIONS
+    ).strip()
+
+
+def render_tour_quote(offer: TourOffer, tour_date: date) -> str:
+    """Ficha de um passeio escolhido no menu com data e pessoas (PR 4): sem o "1)" das listas
+    (os números da tela são as ações), com o total calculado pelo código e o aviso legal."""
+    return "\n\n".join([f"Para {br_date(tour_date)}:", render_tour_card(offer), TOUR_LEGAL_NOTICE])
 
 
 def render_tours(outcome: TourOutcome, tour_date: date | None) -> str:

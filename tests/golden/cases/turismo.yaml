@@ -9,14 +9,14 @@
 - id: T01
   kind: fluxo
   catalog: kaya
-  description: Primeiro contato pergunta que tipos de passeio existem (lista sem preço)
+  description: Primeiro contato pergunta que tipos de passeio existem (lista com valor por pessoa e sem total do grupo; emenda do PR 4 à D108/D115)
   turns:
     - guest: Oi! Vi vocês no Instagram, que tipo de passeio vocês fazem?
       expect:
         action: answer_tour
         topic: tipos
-        contains: ["Estes são os passeios que temos hoje:", "*Canoagem no Rio Jaguareguava* (KAYA05): Aventura · nível fácil · 3 horas", "me diga a data e quantas pessoas vão"]
-        not_contains: ["R$", "corretor", "imóvel"]
+        contains: ["Estes são os passeios que temos hoje:", "*Canoagem no Rio Jaguareguava* (KAYA05): Aventura · nível fácil · 3 horas · R$ 120,00 por pessoa", "Para ver o total do grupo, me diga a data e quantas pessoas vão"]
+        not_contains: ["pessoas: R$", "pessoa: R$", "corretor", "imóvel"]
 
 - id: T02
   kind: fluxo

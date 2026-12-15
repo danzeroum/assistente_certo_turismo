@@ -26,8 +26,10 @@ from app.domain.institutional import (
     profile_from,
 )
 from app.domain.menu import MENU_ITEMS
-from app.domain.modality import LABELS, ORDER, normalize
+from app.domain.modality import LABELS, ORDER, TOUR_MODALITIES, normalize
 from app.domain.phones import InvalidPhoneError, to_e164
+from app.domain.tour_menu import ROOT_OPTIONS
+from app.domain.tour_price import UNIT_PRICE_KEY, unit_price_enabled
 from app.models import AppUser, Consent, Contact, Tenant, TenantMember
 from app.models.enums import ConsentPurpose, MemberRole, Tone
 from app.web.common import auth, redirect, render, verify_csrf
@@ -139,6 +141,10 @@ async def _settings(
         ],
         "profile_max": MAX_FIELD, "hours": _hours_rows(hours_of(tenant)),
         "menu_options": _menu_options(tenant), "takeover_choices": TAKEOVER_LABELS,
+        "unit_price": unit_price_enabled(tenant.menu_config),
+        # Agência só de passeios (PR 4): o menu é o da navegação híbrida, fixo.
+        "tour_menu": [label for _, label in ROOT_OPTIONS]
+        if active_modalities and set(active_modalities) <= TOUR_MODALITIES else None,
         "error": error, "notice": notice,
     }  # fmt: skip
     return render(request, "panel/settings.html", values, status_code=400 if error else 200)
@@ -365,6 +371,8 @@ async def save_menu(request: Request, ctx: ManagerCtx) -> Response:
         if text:
             labels[str(number)] = text
     config: dict[str, Any] = {"numbers": numbers, "labels": labels} if numbers else {}
+    if form.get("valor_por_pessoa") != "sim":  # PR 4: padrão ligado; só o "desligado" é gravado
+        config[UNIT_PRICE_KEY] = False
     async with ctx.db() as session:
         await session.execute(
             update(Tenant).where(Tenant.id == ctx.tenant_id).values(menu_config=config)

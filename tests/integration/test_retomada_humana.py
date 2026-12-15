@@ -160,3 +160,24 @@ async def test_meta_redelivery_after_downtime_does_not_duplicate_anything(world:
         await world.processor.process(world.tenant, conversation.id)
     assert len(world.gateway.sent) == sent and len(world.gateway.templates) == templates
     assert (await world.handoff()).id == handoff.id
+
+
+async def test_after_the_silence_ends_the_next_message_starts_clean(world: World) -> None:
+    """PR 4 (opção B): consultor assumiu pelo celular; vencido o prazo, a próxima mensagem volta
+    ao assistente sem os filtros e o foco de antes, uma vez só, e sem novo aviso de
+    privacidade (a conversa já teve a primeira resposta)."""
+    await team(world)
+    await world.say("Quero uma casa em Ubatuba para 4 pessoas")
+    before = await _conversation(world, GUEST)
+    assert (before.state_json.get("slots") or {}).get("guests") == 4
+    await _echo(world)
+    silenced = await _conversation(world, GUEST)
+    assert silenced.muted_until is not None and silenced.status == "human"
+    world.clock.now = silenced.muted_until + timedelta(minutes=1)
+    sent_before = len(world.gateway.sent)
+    await world.say("oi, voltei")
+    after = await _conversation(world, GUEST)
+    assert after.muted_until is None and after.status == "assistant"
+    assert (after.state_json.get("slots") or {}).get("guests") is None
+    replies = [m for m in world.gateway.sent[sent_before:] if m.to == GUEST]
+    assert replies and all("privacidade" not in str(m).lower() for m in replies)

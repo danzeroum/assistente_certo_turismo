@@ -124,6 +124,7 @@
 | `app/domain/messages.py` | Textos fixos enviados ao hóspede pelo código (não passam pelo LLM). |
 | `app/domain/meta_errors.py` | Erros de envio da Meta (WhatsApp Cloud API) em português, com o que fazer (UX-1). Puro. |
 | `app/domain/modality.py` | Modalidades de negócio: temporada, locação anual, venda (D052) e passeio (D106). Puro, sem I/O. |
+| `app/domain/money.py` | Dinheiro em texto (centavos → "R$ 1.234,56"). Puro, sem I/O. |
 | `app/domain/notices.py` | Avisos ativos por WhatsApp (templates aprovados na Meta) e textos ao hóspede da passagem. |
 | `app/domain/onboarding.py` | Assistente de implantação (RF28): os 7 passos e quanto já foi feito. Puro. |
 | `app/domain/para_resolver.py` | Lista "Para resolver" do Início do gestor (D073). Puro: recebe fatos, devolve itens. |
@@ -145,7 +146,9 @@
 | `app/domain/tenant_admin.py` | Gestão de imobiliárias pelo operador (D084): regras puras, sem I/O. |
 | `app/domain/test_drive.py` | Test-drive da agência de turismo pelo link do operador (D112). Puro, sem I/O. |
 | `app/domain/tour_groups.py` | Grupos fechados e lista de interesse (D109). Puro, sem I/O. |
+| `app/domain/tour_menu.py` | Navegação híbrida de turismo (PR 4; estende a D064). Puro, sem I/O nem LLM. |
 | `app/domain/tour_policies.py` | Perguntas de política e logística dos passeios (D116, R2). Puro, sem I/O. |
+| `app/domain/tour_price.py` | Preço de passeio em texto: uma função só para todas as rotas (PR 4, emenda à D108/D115). |
 | `app/domain/tour_refine.py` | Refinamento de uma lista de passeios já mostrada (D114, R3). Puro, sem I/O. |
 | `app/domain/tour_themes.py` | Sinônimos de turismo (D117, R5): "algo na água", "aquático", "remar" viram um tema lido pelo |
 | `app/domain/tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108). Puro, sem I/O. |
@@ -501,7 +504,10 @@
 | `tests/unit/domain/test_tour_chat.py` | Conversa de turismo no motor real (FakeLLM), sem banco (D106). |
 | `tests/unit/domain/test_tour_groups.py` | Grupo fechado e lista de interesse (D109): reconhecimento, etapas e resumo, tudo em código. |
 | `tests/unit/domain/test_tour_levels.py` | Todos os passeios agrupados por nível (D115, R4): assunto pelo código, grupos pelo nível |
+| `tests/unit/domain/test_tour_menu.py` | Navegação híbrida de turismo (PR 4): telas fixas, leitura estrita de número e ordinal, |
+| `tests/unit/domain/test_tour_menu_flow.py` | Navegação híbrida no motor real (FakeLLM, sem banco; PR 4): a cascata humano → pergunta de |
 | `tests/unit/domain/test_tour_policies.py` | Perguntas de política e logística dos passeios (D116, R2): assunto pelo código; resposta pela |
+| `tests/unit/domain/test_tour_price_parity.py` | Paridade do preço (PR 4, emenda à D108/D115): o mesmo passeio mostra exatamente o mesmo |
 | `tests/unit/domain/test_tour_refine.py` | 'Outros passeios' e 'só os leves' (D114, R3): o pedido é lido pelo código, e a lista nova |
 | `tests/unit/domain/test_tour_themes.py` | Sinônimos de turismo (D117, R5): "algo na água" lido pelo código e conferido nos dados do |
 | `tests/unit/domain/test_tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108): assunto pelo código, resposta |

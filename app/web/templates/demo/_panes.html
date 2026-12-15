@@ -1,5 +1,6 @@
 {% import "demo/_parts.html" as parts with context %}
 {{ parts.guest(view, true) }}
 {{ parts.notice(view, true) }}
+{{ parts.options(view, true) }}
 {% if view.mode == "apresentacao" %}{{ parts.brain(view, true) }}{% endif %}
 {{ parts.error_box(error, true) }}
