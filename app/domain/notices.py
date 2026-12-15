@@ -191,6 +191,8 @@ def _context_parts(summary: dict[str, Any]) -> list[str]:
     if summary.get("visita_pre_agendada"):
         # D089: o corretor vê o horário e sabe recusar ("1" assume e confirma).
         parts.append(f"visita pré-agendada {summary['visita_pre_agendada']} (2 recusa o horário)")
+    if summary.get("total_estimado"):
+        parts.append(f"total estimado {summary['total_estimado']}")
     if summary.get("observacao"):
         parts.append(str(summary["observacao"]))
     if summary.get("pendencias"):

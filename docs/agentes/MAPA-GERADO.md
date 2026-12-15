@@ -510,6 +510,7 @@
 | `tests/unit/domain/test_tour_menu_flow.py` | Navegação híbrida no motor real (FakeLLM, sem banco; PR 4): a cascata humano → pergunta de |
 | `tests/unit/domain/test_tour_phase2a.py` | PR 5, fase 2a: achados determinísticos da massa Kaya. |
 | `tests/unit/domain/test_tour_phase2b.py` | PR 5b, fase 2: roteamento determinístico de turismo. |
+| `tests/unit/domain/test_tour_phase2c.py` | PR 5c, fase 2: fechos e resumo. |
 | `tests/unit/domain/test_tour_policies.py` | Perguntas de política e logística dos passeios (D116, R2): assunto pelo código; resposta pela |
 | `tests/unit/domain/test_tour_price_parity.py` | Paridade do preço (PR 4, emenda à D108/D115): o mesmo passeio mostra exatamente o mesmo |
 | `tests/unit/domain/test_tour_refine.py` | 'Outros passeios' e 'só os leves' (D114, R3): o pedido é lido pelo código, e a lista nova |

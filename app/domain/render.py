@@ -1464,6 +1464,19 @@ def render_tour_detail(prop: PropertyData, *, prices: bool) -> str:
     ).strip()
 
 
+TOUR_ESTIMATE_CAVEAT: Final = "estimativa pelo cadastro; o consultor confirma valor e vaga"
+
+
+def tour_handoff_estimate(offer: TourOffer) -> str:
+    """Total estimado no resumo da passagem (PR 5c, A10): o mesmo formatador da ficha (D118),
+    sempre com a ressalva de que quem confirma é o consultor."""
+    price = group_price_text(
+        offer.price_per_person_cents, plural(offer.people, "pessoa", "pessoas"),
+        offer.total_cents,
+    )  # fmt: skip
+    return f"{price} ({TOUR_ESTIMATE_CAVEAT})"
+
+
 def render_tour_quote(offer: TourOffer, tour_date: date) -> str:
     """Ficha de um passeio escolhido no menu com data e pessoas (PR 4): sem o "1)" das listas
     (os números da tela são as ações), com o total calculado pelo código e o aviso legal."""
