@@ -1544,3 +1544,22 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 - Extra: "trabalho" sozinho deixou de ancorar o 1º de maio (bug antigo, também no aluguel).
 - Testes: `tests/unit/domain/test_tour_phase2a.py` (23). Massa (FakeLLM): 92 → 97 casos sem
   falha, BLOQUEADOR 2 → 0.
+
+## PR 5b · Fase 2: roteamento A1, A2, A5, C1, C2, C3 (D123)
+
+- Detectores puros em `app/domain/tour_routes.py`; assuntos `cancelamento` e `preco_epoca` em
+  `tour_policies.py`; rotas no motor (`_tour_route` antes da IA, `_tour_reroute` depois).
+- Testes: `tests/unit/domain/test_tour_phase2b.py` (68).
+- Massa: FakeLLM 97 → 133 casos sem falha (BLOQUEADOR 0). Amostra da Maritaca: 41/42 sem falha
+  (só o MENOR de crianças, A3, que fica para o PR 5c), e 10 casos extras fora da amostra passam.
+
+## PR 5c · Fase 2: A8, A3, A10 (D124)
+
+- A8: todos os assuntos de política da mensagem numa resposta só, com a oferta uma vez, e o
+  pedido de data e pessoas quando também perguntam valor ou vaga.
+- A3: resposta sobre crianças termina com o próximo passo.
+- A10: total estimado no resumo da passagem (só com passeio, data e pessoas), com a ressalva.
+- Testes: `tests/unit/domain/test_tour_phase2c.py`.
+- Massa: FakeLLM 133 → 138 casos sem falha (BLOQUEADOR 0). Amostra da Maritaca: 42/42 sem
+  falha (b13-06 responde animais e chuva e pede data e pessoas; b03-10 termina com o próximo
+  passo). Bateria principal da Maritaca: 40/40 sem falha.

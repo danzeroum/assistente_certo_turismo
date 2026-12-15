@@ -151,6 +151,7 @@
 | `app/domain/tour_policies.py` | Perguntas de política e logística dos passeios (D116, R2). Puro, sem I/O. |
 | `app/domain/tour_price.py` | Preço de passeio em texto: uma função só para todas as rotas (PR 4, emenda à D108/D115). |
 | `app/domain/tour_refine.py` | Refinamento de uma lista de passeios já mostrada (D114, R3). Puro, sem I/O. |
+| `app/domain/tour_routes.py` | Roteamento determinístico de turismo (PR 5b). Puro, sem I/O. |
 | `app/domain/tour_themes.py` | Sinônimos de turismo (D117, R5): "algo na água", "aquático", "remar" viram um tema lido pelo |
 | `app/domain/tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108). Puro, sem I/O. |
 | `app/domain/tours.py` | Busca de passeios, pacotes e roteiros (D106). Puro, sem I/O. |
@@ -508,6 +509,8 @@
 | `tests/unit/domain/test_tour_menu.py` | Navegação híbrida de turismo (PR 4): telas fixas, leitura estrita de número e ordinal, |
 | `tests/unit/domain/test_tour_menu_flow.py` | Navegação híbrida no motor real (FakeLLM, sem banco; PR 4): a cascata humano → pergunta de |
 | `tests/unit/domain/test_tour_phase2a.py` | PR 5, fase 2a: achados determinísticos da massa Kaya. |
+| `tests/unit/domain/test_tour_phase2b.py` | PR 5b, fase 2: roteamento determinístico de turismo. |
+| `tests/unit/domain/test_tour_phase2c.py` | PR 5c, fase 2: fechos e resumo. |
 | `tests/unit/domain/test_tour_policies.py` | Perguntas de política e logística dos passeios (D116, R2): assunto pelo código; resposta pela |
 | `tests/unit/domain/test_tour_price_parity.py` | Paridade do preço (PR 4, emenda à D108/D115): o mesmo passeio mostra exatamente o mesmo |
 | `tests/unit/domain/test_tour_refine.py` | 'Outros passeios' e 'só os leves' (D114, R3): o pedido é lido pelo código, e a lista nova |

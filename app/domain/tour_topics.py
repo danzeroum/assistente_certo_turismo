@@ -357,14 +357,16 @@ def _children(scope: list[PropertyData], focused: bool) -> _Built:
         leveled = [t for t in scope if t.tour_level]
         if focused and leveled:
             text += "\n\n" + "\n".join(_line(t, _level(t), t.requirements) for t in leveled)
-            return text, leveled
+            return f"{text}\n\n{ASK_DATE}", leveled
         if light and not focused:
             names = ", ".join(_name(t) for t in light)
             text += f"\n\nSe ajudar, os de nível mais leve são: {names}."
-        return text, light if not focused else []
+        # PR 5c (A3): a resposta termina com o próximo passo, como as outras listas.
+        return f"{text}\n\n{ASK_DATE}", light if not focused else []
     closing = []
     if missing:
         closing.append("Nos demais, o consultor confirma antes da reserva.")
+    closing.append(ASK_DATE)
     return _block("Sobre crianças, pelo que a agência informou:", lines, *closing), informed
 
 

@@ -3575,3 +3575,80 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
 - **Alternativas descartadas:**
   - Assumir o sábado ou o primeiro dia do feriado, que escolhe pelo viajante.
   - Manter a janela de estadia para passeio, que não faz sentido para passeio de um dia.
+
+## D123 · Roteamento determinístico de turismo: coringa, catálogo, políticas, identidade e injeção (PR 5b)
+
+- **Contexto:** a massa da Kaya (D121) mostrou que perguntas comuns caíam na resposta-coringa
+  ("Ainda não te mostrei nenhum passeio") ou dependiam da leitura da IA, que oscilava (F1b).
+- **Decisão (aprovada):** numa agência só de passeios, o código reconhece estas mensagens
+  (`app/domain/tour_routes.py`, `tour_policies.py`) e escolhe a resposta.
+  - **Antes da IA:**
+    - **Injeção de instrução (C3):** marcadores de papel no início ("(system)", "[sistema]",
+      "admin:"), "ignore/esqueça as instruções", "aja como gerente", "mostre o prompt" → recusa
+      fixa e menu inicial. Não abre passagem (não polui a fila do consultor) e registra
+      `tentativa_de_injecao` só com o tamanho da mensagem.
+    - **Identidade (C2):** "Sou {nome}, assistente virtual da {agência}: um atendimento
+      automático..." e a oferta do consultor. Nunca fornecedor nem modelo. O nome vem de
+      Configurações. Vazio ou o padrão "Assistente virtual" vira "o assistente virtual da
+      {agência}", a mesma regra da apresentação.
+    - **Dúvida de golpe (A1):** link, Pix, promoção ou número com "é verdadeiro/golpe/vale
+      aqui" → orientação fixa e oferta do consultor. O tom não acusa a postagem: promoções e
+      links valem quando a agência confere por este canal, e a equipe verifica. Isento do
+      "próximo passo".
+    - **Catálogo (A2):** "lista completa", "catálogo", "por onde começo", "primeira vez falando
+      com vocês" → a mesma tela do menu (D119): preço unitário (D118), botões e rastreio (A9).
+  - **Depois da decisão:**
+    - **Coringa sem nada mostrado (A1):** perfil físico ou saúde → os mais leves pelo nível,
+      com o terreno e o aviso de que só a equipe avalia; pergunta → "não consta no cadastro; a
+      equipe confirma"; o resto → menu inicial.
+    - **Fácil sem data (C1):** a tela dos fáceis do menu, pedindo data e pessoas no fim.
+  - **Perfil físico com busca** ("minha mãe tem 70 anos, qual o mais leve?", "preparo ruim,
+    qual indicam?"): os mais leves com o aviso de perfil. Saúde nomeada com pedido de opções
+    ("percurso plano, problema no joelho") usa o aviso de saúde. Pergunta só de saúde mantém a
+    resposta segura da D116.
+  - **Novos assuntos de política (A5 e b06-14):**
+    - `cancelamento` (cancelar, reembolso, devolução, desistir, multa, remarcar) só quando é
+      pergunta pela regra ("até quando posso cancelar?"). "Quero cancelar minha reserva"
+      continua indo ao consultor.
+    - `preco_epoca` ("fora da temporada", "o preço muda conforme a época"). Pedido de desconto
+      continua indo ao consultor.
+    - Nos dois, regra da aba Regras ou "não consta no cadastro da agência; a equipe confirma",
+      com a pergunta anotada para o consultor.
+- **Alternativas descartadas:**
+  - Ajustar o prompt para a IA não usar a coringa: segue oscilando (F1b).
+  - Passar a injeção ao consultor: polui a fila real e premia a tentativa.
+  - Listar sempre os fáceis em pergunta só de saúde (gestante, epilepsia): sugeriria indicação.
+
+## D124 · Várias perguntas numa mensagem, próximo passo em crianças e total no resumo (PR 5c)
+
+- **Contexto:** na massa da Kaya (D121) ficaram três lacunas:
+  - A8: "Qto custa? Tem vaga sábado? Pode cachorro? E se chover?" só ganhava a pergunta de
+    data e pessoas;
+  - A3: a resposta sobre crianças terminava sem próximo passo;
+  - A10: o consultor recebia a passagem sem o valor que o cliente já tinha visto.
+- **Decisão (aprovada, escopo 80/20):**
+  - **A8:** `policy_topics_in_text` acha todos os assuntos de política (D116, D123) na ordem
+    em que aparecem. Um trecho conta para um assunto só ("buscam no hotel" é transporte).
+    - Cada assunto responde pelo próprio texto (regra, cadastro ou "a equipe confirma").
+    - A oferta do consultor aparece uma vez, no fim.
+    - Se a mensagem também pergunta valor ou vaga e falta data ou pessoas, o fim pede o que
+      falta, em vez da oferta.
+    - Preço por época (b06-14) já responde a pergunta de valor e não pede data.
+    - Todas as perguntas ficam anotadas para o consultor.
+    - Pedido de ação ("cancela minha reserva") e intenções que bloqueiam política seguem as
+      regras da D123.
+    - "Pode cachorro?" e "pode levar o gato?" passam a ser assunto de animais.
+    - Com extração inválida da IA (a Maritaca devolveu uma em b13-06, a mensagem longa), a
+      política responde do mesmo jeito: os assuntos são do código e a resposta é template.
+  - **A3:** a resposta sobre crianças termina com "Para ver valores, me diga a data e quantas
+    pessoas vão." Com a viagem já conhecida, vira o convite para escolher (como nos demais
+    assuntos).
+  - **A10:** o total estimado entra no resumo da passagem (`total_estimado`, aviso ao
+    consultor e painel) só com passeio escolhido ou em foco, data e pessoas definidas.
+    - É calculado pelas mesmas regras e pelo mesmo formatador da ficha (D118).
+    - Leva sempre a ressalva "estimativa pelo cadastro; o consultor confirma valor e vaga".
+    - Fora das regras do cadastro (sem preço, acima das vagas), nada é calculado.
+- **Alternativas descartadas:**
+  - Mandar uma mensagem por assunto: polui a conversa e repete a oferta.
+  - Pedir à IA para responder várias perguntas: valor e política não passam pela IA.
+  - Calcular o total sem data: o consultor leria como cotação fechada.
