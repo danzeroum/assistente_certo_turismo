@@ -87,7 +87,10 @@ class _Channel:
 
 async def _resolve(request: Request, key: str) -> _Channel | JSONResponse:
     """Chave → imobiliária → canal (sob RLS) → origem conferida. Erro já vem pronto."""
-    origin = request.headers.get("origin")
+    headers = request.headers
+    origin = webchat.request_origin(
+        headers.get("origin"), headers.get("referer"), headers.get("sec-fetch-site")
+    )
     sessions = request.app.state.sessions
     tenant_id = await route_web_tenant(sessions, key)
     if tenant_id is None:
@@ -95,15 +98,31 @@ async def _resolve(request: Request, key: str) -> _Channel | JSONResponse:
     bind_context(tenant_id=str(tenant_id))
     async with tenant_session(sessions, tenant_id) as session:
         channel = await web_channel(session, key)
-        tenant_status = await session.scalar(select(Tenant.status).where(Tenant.id == tenant_id))
+        row = (
+            await session.execute(
+                select(Tenant.status, Tenant.is_demo).where(Tenant.id == tenant_id)
+            )
+        ).first()
     if channel is None:
         return _error(status.HTTP_404_NOT_FOUND, "canal desconhecido")
-    if origin is None or not webchat.origin_allowed(origin, channel.allowed_origins):
+    tenant_status, is_demo = row if row else (None, False)
+    if origin is None or not webchat.origin_allowed(
+        origin, _allowed(channel, is_demo=is_demo, base=request.app.state.settings.public_base_url)
+    ):
         log.info("webchat_origem_recusada", tem_origem=origin is not None)
         return _error(status.HTTP_403_FORBIDDEN, "site não autorizado para este chat")
     if not channel.enabled or tenant_status in OUT_OF_SERVICE:  # D084/D097: suspensa ou arquivada
         return _error(status.HTTP_503_SERVICE_UNAVAILABLE, UNAVAILABLE, origin)
     return _Channel(tenant_id, channel, origin.lower().rstrip("/"))
+
+
+def _allowed(channel: WebChannel, *, is_demo: bool, base: str) -> list[str]:
+    """Lista do painel; na agência de demonstração, também a origem do próprio app, onde fica a
+    página `/experimente` (que só existe para elas): mudar `PUBLIC_BASE_URL` ou a lista do
+    painel não derruba a demonstração."""
+    if not is_demo:
+        return channel.allowed_origins
+    return [*channel.allowed_origins, webchat.site_origin(base)]
 
 
 def _ip_hash(request: Request) -> str:

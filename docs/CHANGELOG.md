@@ -5,6 +5,15 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Corrigido (D111)
+- O chat da página `/experimente` não recebia as respostas (403 "site não autorizado" na busca
+  de mensagens, que o navegador faz sem o cabeçalho `Origin`).
+- Selo de alerta da passagem no simulador voltou a aparecer.
+
+### Alterado (D111)
+- Simulador: conversa de passeio mostra local, data, pessoas, perfil e categoria em vez de
+  bairro e quartos; "corretor" virou "consultor".
+
 ### Alterado (Kaya, D110)
 - Destaques e cuidados dos sete passeios da Kaya conferidos com as descrições originais
   completas; nenhum dado pendente da agência foi preenchido.

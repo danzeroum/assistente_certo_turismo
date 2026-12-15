@@ -162,3 +162,40 @@ def _poll_site(
                headers={"X-Webchat-Sessao": token}, params=query)  # fmt: skip
     assert got.status_code == 200, got.text
     return dict(got.json())
+
+
+async def test_try_page_polls_without_origin_header(
+    panel: PanelClient, app_sessions: Sessions, ops_sessions: Sessions, settings: Settings
+) -> None:
+    """D111: o navegador não manda `Origin` no GET da mesma origem (`/experimente` buscando
+    `/mensagens`). Vale o `Referer` da própria página, conferido contra a lista do canal mais a
+    origem do app (só na agência de demonstração); site de fora segue barrado."""
+    demo = await seed_tour_demo(ops_sessions, app_sessions, LITORAL, now=NOW, public_base_url=SITE)
+    key = demo.web_key
+    assert key
+    app_origin = settings.public_base_url.rstrip("/")
+    token = _session(panel, key, origin=app_origin)  # POST: o navegador manda Origin
+    path = f"/api/webchat/{key}/mensagens"
+
+    def poll(**headers: str) -> int:
+        sent = {"X-Webchat-Sessao": token, **headers}
+        return int(panel.http.get(path, headers=sent).status_code)
+
+    page = f"{app_origin}/experimente/{key}"
+    assert poll(Referer=page, **{"Sec-Fetch-Site": "same-origin"}) == 200
+    assert poll(Referer=page) == 200  # navegador sem Sec-Fetch-*
+    assert poll(Referer=page, **{"Sec-Fetch-Site": "cross-site"}) == 403
+    assert poll() == 403  # sem Origin nem Referer
+    forged = {"Sec-Fetch-Site": "same-origin"}
+    assert poll(Referer="https://golpe.exemplo.net/x", **forged) == 403
+    assert poll(Referer="javascript:alert(1)", **forged) == 403
+
+    tenant_id = demo.demo.tenant_id
+    async with ops_sessions.begin() as session:  # o papel do app não muda `is_demo`
+        await session.execute(update(Tenant).where(Tenant.id == tenant_id).values(is_demo=False))
+    try:
+        assert poll(Referer=page, **forged) == 403  # fora da demonstração: só a lista do painel
+        assert poll(Origin=SITE) == 200
+    finally:
+        async with ops_sessions.begin() as session:
+            await session.execute(update(Tenant).where(Tenant.id == tenant_id).values(is_demo=True))

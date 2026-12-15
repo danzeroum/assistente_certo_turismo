@@ -248,7 +248,7 @@ class LiveSimulator:
         self, tenant_id: uuid.UUID, user_id: uuid.UUID, persona: sim.Persona,
         handoff_id: uuid.UUID, handoffs: HandoffService,
     ) -> None:  # fmt: skip
-        """Assume, como corretor, uma passagem desta conversa de teste (mesmo serviço do painel:
+        """Assume, como consultor, uma passagem desta conversa de teste (mesmo serviço do painel:
         a conversa fica com humano e o assistente para de responder esse telefone)."""
         await self._require_eligible(tenant_id, user_id)
         async with tenant_session(self.sessions, tenant_id, user_id=user_id) as session:
@@ -296,7 +296,7 @@ class LiveSimulator:
                 .limit(1)
             )
             if conversation is None:
-                state.facts = sim.slot_facts({})
+                state.facts = sim.slot_facts({}, info.modalities)
                 return state
             oldest = await self._oldest_pending(session, persona)
             typing = sim.typing_state(oldest, now)
@@ -308,7 +308,8 @@ class LiveSimulator:
             if conversation.muted_until is not None and conversation.muted_until > now:
                 state.warning = sim.HUMAN_WARNING
             slots = (conversation.state_json or {}).get("slots") or {}
-            state.facts, state.required = sim.slot_facts(slots), sim.required_labels(slots)
+            state.facts = sim.slot_facts(slots, info.modalities)
+            state.required = sim.required_labels(slots)
             state.messages = await self._messages(session, conversation.id)
             state.intent = await self._intent(session, conversation.id)
             events = await self._events(session, conversation.id)
@@ -416,7 +417,7 @@ def _card(result: dict[str, Any], prop: Property | None, query: dict[str, Any]) 
         nightly = sim.nightly_reference(total, query.get("check_in"), query.get("check_out"))
     return PropertyCard(
         code=str(result["code"]),
-        title=prop.title if prop else "(imóvel fora da versão atual)",
+        title=prop.title if prop else "(opção fora da versão atual)",
         neighborhood=(prop.neighborhood or "—") if prop else "—",
         bedrooms=prop.bedrooms if prop else None,
         price_label=sim.price_label(modality, result, query),

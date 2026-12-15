@@ -3190,3 +3190,29 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
     `requisitos` e `inclui` comportam o texto.
   - Pedir ao modelo para separar as duas versões do Elefante: o passeio citado é fato e fica no
     código, como os assuntos do D108.
+
+## D111 · Chat do site na mesma origem e resumo de passeio no simulador
+
+- **Contexto:** na página `/experimente/<chave>` o chat abria a sessão (POST, com `Origin`), mas
+  a busca de mensagens (`GET /api/webchat/<chave>/mensagens`) voltava 403 "site não autorizado"
+  (`webchat_origem_recusada`, `tem_origem: false`): o navegador não manda `Origin` num GET da
+  mesma origem. Além disso, a página só funcionava se a origem do app estivesse na lista salva
+  pelo `seed-demo`, que mudar `PUBLIC_BASE_URL` ou editar a lista no painel quebrava. No
+  simulador, uma conversa de passeio mostrava "Bairro" e "Quartos (mín.)", e o selo de alerta
+  da passagem nunca acendia (procurava "corretor" num rótulo que já dizia "consultor").
+- **Escolha:**
+  - Sem `Origin`, a origem vem do `Referer`, só quando `Sec-Fetch-Site` é `same-origin` ou
+    não veio (navegador antigo). A origem obtida passa pela **mesma lista** do canal:
+    site de fora continua 403, e sem `Origin` nem `Referer` também. `Referrer-Policy` do app é
+    `same-origin` e a do Caddy é `strict-origin-when-cross-origin`: as duas mandam o `Referer`
+    na mesma origem.
+  - Agência **de demonstração** (`is_demo`, as únicas com `/experimente`): a origem do próprio
+    app (`PUBLIC_BASE_URL`) entra na lista aceita. Agência real: só a lista do painel.
+  - Simulador: pedido de passeio (modalidade `passeio` ou agência só de passeios ainda sem
+    modalidade) mostra Local/Destino, Data, Pessoas, Nível/Perfil e Categoria; textos
+    "corretor" do simulador viram "consultor" e o selo de alerta volta a acender.
+- **Alternativas descartadas:**
+  - Aceitar qualquer pedido sem `Origin`: abriria o canal para qualquer página que só faça GET.
+  - Usar o cabeçalho `Host` como origem: vem do cliente; o `Referer` conferido contra a lista
+    dá a mesma garantia sem confiar no `Host`.
+  - Mandar `Origin` à mão no `webchat.js`: o navegador não deixa definir esse cabeçalho.
