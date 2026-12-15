@@ -22,3 +22,9 @@ def test_short_version_for_health() -> None:
 
 def test_every_entry_is_complete() -> None:
     assert all(e.meaning and e.action for e in META_ERRORS.values())
+
+
+def test_meta_errors_have_no_real_estate_words() -> None:
+    """D117: o painel de qualquer agência mostra esses textos; sem "corretor" nem "hóspede"."""
+    texts = " ".join(f"{e.meaning} {e.action}" for e in META_ERRORS.values()).lower()
+    assert "corretor" not in texts and "hóspede" not in texts and "imóvel" not in texts

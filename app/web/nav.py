@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.notices import summary_text
 from app.domain.onboarding import current, steps
 from app.domain.para_resolver import Falha, Pendencias, montar_fila
-from app.domain.segment import Rotulos, rotulos
+from app.domain.segment import Rotulos, rotulos, segmento_de
 from app.models import CalendarFeed, DataSnapshot, Handoff, SheetLink, Tenant, TenantChannel
 from app.models.enums import HandoffStatus, SnapshotStatus, TenantStatus
 from app.workers.calendars import ALERT_AFTER_FAILURES as FEED_ALERT
@@ -91,7 +91,7 @@ async def load_pendencias(session: AsyncSession, tenant: Tenant, now: datetime) 
         passagens_abertas=opened,
         passagem_mais_antiga=oldest.created_at if oldest else None,
         passagem_resumo=summary_text(oldest.summary) if oldest and oldest.summary else None,
-        pessoa_equipe=rotulos().pessoa_equipe,
+        pessoa_equipe=rotulos(segmento_de(tenant.modalities)).pessoa_equipe,
         datas_atualizadas=tenant.availability_updated_at,
         rascunhos=tuple((version, str(snapshot_id)) for version, snapshot_id in drafts),
         calendarios_falhando=tuple(_falha(f.property_code, f) for f in feeds),
@@ -108,5 +108,6 @@ async def load_nav(session: AsyncSession, tenant: Tenant, now: datetime) -> Nav:
         datas_alerta=any(item.acao_href in DATAS_HREFS for item in fila),
         canais_erro=p.telegram_parado,
         implantacao_concluida=tenant.status == TenantStatus.ACTIVE,
-        pausado=tenant.paused_at is not None, rotulo=rotulos(), para_resolver=len(fila),
+        pausado=tenant.paused_at is not None, rotulo=rotulos(segmento_de(tenant.modalities)),
+        para_resolver=len(fila),
     )  # fmt: skip

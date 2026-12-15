@@ -50,7 +50,7 @@ def test_failed_deliveries_are_an_error_with_meta_code() -> None:
     assert (
         health.reasons[0]
         == "3 mensagem(ns) não entregue(s) ao hóspede em 24 h (código 130497 da Meta: a Meta"
-        " bloqueou envios desta conta para o país do hóspede)"
+        " bloqueou envios desta conta para o país do cliente)"
     )
 
 

@@ -179,12 +179,13 @@ def _dates(order: dict[str, Any]) -> list[str]:
 
 
 def _context_parts(summary: dict[str, Any]) -> list[str]:
-    """Imóvel escolhido (ou em foco, ou as ofertas), observação e pendências."""
+    """Opção escolhida (ou em foco, ou as ofertas), observação e pendências. Sem "imóvel" nem
+    "passeio": o código já diz o que é, e o aviso serve aos dois ramos (D117)."""
     parts: list[str] = []
     if summary.get("casa_escolhida"):
         parts.append(f"escolheu {summary['casa_escolhida']}")
     elif summary.get("active_listing_code"):
-        parts.append(f"imóvel em foco {summary['active_listing_code']}")
+        parts.append(f"em foco {summary['active_listing_code']}")
     elif summary.get("casas_oferecidas"):
         parts.append("ofertas: " + ", ".join(summary["casas_oferecidas"]))
     if summary.get("visita_pre_agendada"):

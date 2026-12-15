@@ -24,10 +24,10 @@
     {% for v in visits %}
     <tr>
       <td data-rotulo="Quando">{{ v.when }}</td>
-      <td data-rotulo="Imóvel">{{ v.property }}
+      <td data-rotulo="Passeio">{{ v.property }}
         {%- if v.address %}<br><span class="dica">{{ v.address }}</span>{% endif %}
         {%- if v.maps_url %}<br><a href="{{ v.maps_url }}" target="_blank" rel="noopener noreferrer">Abrir no mapa</a>{% endif %}</td>
-      <td data-rotulo="Corretor">{{ v.broker }}</td>
+      <td data-rotulo="Consultor">{{ v.broker }}</td>
       <td data-rotulo="Situação"><span>{% if v.hold %}<span class="selo alerta">Pré-agendada</span><br><span class="dica">vale até {{ v.expires }}</span>
         {% else %}<span class="selo ok">Confirmada</span>{% if v.google %}<br><span class="dica">no Google Agenda</span>{% endif %}{% endif %}</span></td>
       <td data-rotulo="Ações">{% if v.hold %}
@@ -74,7 +74,7 @@
     <thead><tr><th>Consultor</th><th>Agenda</th><th>Última leitura</th><th><span class="oculto">Ações</span></th></tr></thead>
     <tbody>
     {% for s, label, last in brokers %}
-    <tr><td data-rotulo="Corretor">{{ s.name }}</td>
+    <tr><td data-rotulo="Consultor">{{ s.name }}</td>
       <td data-rotulo="Agenda">{% if s.status == statuses.CONNECTED %}<span class="selo ok">{{ label }}</span>
         {% elif s.status == statuses.EXPIRED %}<span class="selo erro">{{ label }}</span>
         {% else %}<span class="selo sem-ponto">{{ label }}</span>{% endif %}</td>

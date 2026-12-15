@@ -32,7 +32,7 @@ def clean_invite(name: str, email: str, role: str) -> tuple[str, str, MemberRole
     try:
         member_role = MemberRole(role)
     except ValueError as exc:
-        raise TeamError("Escolha gestor ou corretor.") from exc
+        raise TeamError("Escolha o papel: gestor ou consultor.") from exc
     if "@" not in email or not name:
         raise TeamError("Informe nome e e-mail.")
     return name, email, member_role

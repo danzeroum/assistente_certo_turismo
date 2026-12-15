@@ -575,7 +575,7 @@ class Desk:
         wanted = code.strip().upper()
         prop = await self._property(wanted)
         if prop is None:
-            raise _refuse("NOT_FOUND", f"Imóvel {wanted} não está na planilha aprovada.")
+            raise _refuse("NOT_FOUND", f"O código {wanted} não está na planilha aprovada.")
         text = render_brief(prop.to_data(), self._modalities())
         async with self._send_lock(client_id):
             return await self._deliver(

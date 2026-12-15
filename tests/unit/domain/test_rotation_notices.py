@@ -56,6 +56,10 @@ class TestNotices:
         assert summary_text({"pedido": {}, "casa_escolhida": "CASA05"}) == "escolheu CASA05"
         assert summary_text({}) == "sem detalhes ainda"
 
+    def test_summary_with_focus_has_no_real_estate_word(self) -> None:
+        """D117: o aviso serve a imobiliária e agência de passeios; o código diz o que é."""
+        assert summary_text({"active_listing_code": "KAYA05"}) == "em foco KAYA05"
+
     def test_reason_label(self) -> None:
         assert reason_label("choose") == "escolheu uma opção"
         assert reason_label("desconhecido") == "desconhecido"

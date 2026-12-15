@@ -7,6 +7,7 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 
 from tests.conftest import TEST_DATABASE_MIGRATION_URL, TEST_DATABASE_OPS_URL, TEST_DATABASE_URL
 from tests.factories import create_tenant, create_user, seed_tenant_data
@@ -187,3 +188,33 @@ def test_demo_link_migration_handles_legacy_links(alembic_config: Config) -> Non
         ops.commit()
     assert legacy == (None, 200, 0, "cliente", 3, True, True)
     assert forced == [("demo_link", True, True), ("demo_visitor", True, True)]
+
+
+def test_tours_migration_refuses_downgrade_with_tours_under_force_rls(
+    alembic_config: Config,
+) -> None:
+    """D117: a trava da descida da 0026 enxerga passeios mesmo com FORCE RLS em `tenant` e
+    `property` (antes via zero linhas e caía no erro cru do CHECK). A recusa desfaz tudo: o
+    banco fica no `head` e as duas tabelas seguem com RLS forçado."""
+    tenant_id = uuid.uuid4()
+    with psycopg.connect(TEST_DATABASE_OPS_URL, autocommit=True) as ops:
+        ops.execute(
+            "INSERT INTO tenant (id, name, slug, modalities) "
+            "VALUES (%s, 'Migração Passeios', %s, ARRAY['passeio'])",
+            (tenant_id, f"t-{tenant_id.hex[:12]}"),
+        )
+    try:
+        with pytest.raises(Exception, match="há passeios cadastrados"):
+            command.downgrade(alembic_config, "0025")
+        with psycopg.connect(TEST_DATABASE_OPS_URL) as ops:
+            forced = ops.execute(
+                "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class "
+                "WHERE relname IN ('property', 'tenant') ORDER BY relname"
+            ).fetchall()
+            version = ops.execute("SELECT version_num FROM alembic_version").fetchone()
+        assert forced == [("property", True, True), ("tenant", True, True)]
+        assert version == (ScriptDirectory.from_config(alembic_config).get_current_head(),)
+    finally:
+        with psycopg.connect(TEST_DATABASE_OPS_URL, autocommit=True) as ops:
+            ops.execute("DELETE FROM tenant WHERE id = %s", (tenant_id,))
+        command.upgrade(alembic_config, "head")
