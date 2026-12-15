@@ -43,7 +43,34 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | Chat do site na mesma origem e resumo de passeio no simulador (D111) | ✅ concluído | PR próprio | entra na próxima versão |
 | `seed-demo` só de turismo e test-drive de agência (D112) | ✅ concluído | PR próprio | entra na próxima versão |
 | Turismo PR 3a · respostas fixas no vocabulário de turismo e bateria no repo (D113) | ✅ concluído | PR próprio | entra na próxima versão |
+| Turismo PR 3b · "outros passeios" e "só os leves" com lista nova (D114) | ✅ concluído | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
+
+---
+
+## Turismo PR 3b · "outros passeios" e "só os leves" (D114) — 15/12/2026
+
+### Entregue
+- `app/domain/tour_refine.py`: pedido de outros passeios e de só os leves lido pelo código;
+  `TourQuery.exclude` e `TourQuery.easy_only` na busca.
+- Motor: busca nova sem os já mostrados (e só os fáceis, se pedido), com data e pessoas
+  mantidas e sem a categoria anterior; sem data, lista do catálogo e pede a data; lista vazia
+  diz isso e oferece o consultor.
+- Bateria: a conferência "só os leves" comparava o nível cadastrado ("facil") com "fácil" e
+  reprovava qualquer passeio; agora usa `EASY_LEVELS`.
+
+### Testes
+- `tests/unit/domain/test_tour_refine.py` (frases que pedem e que não pedem refinamento,
+  exclusão por nome, filtro de nível, busca), `tests/golden/test_turismo_refinamento.py`
+  ("outros" até acabar, fáceis até acabar, tipo sem passeio).
+- Camada A: A01, A02, A03, A07, A08 e F6c deixam de ser lacuna (17 restantes).
+- Maritaca (S5-br-sp, 40 cenários): 24 sem falha (PR 3a: 18; baseline: 15); BLOQUEADOR 3
+  (PR 3a: 9; baseline: 26), todos de agrupamento por nível (PR 3c). Relatório:
+  `docs/golden/bateria-turismo-maritaca-2026-12-15-pr3b.md`.
+
+### Fora deste PR
+- Agrupamento por nível (PR 3c); lacunas de catálogo (PR 3d); "algo na água" e sinônimos
+  (PR 3e, F6c ainda GRAVE com a Maritaca).
 
 ---
 

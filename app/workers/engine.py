@@ -26,7 +26,7 @@ from app.domain.budget import (
     scale,
     split_thousands,
 )
-from app.domain.catalog import BlockData, PropertyData, RateData
+from app.domain.catalog import BlockData, PropertyData, RateData, TourCategory, TourPace
 from app.domain.cues import (
     Cue,
     asks_exact_address,
@@ -95,13 +95,22 @@ from app.domain.state import (
     ConversationState,
     cite_from_catalog,
     focus,
+    merge_extraction,
     record_offer,
     resolve_reference,
     stay_from,
     with_focus,
 )
 from app.domain.tour_groups import GroupKind, GroupRequest, GroupStep
-from app.domain.tour_topics import answer, pace_in_text, points_back, topic_in_text, tours_named
+from app.domain.tour_refine import Refinement, excluded_by_name, refine, refinement_in_text
+from app.domain.tour_topics import (
+    answer,
+    pace_in_text,
+    points_back,
+    topic_in_text,
+    tour_list,
+    tours_named,
+)
 from app.domain.tours import TourOutcome, TourQuery, search_tours
 from app.domain.validator import validate_phrase
 from app.domain.visit_chat import VisitAgenda
@@ -497,6 +506,58 @@ def _loose_attribute_question(
     return Decision(Action.ASK, state, missing=("nothing_shown",))
 
 
+@dataclass(frozen=True)
+class _Refined:
+    """ "Outros passeios" / "só os leves" (D114) e o que sai da lista."""
+
+    refinement: Refinement
+    exclude: frozenset[str]
+
+    def note(self) -> str | None:
+        if self.refinement.easy_only:
+            return render.TOUR_EASY_NOTE
+        return render.TOUR_OTHERS_NOTE if self.exclude else None
+
+    def empty_text(self, category: TourCategory | None = None) -> str | None:
+        """Lista vazia: com um tipo pedido, a resposta de sempre (mude o tipo de passeio); "não
+        há outros" só quando o que esvaziou foi tirar os já mostrados."""
+        if category is not None:
+            return None
+        if self.refinement.easy_only:
+            return render.TOUR_NO_EASY
+        return render.TOUR_NONE_LEFT if self.exclude else None
+
+
+_REFINE_BLOCKERS: Final = frozenset({
+    IntentKind.VISIT, IntentKind.PROPOSAL, IntentKind.HUMAN, IntentKind.NEGOTIATE,
+    IntentKind.COMPLAINT, IntentKind.PAYMENT, IntentKind.CANCEL, IntentKind.OTHER_LANGUAGE,
+})  # fmt: skip
+"""Pedido de reserva, pessoa, reclamação ou pagamento seguem o fluxo de sempre, mesmo com
+"outro" na frase."""
+
+
+def _refined_state(
+    ctx: TurnContext, state: ConversationState, extraction: Extraction, refined: _Refined
+) -> ConversationState:
+    """Data e pessoas ditas agora entram; a categoria da busca anterior sai (era ela que
+    prendia a lista), a não ser que o viajante tenha pedido outra agora ("outros de barco");
+    "só os leves" fica como perfil leve para as buscas seguintes (D109)."""
+    merged = merge_extraction(state, extraction)
+    asked = extraction.slots_update.tour_category
+    named = excluded_by_name(ctx.new_text or "", _catalog_tours(ctx))
+    left_out = {t.tour_category for t in _catalog_tours(ctx) if t.code in named}
+    keep = asked if asked not in {*left_out, state.slots.tour_category} else None
+    update: dict[str, object] = {
+        "modality": merged.slots.modality or Modality.PASSEIO,
+        "tour_category": keep if refined.refinement.others else merged.slots.tour_category,
+    }
+    if refined.refinement.easy_only:
+        update["tour_pace"] = TourPace.LEVE
+    return merged.model_copy(update={
+        "slots": merged.slots.model_copy(update=update), "clarification_attempts": 0,
+    })  # fmt: skip
+
+
 class ConversationEngine:
     def __init__(self, llm: LLMClient) -> None:
         self.llm = llm
@@ -553,11 +614,12 @@ class ConversationEngine:
         extraction, state, cited = self._cite_from_catalog(ctx, extraction)
         extraction = self._modality_from_code(ctx, state, extraction)
         state = _with_tour_pace(ctx, state, text)
-        early = (
-            self._group_triage(ctx, state, extraction, text)
-            or self._early_reply(ctx, state, extraction)
-            or _tour_topic_reply(ctx, state, extraction, text)
+        early = self._group_triage(ctx, state, extraction, text) or self._early_reply(
+            ctx, state, extraction
         )
+        if early is None:
+            early = await self._tour_refinement(ctx, state, extraction, text, calls)
+        early = early or _tour_topic_reply(ctx, state, extraction, text)
         if early is not None:
             return early
         extraction, ambiguous = self._ground_budget(ctx, state, extraction)
@@ -1364,12 +1426,72 @@ class ConversationEngine:
             return f"{render.stay_echo(slots.check_in, slots.check_out)} {question}"
         return question
 
+    async def _tour_refinement(
+        self,
+        ctx: TurnContext,
+        state: ConversationState,
+        extraction: Extraction | None,
+        text: str,
+        calls: list[dict[str, Any]],
+    ) -> TurnResult | None:
+        """ "Outros passeios", "além da canoagem", "só os leves" (D114, R3) numa agência só de
+        passeios: com data e pessoas, busca de novo sem os já mostrados (e só os fáceis, se
+        pedido); sem elas, lista do catálogo e pede a data. Nunca a mesma lista de antes."""
+        if not _tours(ctx) or extraction is None or extraction.intent in _REFINE_BLOCKERS:
+            return None
+        tours = _catalog_tours(ctx)
+        refinement = refinement_in_text(text, tours)
+        if refinement is None:
+            return None
+        shown = {*state.presented_listings, *state.last_offered}
+        if state.active_listing_code:
+            shown.add(state.active_listing_code)
+        exclude = (
+            frozenset(shown | excluded_by_name(text, tours)) if refinement.others else (frozenset())
+        )
+        refined = _Refined(refinement, exclude)
+        updated = _refined_state(ctx, state, extraction, refined)
+        slots = updated.slots
+        if slots.check_in is not None and slots.check_in < ctx.today:
+            return None  # data passada: o fluxo de sempre pergunta de novo
+        decision = Decision(Action.SEARCH, updated)
+        if slots.check_in is not None and slots.guests is not None:
+            result = await self._search_tours(ctx, updated, calls, refined)
+        else:
+            result = self._refined_list(updated, tours, refined)
+        log.info("refinamento_de_passeios", outros=refinement.others,
+                 so_faceis=refinement.easy_only, excluidos=len(exclude))  # fmt: skip
+        result.decision = decision
+        result.extraction = extraction.model_dump(mode="json")
+        return result
+
+    @staticmethod
+    def _refined_list(
+        state: ConversationState, tours: list[PropertyData], refined: _Refined
+    ) -> TurnResult:
+        """Sem data ou pessoas: os passeios que sobram, do catálogo (nível, tipo e duração),
+        sem preço, e o pedido da data."""
+        category = state.slots.tour_category
+        scope = [t for t in tours if category is None or t.tour_category is category]
+        left = refine(scope, refined.refinement, refined.exclude)
+        if not left:
+            return TurnResult(refined.empty_text(category) or render.TOUR_NO_RESULTS, state)
+        others = bool(refined.exclude)
+        listed = tour_list(left, render.tour_refine_intro(others, refined.refinement.easy_only))
+        return TurnResult(listed.text, state, tour_codes=listed.codes)
+
     async def _search_tours(
-        self, ctx: TurnContext, state: ConversationState, calls: list[dict[str, Any]]
+        self,
+        ctx: TurnContext,
+        state: ConversationState,
+        calls: list[dict[str, Any]],
+        refined: _Refined | None = None,
     ) -> TurnResult:
         """Passeios (D106): filtros do pedido, preço por pessoa do cadastro, total do grupo
-        calculado pelo código; a IA só escreve abertura e fechamento."""
+        calculado pelo código; a IA só escreve abertura e fechamento. `refined` (D114): "outros
+        passeios" e "só os leves" tiram da busca os já mostrados e os que não são fáceis."""
         slots = state.slots
+        refined = refined or _Refined(Refinement(others=False, easy_only=False), frozenset())
         if slots.guests is None:
             plan = self._handoff_plan(state, HandoffReason.HUMAN, None)
             return TurnResult(render.HANDOFF, state, handoff=plan)
@@ -1377,6 +1499,7 @@ class ConversationEngine:
             people=slots.guests, destination=slots.neighborhood, category=slots.tour_category,
             budget_max_cents=slots.budget_max_cents, sort_order=slots.sort_order,
             generic_places=profile_cities(ctx.institutional_profile), pace=slots.tour_pace,
+            exclude=refined.exclude, easy_only=refined.refinement.easy_only,
         )  # fmt: skip
         query_json = {
             "modality": str(Modality.PASSEIO),
@@ -1387,10 +1510,13 @@ class ConversationEngine:
             "category": str(slots.tour_category) if slots.tour_category else None,
             "budget_max_cents": slots.budget_max_cents,
             "sort_order": str(slots.sort_order) if slots.sort_order else None,
+            "exclude": sorted(refined.exclude) or None,
+            "easy_only": refined.refinement.easy_only or None,
         }
         outcome = search_tours(query, ctx.catalog.properties if ctx.catalog else ())
         if not outcome.offers:
-            return TurnResult(render.TOUR_NO_RESULTS, state, search_query=query_json, tours=outcome)
+            empty = refined.empty_text(slots.tour_category) or render.TOUR_NO_RESULTS
+            return TurnResult(empty, state, search_query=query_json, tours=outcome)
         state = record_offer(state, [o.property.code for o in outcome.offers])
         opening, closing, validator = await self._phrases(
             ctx, calls, options=len(outcome.offers),
@@ -1399,8 +1525,11 @@ class ConversationEngine:
             kind=render.TOUR_KIND,
         )  # fmt: skip
         cards = render.render_tours(outcome, slots.check_in)
-        if slots.tour_pace is not None:
-            cards = f"{render.TOUR_PACE_NOTE[slots.tour_pace]}\n\n{cards}"
+        note = refined.note() or (
+            render.TOUR_PACE_NOTE[slots.tour_pace] if slots.tour_pace is not None else None
+        )
+        if note:
+            cards = f"{note}\n\n{cards}"
         text = f"{opening}\n\n{cards}\n\n{closing}"
         return TurnResult(text, state, search_query=query_json, tours=outcome, validator=validator)
 

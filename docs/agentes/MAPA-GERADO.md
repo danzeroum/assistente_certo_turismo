@@ -145,6 +145,7 @@
 | `app/domain/tenant_admin.py` | Gestão de imobiliárias pelo operador (D084): regras puras, sem I/O. |
 | `app/domain/test_drive.py` | Test-drive da agência de turismo pelo link do operador (D112). Puro, sem I/O. |
 | `app/domain/tour_groups.py` | Grupos fechados e lista de interesse (D109). Puro, sem I/O. |
+| `app/domain/tour_refine.py` | Refinamento de uma lista de passeios já mostrada (D114, R3). Puro, sem I/O. |
 | `app/domain/tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108). Puro, sem I/O. |
 | `app/domain/tours.py` | Busca de passeios, pacotes e roteiros (D106). Puro, sem I/O. |
 | `app/domain/trace.py` | Regras do rastreio (área do operador), sem I/O: rótulos, grupos, filtros, resumos e CSV. |
@@ -497,6 +498,7 @@
 | `tests/unit/domain/test_tenant_admin.py` | Regras puras da gestão de imobiliárias pelo operador (D084). |
 | `tests/unit/domain/test_tour_chat.py` | Conversa de turismo no motor real (FakeLLM), sem banco (D106). |
 | `tests/unit/domain/test_tour_groups.py` | Grupo fechado e lista de interesse (D109): reconhecimento, etapas e resumo, tudo em código. |
+| `tests/unit/domain/test_tour_refine.py` | 'Outros passeios' e 'só os leves' (D114, R3): o pedido é lido pelo código, e a lista nova |
 | `tests/unit/domain/test_tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108): assunto pelo código, resposta |
 | `tests/unit/domain/test_tours.py` | Busca de passeios (D106): destino, categoria, grupo, valor e ordem — tudo do cadastro. |
 | `tests/unit/domain/test_validator.py` | Validador do texto livre do LLM (SPEC, seção 7, item 3). |
@@ -673,6 +675,7 @@
 | `tests/golden/test_compare.py` | Comparador de modelos: escolha, percentil e tabela (sem rede). |
 | `tests/golden/test_golden.py` | Conjunto de ouro: FakeLLM determinístico (`make golden`) ou LLM real (`make golden-live`). |
 | `tests/golden/test_turismo_bateria_conversas.py` | Bateria de conversas de turismo, Camada A (FakeLLM, determinística, roda no verificar.sh). |
+| `tests/golden/test_turismo_refinamento.py` | 'Outros passeios' até o catálogo acabar (D114, R3), no motor com o catálogo da Kaya. |
 | `tests/golden/test_turismo_textos_fixos.py` | Respostas fixas no vocabulário de turismo (D113, R1). |
 | `tests/golden/cases/adversarios.yaml` | casos do conjunto de ouro (YAML) |
 | `tests/golden/cases/fluxos.yaml` | casos do conjunto de ouro (YAML) |

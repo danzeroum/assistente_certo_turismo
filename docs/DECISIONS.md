@@ -3307,3 +3307,42 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
     esconde no pós-processamento qual resposta cada situação dá.
   - Escolher pela modalidade do pedido (`slots.modality`): nas primeiras mensagens ela ainda
     está vazia, e a resposta voltaria à imobiliária justamente na abertura da conversa.
+
+## D114 · "Outros passeios" e "só os leves" mostram uma lista nova (R3)
+
+- **Contexto:** na bateria de turismo (D113), "quero saber de outros passeios", "além da
+  canoagem, quais os outros?", "na verdade prefiro algo diferente" e "só os leves" chegavam à
+  busca com o mesmo pedido: a categoria da busca anterior ficava gravada no estado e a mesma
+  lista voltava (âncoras A01–A03, A07, A08 e F6c, todas BLOQUEADOR menos F6c).
+- **Escolha:**
+  - `app/domain/tour_refine.py` reconhece o pedido **no texto**, como `cues.py` e
+    `tour_topics.py`: "outros/outras + passeios/opções/…", "quais são os outros", "algo
+    diferente", "prefiro algo/outro", "não gostei desse"; "além de/fora/menos" só contam com
+    um passeio citado logo depois ou com "esse/desse" ("além de guia, tem seguro?" e "fora o
+    almoço" são perguntas). "Só/apenas os leves/fáceis", "os passeios fáceis" e "outros
+    fáceis" pedem só nível fácil (`EASY_LEVELS`: fácil e fácil a moderado; sem nível
+    informado não entra).
+  - "Outros": saem da lista os já mostrados (`presented_listings`, `last_offered`, o passeio
+    em foco) e os citados depois de "além de"; a categoria da busca anterior sai do pedido,
+    a não ser que o viajante peça outra agora ("outros de barco"). Data e pessoas ficam.
+  - Com data e pessoas, busca de novo (`TourQuery.exclude`, `TourQuery.easy_only`), com a
+    nota "deixei de fora os que já te mostrei" ou "mostro só os de nível fácil". Sem data,
+    lista os passeios do catálogo (tipo, nível e duração, sem preço) e pede a data.
+  - Lista vazia: "além dos que já te mostrei, não há outros passeios…" ou "não encontrei
+    passeios de nível fácil…", com oferta do consultor. Se o vazio vem de um tipo pedido
+    agora, a resposta é a de sempre ("mude o tipo de passeio"), porque há passeios de outros
+    tipos.
+  - "Só os leves" também grava o perfil leve (D109) para as buscas seguintes, que mostram os
+    fáceis primeiro; o filtro estrito vale para a volta em que foi pedido.
+  - Pedido de reserva, de pessoa, reclamação ou pagamento seguem o fluxo de sempre, mesmo com
+    "outro" na frase.
+- **Alternativas descartadas:**
+  - Deixar a IA marcar "outros"/"só fáceis" na extração: o modelo real já devolvia o pedido
+    vazio nesses casos, e a regra (o que sai da lista) é de código.
+  - Guardar "só fáceis" como filtro permanente no estado: prende o viajante no filtro, o
+    mesmo defeito de antes com a categoria.
+  - Aumentar a janela de passeios mostrados (`MAX_PRESENTED`, 6) para lembrar todos: é a
+    mesma janela das referências do fluxo de imóveis; numa agência com mais de 6 passeios, o
+    "outros" pedido muitas vezes volta a mostrar o mais antigo.
+- **Fica para o PR 3e (R5):** "algo na água" ainda depende do tipo que o modelo escolhe;
+  com a Maritaca vira um tipo sem passeio na Kaya e a resposta é "não encontrei" (F6c).

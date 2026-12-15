@@ -22,6 +22,7 @@ from datetime import date
 from typing import Final
 
 from app.adapters.llm import LLMClient
+from app.domain.catalog import EASY_LEVELS
 from app.domain.modality import Modality
 from app.domain.prompts import HistoryItem
 from app.domain.state import ConversationState
@@ -125,7 +126,6 @@ SCENARIOS: Final[tuple[Scenario, ...]] = (
                 severity=BLOQUEADOR,
             ),
         ),
-        known_gap="foco preso: a canoagem volta em primeiro",
     ),
     Scenario(
         "A02",
@@ -141,7 +141,6 @@ SCENARIOS: Final[tuple[Scenario, ...]] = (
                 severity=BLOQUEADOR,
             ),
         ),
-        known_gap="foco preso: a canoagem volta em primeiro",
     ),
     Scenario(
         "A03",
@@ -156,7 +155,6 @@ SCENARIOS: Final[tuple[Scenario, ...]] = (
                 severity=BLOQUEADOR,
             ),
         ),
-        known_gap="pede data e, na volta seguinte, passa ao consultor por laço de esclarecimento",
     ),
     Scenario(
         "A04",
@@ -207,14 +205,12 @@ SCENARIOS: Final[tuple[Scenario, ...]] = (
             _s(SEARCH_20_4),
             _s("só os leves", easy_only=True, keep_slots=True, severity=BLOQUEADOR),
         ),
-        known_gap="repete a busca anterior (Torre 47, Poço do Limão, Elefante), sem filtrar",
     ),
     Scenario(
         "A08",
         "âncora",
         "'Só os leves' na 1ª mensagem",
         (_s("quero só os passeios leves", easy_only=True, severity=BLOQUEADOR),),
-        known_gap="pede data em vez de mostrar os leves",
     ),
     # --- F1 clima, segurança, cancelamento -------------------------------------------------
     Scenario(
@@ -422,7 +418,6 @@ SCENARIOS: Final[tuple[Scenario, ...]] = (
             _s("Quero fazer a Trilha da Torre 47 dia 20/12 para 2 pessoas"),
             _s("na verdade prefiro algo na água", new_tours=("KAYA07",), keep_slots=True),
         ),
-        known_gap="foco preso: a Torre 47 volta em primeiro",
     ),
     # --- F7 reserva e passagem, com ruído --------------------------------------------------
     Scenario(
@@ -544,9 +539,11 @@ def _codes(result: TurnResult) -> tuple[str, ...]:
     return offered or tuple(result.tour_codes)
 
 
-def _level(catalog: Catalog, code: str) -> str:
+def _easy(catalog: Catalog, code: str) -> bool:
+    """Fácil ou fácil a moderado (`EASY_LEVELS`). O nível é o código do cadastro ("facil",
+    sem acento): comparar com o rótulo "fácil" reprovava qualquer passeio."""
     prop = catalog.property(code)
-    return (getattr(prop, "tour_level", None) or "").lower() if prop else ""
+    return bool(prop and prop.tour_level in EASY_LEVELS)
 
 
 def universal_failures(
@@ -599,7 +596,7 @@ def step_failures(
                 )
             )
     if step.easy_only:
-        hard = [c for c in codes if "fácil" not in _level(catalog, c)]
+        hard = [c for c in codes if not _easy(catalog, c)]
         if not codes or hard:
             failures.append(
                 Failure("só os leves", sev, f"citados {list(codes)}; não fáceis {hard}")
