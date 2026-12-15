@@ -5,21 +5,25 @@ conversas do link que venceu ou foi revogado."""
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import uuid
 from collections.abc import Iterator
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from functools import partial
 
 import pytest
 from redis.asyncio import Redis
 from sqlalchemy import func, select, update
 
+from app.cli import CliError, create_demo_link
 from app.core.config import Settings
 from app.core.crypto import Keyring
 from app.core.rls import global_session, tenant_session
 from app.demo import TOUR_DEMOS, seed_tour_demo
 from app.domain import test_drive as td
 from app.models import AppUser, AuditLog, Contact, DemoLink, DemoVisitor, Handoff, Tenant
+from app.onboarding import slugify
 from app.sales_demo import purge_contacts
 from app.workers.queue import WorkQueue
 from app.workers.test_drive import TestDriveError, TestDriveService, Visit
@@ -385,3 +389,26 @@ async def test_revoke_demo_link_asks_naming_the_link(
     page = panel.get("/operador/demo").text
     assert f"Revogar o link “{label}”?" in page.replace("&#34;", '"')
     assert "as conversas de teste dele são apagadas" in page
+
+
+def _link_args(label: str = "teste local", slug: str = slugify(LITORAL.name)) -> argparse.Namespace:
+    return argparse.Namespace(label=label, slug=slug, validade="3d", limite=200, modo="cliente")
+
+
+def test_create_demo_link_opens_the_demo(
+    panel: PanelClient, settings: Settings, ops_sessions: Sessions, app_sessions: Sessions
+) -> None:
+    """`make demo-link` (sem operador logado): link de test-drive da agência de demonstração.
+    Fica aqui, depois de `test_migrations` na ordem da suíte: semear agência de passeio antes
+    das descidas abaixo da 0026 quebra a escada de migrações (ver o diagnóstico de turismo)."""
+    seed = partial(seed_tour_demo, ops_sessions, app_sessions, LITORAL, now=datetime.now(UTC),
+                   public_base_url="https://localhost")  # fmt: skip
+    panel.run(seed)
+    output = panel.run(create_demo_link, panel.app.state.auth, _link_args(), settings)
+    url = output.splitlines()[-1]
+    assert url.startswith("https://localhost/demo/entrar/")
+    assert panel.get(url.removeprefix("https://localhost")).headers["location"] == "/demo"
+    with pytest.raises(CliError):
+        panel.run(create_demo_link, panel.app.state.auth, _link_args(label="   "), settings)
+    with pytest.raises(CliError, match="não encontrada"):
+        panel.run(create_demo_link, panel.app.state.auth, _link_args(slug="nao-existe"), settings)
