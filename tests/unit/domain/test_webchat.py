@@ -98,3 +98,22 @@ def test_embed_snippet() -> None:
         '<script src="https://assistentecerto.com/static/webchat.js" data-canal="wc_x" '
         "defer></script>"
     )
+
+
+def test_request_origin_falls_back_to_same_origin_referer() -> None:
+    """D111: GET da mesma origem chega sem `Origin`; o `Referer` vale só se o navegador disser
+    que a chamada é da mesma origem (ou não disser nada)."""
+    page = "https://App.Exemplo.com.br:8443/experimente/wc_x?y=1"
+    assert webchat.request_origin("https://site.com", page, "cross-site") == "https://site.com"
+    assert webchat.request_origin(None, page, "same-origin") == "https://app.exemplo.com.br:8443"
+    assert webchat.request_origin(None, page, None) == "https://app.exemplo.com.br:8443"
+    assert webchat.request_origin(None, page, "cross-site") is None
+    assert webchat.request_origin(None, page, "same-site") is None
+    assert webchat.request_origin(None, None, "same-origin") is None
+    assert webchat.request_origin(None, "javascript:alert(1)", None) is None
+    assert webchat.request_origin(None, "/relativo", None) is None
+
+
+def test_site_origin_of_public_base_url() -> None:
+    assert webchat.site_origin("https://App.exemplo.com.br/") == "https://app.exemplo.com.br"
+    assert webchat.site_origin("http://localhost:8000") == "http://localhost:8000"

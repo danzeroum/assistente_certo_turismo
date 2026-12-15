@@ -87,6 +87,29 @@ def test_slot_facts_without_dates_for_sale_rent_and_undefined() -> None:
     assert labels["Aluguel máximo"] == "R$ 5.000,00/mês" and "Entrada" not in labels
 
 
+def test_slot_facts_for_tours_use_tourism_labels() -> None:
+    """D111: passeio mostra local, data, pessoas, perfil e categoria; nada de bairro/quartos."""
+    tours = (Modality.PASSEIO,)
+    empty = {f.label: f.value for f in sim.slot_facts({}, tours)}
+    assert empty == {"Modalidade": "Passeios", "Local/Destino": "—", "Data": "—",
+                     "Pessoas": "—", "Nível/Perfil": "—", "Categoria": "—"}  # fmt: skip
+    slots = {"modality": "passeio", "check_in": "2026-12-20", "guests": 4,
+             "neighborhood": "Paraty", "tour_pace": "leve", "tour_category": "trilha",
+             "sort_order": "price_asc"}  # fmt: skip
+    facts = {f.label: f.value for f in sim.slot_facts(slots)}
+    assert facts["Local/Destino"] == "Paraty" and facts["Data"] == "20/12/2026"
+    assert facts["Pessoas"] == "4" and facts["Nível/Perfil"] == "Leve (sem muito esforço)"
+    assert facts["Categoria"] == "Trilha" and "Ordem" in facts
+    assert not {"Bairro", "Quartos (mín.)", "Tipo", "Entrada"} & set(facts)
+    prepared = {f.label: f.value for f in sim.slot_facts({"tour_pace": "preparado"}, tours)}
+    assert prepared["Nível/Perfil"] == "Com preparo"
+    # Agência mista sem modalidade resolvida segue o resumo de imóvel; temporada também.
+    mixed = (Modality.PASSEIO, Modality.TEMPORADA)
+    assert "Bairro" in {f.label for f in sim.slot_facts({}, mixed)}
+    season = sim.slot_facts({"modality": "temporada"}, tours)
+    assert "Entrada" in {f.label for f in season}
+
+
 def test_scenarios_follow_tenant_modalities() -> None:
     season = [s.key for s in sim.scenarios_for((Modality.TEMPORADA,))]
     assert season == ["feriado", "sem-datas", "reveillon"]

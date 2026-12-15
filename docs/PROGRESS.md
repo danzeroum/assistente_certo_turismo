@@ -40,7 +40,24 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | Turismo: perguntas sobre os passeios e conjunto de ouro (D108) | ✅ concluído | PR próprio | entra na próxima versão |
 | Turismo fase 2: perfil, grupos, lista de interesse e textos públicos (D109) | ✅ concluído | PR próprio | entra na próxima versão |
 | Kaya: destaques e cuidados das descrições originais (D110) | ✅ concluído | PR próprio | entra na próxima versão |
+| Chat do site na mesma origem e resumo de passeio no simulador (D111) | ✅ concluído | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
+
+---
+
+## Chat do site na mesma origem e resumo de passeio no simulador (D111) — 15/12/2026
+
+### Entregue
+- `/experimente/<chave>` deixa de dar 403 ao buscar mensagens: sem `Origin`, vale o `Referer`
+  da mesma origem, conferido contra a lista do canal (mais a origem do app, só em agência de
+  demonstração). Site de fora continua barrado.
+- Simulador: passeio mostra Local/Destino, Data, Pessoas, Nível/Perfil e Categoria; "corretor"
+  vira "consultor" e o selo de alerta da passagem volta a acender.
+
+### Testes
+- `test_webchat.py` (`request_origin`, `site_origin`), `test_simulation.py` (resumo de passeio),
+  `test_tour_demo.py` (GET sem `Origin`: mesma origem 200; cross-site, sem cabeçalho, `Referer`
+  de fora e agência real 403).
 
 ---
 

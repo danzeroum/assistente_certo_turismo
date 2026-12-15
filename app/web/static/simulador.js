@@ -132,7 +132,7 @@
       caixa.appendChild(novo("p", "dica", "A decisão aparece aqui depois da primeira resposta."));
       return;
     }
-    caixa.appendChild(novo("span", d.action.indexOf("corretor") >= 0 ? "badge alerta" : "badge forte", d.action));
+    caixa.appendChild(novo("span", d.action.indexOf("consultor") >= 0 ? "badge alerta" : "badge forte", d.action));
     caixa.appendChild(novo("p", "decisao-frase", d.explanation));
     if (d.notes.length) {
       var ul = novo("ul", "notas");
@@ -193,7 +193,7 @@
     estado.handoffs.forEach(function (h) {
       var card = novo("div", "passagem " + h.status);
       var topo = novo("div", "passagem-topo");
-      topo.appendChild(novo("strong", null, "Passagem ao corretor"));
+      topo.appendChild(novo("strong", null, "Passagem ao consultor"));
       topo.appendChild(novo("span", h.can_assume ? "badge alerta" : "badge", h.status_label));
       card.appendChild(topo);
       var dl = novo("dl");
@@ -204,7 +204,7 @@
       card.appendChild(dl);
       var acoes = novo("div", "acoes");
       if (h.can_assume) {
-        var b = novo("button", null, "Assumir como corretor");
+        var b = novo("button", null, "Assumir como consultor");
         b.type = "button";
         b.addEventListener("click", function () { assumir(h.id, b); });
         acoes.appendChild(b);

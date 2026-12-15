@@ -22,10 +22,10 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Final
 
-from app.domain.catalog import TYPE_LABELS, PropertyType
+from app.domain.catalog import TOUR_CATEGORY_LABELS, TYPE_LABELS, PropertyType, TourCategory
 from app.domain.listing import is_generic_place
 from app.domain.modality import LABELS as MODALITY_LABELS
-from app.domain.modality import LISTING_MODALITIES, Modality
+from app.domain.modality import LISTING_MODALITIES, TOUR_MODALITIES, Modality
 from app.domain.notices import reason_label
 from app.domain.render import br_date, brl, plural
 
@@ -338,12 +338,42 @@ def _season_facts(slots: dict[str, Any]) -> list[Fact]:
     return facts
 
 
-def slot_facts(slots: dict[str, Any]) -> list[Fact]:
+TOUR_PACE_LABELS: Final = {"leve": "Leve (sem muito esforço)", "preparado": "Com preparo"}
+
+
+def _tour_facts(slots: dict[str, Any]) -> list[Fact]:
+    """Passeio (D111): local, data, pessoas, perfil e categoria, sem rótulos de imóvel. A data e
+    as pessoas do passeio ficam em `check_in` e `guests` (D106)."""
+    day, people = _date(slots.get("check_in")), slots.get("guests")
+    category = slots.get("tour_category")
+    return [
+        Fact("Local/Destino", neighborhood_label(slots.get("neighborhood"))),
+        Fact("Data", br_date(day) if day else "—"),
+        Fact("Pessoas", str(people) if people else "—"),
+        Fact("Nível/Perfil", TOUR_PACE_LABELS.get(str(slots.get("tour_pace")), "—")),
+        Fact("Categoria", TOUR_CATEGORY_LABELS[TourCategory(category)] if category else "—"),
+    ]
+
+
+def is_tour_request(slots: dict[str, Any], modalities: Sequence[Modality] = ()) -> bool:
+    """Pedido de passeio: modalidade resolvida `passeio` ou, ainda sem modalidade, agência que
+    só atende passeios."""
+    modality = slots.get("modality")
+    if modality:
+        return bool(modality == Modality.PASSEIO)
+    return bool(modalities) and set(modalities) <= TOUR_MODALITIES
+
+
+def slot_facts(slots: dict[str, Any], modalities: Sequence[Modality] = ()) -> list[Fact]:
     """O pedido acumulado na conversa (estado), na ordem em que o dono pensa nele.
 
-    Venda, locação anual e modalidade a definir não mostram datas nem hóspedes (D052).
+    Venda, locação anual e modalidade a definir não mostram datas nem hóspedes (D052); passeio
+    mostra local, data, pessoas e perfil (D111).
     """
     modality = slots.get("modality")
+    if is_tour_request(slots, modalities):
+        label = modality_label(modality or Modality.PASSEIO)
+        return [Fact("Modalidade", label), *_tour_facts(slots), *_order_facts(slots)]
     facts = [Fact("Modalidade", modality_label(modality))]
     if modality == Modality.TEMPORADA:
         facts += _season_facts(slots)
@@ -351,9 +381,12 @@ def slot_facts(slots: dict[str, Any]) -> list[Fact]:
         facts += _listing_facts(slots, modality)
     if slots.get("pets") is not None:
         facts.append(Fact("Leva pet", "sim" if slots["pets"] else "não"))
-    if slots.get("sort_order") in SORT_LABELS:
-        facts.append(Fact("Ordem", SORT_LABELS[slots["sort_order"]]))
-    return facts
+    return facts + _order_facts(slots)
+
+
+def _order_facts(slots: dict[str, Any]) -> list[Fact]:
+    order = slots.get("sort_order")
+    return [Fact("Ordem", SORT_LABELS[order])] if order in SORT_LABELS else []
 
 
 def required_labels(slots: dict[str, Any]) -> list[str]:

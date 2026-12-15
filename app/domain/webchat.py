@@ -94,6 +94,32 @@ def parse_origins(raw: str, *, allow_local: bool) -> list[str]:
     return found
 
 
+SAME_ORIGIN: Final = "same-origin"
+
+
+def request_origin(origin: str | None, referer: str | None, fetch_site: str | None) -> str | None:
+    """Origem de quem chamou. O navegador não manda `Origin` num GET da mesma origem (a página
+    `/experimente` buscando `/mensagens`): aí vale a origem do `Referer`, só quando o próprio
+    navegador diz que a chamada é da mesma origem (`Sec-Fetch-Site`) ou não diz nada (navegador
+    antigo). A origem obtida passa pela mesma lista do canal; sem as duas, nada."""
+    if origin:
+        return origin
+    if not referer or (fetch_site is not None and fetch_site.lower() != SAME_ORIGIN):
+        return None
+    parts = urlsplit(referer.strip())
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme}://{parts.hostname.lower()}{port}"
+
+
+def site_origin(public_base_url: str) -> str:
+    """Origem do próprio app (`PUBLIC_BASE_URL`), onde fica a página `/experimente`."""
+    parts = urlsplit(public_base_url.strip())
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme}://{(parts.hostname or '').lower()}{port}"
+
+
 def origin_allowed(origin: str | None, allowed: list[str]) -> bool:
     """Comparação exata com a lista salva (o navegador manda a origem já normalizada)."""
     return origin is not None and origin.lower().rstrip("/") in allowed
