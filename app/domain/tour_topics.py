@@ -14,6 +14,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from itertools import pairwise
 from typing import Final
 
 from app.domain.catalog import (
@@ -108,19 +109,43 @@ def _words(text: str) -> list[str]:
     return [w for w in _NON_WORD.split(fold(text).replace("'", "")) if w]
 
 
+def _number_pairs(words: Sequence[str]) -> set[tuple[str, str]]:
+    """Número com o vizinho ("10 km", "torre 47"): número solto ("dia 10") não cita passeio."""
+    return {p for p in pairwise(words) if p[0].isdigit() or p[1].isdigit()}
+
+
+def _matched(title: Sequence[str], words: set[str], pairs: set[tuple[str, str]]) -> set[str]:
+    named = {w for w in title if len(w) >= MIN_NAME_WORD and not w.isdigit() and w in words}
+    return named | {w for p in _number_pairs(title) & pairs for w in p if w.isdigit()}
+
+
 def tours_named(text: str, tours: Sequence[PropertyData]) -> list[PropertyData]:
     """Passeios citados pelo nome ("na canoagem", "a aldeia", "Torre 47"). Só palavras do título
-    que distinguem até dois passeios contam ("Elefante" devolve as duas versões)."""
-    words = set(_words(text))
+    que distinguem até dois passeios contam ("Elefante" devolve as duas versões; "Elefante de
+    10 km", só a que tem esse número no título)."""
+    text_words = _words(text)
+    words, pairs = set(text_words), _number_pairs(text_words)
     counts = Counter(w for t in tours for w in set(_words(t.title)))
-    found = []
+    matches: dict[str, set[str]] = {}
     for tour in tours:
-        own = {
-            w for w in _words(tour.title) if w not in _TITLE_STOP and counts[w] <= MAX_SHARED_WORD
-        }
-        if any(w in words for w in own if len(w) >= MIN_NAME_WORD or w.isdigit()):
-            found.append(tour)
+        title = [w for w in _words(tour.title) if counts[w] <= MAX_SHARED_WORD]
+        own = _matched(title, words, pairs) - _TITLE_STOP
+        if own:
+            matches[tour.code] = own
+    found = [t for t in tours if t.code in matches and not _outnamed(t.code, matches, counts)]
     return found if len(found) <= MAX_NAMED else []
+
+
+def _outnamed(code: str, matches: dict[str, set[str]], counts: Counter[str]) -> bool:
+    """Citado só por palavra que divide com outro passeio, que também foi citado por palavra
+    exclusiva: "Elefante de 10 km" fica com a versão de 10 km."""
+    mine = matches[code]
+    if any(counts[w] == 1 for w in mine):
+        return False
+    return any(
+        other != code and mine & theirs and any(counts[w] == 1 for w in theirs)
+        for other, theirs in matches.items()
+    )
 
 
 def answer(
