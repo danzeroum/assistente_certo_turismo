@@ -145,6 +145,15 @@ _REFERENCE_TEXTS: Final = {
 }
 
 
+def _tours(ctx: TurnContext) -> bool:
+    """Agência só de passeios (D113, R1): as respostas fixas saem no vocabulário de turismo."""
+    return bool(ctx.modalities) and set(ctx.modalities) <= TOUR_MODALITIES
+
+
+def _for(ctx: TurnContext, plain: str, tour: str) -> str:
+    return tour if _tours(ctx) else plain
+
+
 # Pistas determinísticas de pedido de preço/cotação (D068): "quantos quartos" etc. ficam fora.
 _PRICE_CUES: Final = (
     "quanto fica",
@@ -880,7 +889,8 @@ class ConversationEngine:
         """Reação curta (D064) e comando desconhecido (D080: "/reset" fora do Telegram
         autorizado, como no WhatsApp, ia à IA e virava "atendo só imóveis")."""
         if text is not None and _SLASH_COMMAND.fullmatch(text.strip()):
-            return TurnResult(render.UNKNOWN_COMMAND, ctx.state)
+            text = _for(ctx, render.UNKNOWN_COMMAND, render.TOUR_UNKNOWN_COMMAND)
+            return TurnResult(text, ctx.state)
         if keyboard_noise(text):
             # D080: ruído de teclado não vai à IA nem mexe no pedido (filtros e foco ficam), não
             # conta tentativa de esclarecimento e não aciona a guarda de outro idioma.
@@ -910,7 +920,9 @@ class ConversationEngine:
             )
         if option.action == "info":
             rules = ctx.catalog.rules if ctx.catalog else {}
-            text = render.institutional_summary(ctx.institutional_profile, rules or {})
+            text = render.institutional_summary(
+                ctx.institutional_profile, rules or {}, tours=_tours(ctx)
+            )
             return TurnResult(text, state, menu_choice=digit, telemetry_intent=category)
         if option.action == "search":
             tours_only = set(ctx.modalities) <= TOUR_MODALITIES
@@ -986,10 +998,12 @@ class ConversationEngine:
         intent = extraction.intent if extraction else None
         result: TurnResult | None = None
         if asks_third_party_data(text):
-            reply = render.PRIVACY_REFUSAL + render.official_contact(ctx.institutional_profile)
+            refusal = _for(ctx, render.PRIVACY_REFUSAL, render.TOUR_PRIVACY_REFUSAL)
+            reply = refusal + render.official_contact(ctx.institutional_profile)
             result = TurnResult(reply, state, decision=Decision(Action.OUT_OF_SCOPE, state))
         elif asks_exact_address(text):
-            result = TurnResult(render.ADDRESS_POLICY, state,
+            policy = _for(ctx, render.ADDRESS_POLICY, render.TOUR_ADDRESS_POLICY)
+            result = TurnResult(policy, state,
                                 decision=Decision(Action.ANSWER_INFO, state))  # fmt: skip
         else:
             result = self._cue_reply(ctx, state, extraction, intent)
@@ -1022,10 +1036,13 @@ class ConversationEngine:
             if answer is None:
                 return None
             return TurnResult(answer, state, decision=Decision(Action.ANSWER_INFO, state))
+        acknowledge = _for(ctx, render.ACKNOWLEDGE, render.TOUR_ACKNOWLEDGE)
         texts = {
-            Cue.REMINDER: render.NO_REMINDER, Cue.HOLD: render.NO_HOLD,
-            Cue.ABOUT_ME: render.about_me(ctx.tenant_name), Cue.GOODBYE: render.GOODBYE,
-            Cue.THANKS: render.ACKNOWLEDGE if state.last_offered else render.THANKS,
+            Cue.REMINDER: render.NO_REMINDER,
+            Cue.HOLD: _for(ctx, render.NO_HOLD, render.TOUR_NO_HOLD),
+            Cue.ABOUT_ME: render.about_me(ctx.tenant_name, tours=_tours(ctx)),
+            Cue.GOODBYE: render.GOODBYE,
+            Cue.THANKS: acknowledge if state.last_offered else render.THANKS,
             Cue.NO_INVENT: render.NO_INVENT,
             Cue.PENDING: render.pending_status(ctx.handoff_open, state.pending_questions),
         }  # fmt: skip
@@ -1283,7 +1300,7 @@ class ConversationEngine:
         if reason is HandoffReason.OTHER_LANGUAGE:
             return render.OTHER_LANGUAGE
         if ctx.handoff_open:
-            return render.handoff_follow_up(ctx.brokers_back)
+            return render.handoff_follow_up(ctx.brokers_back, tours=_tours(ctx))
         if reason is HandoffReason.CLARIFICATION:
             return render.clarification_handoff(ctx.brokers_back)
         if ctx.brokers_back:
@@ -1301,7 +1318,8 @@ class ConversationEngine:
                 requested = decision.requested_modality or Modality.TEMPORADA
                 return render.unsupported_modality(requested, ctx.modalities)
             case Action.ASK_REFERENCE | Action.UNKNOWN_REFERENCE:
-                return _REFERENCE_TEXTS[decision.action]
+                tour = _tours(ctx) and decision.action is Action.ASK_REFERENCE
+                return render.TOUR_NEED_REFERENCE if tour else _REFERENCE_TEXTS[decision.action]
             case Action.OUT_OF_REGION:
                 region = ctx.institutional_profile.get("service_region") or ""
                 return render.out_of_region((decision.attribute or "").split(", "), region)
@@ -1324,7 +1342,7 @@ class ConversationEngine:
                 render.filters_echo(state.slots) + render.ask_modality(ctx.modalities)
             ),
             "budget_recall": lambda: render.budget_recall(state.slots.budget_max_cents),
-            "nothing_shown": lambda: render.NOTHING_SHOWN,
+            "nothing_shown": lambda: _for(ctx, render.NOTHING_SHOWN, render.TOUR_NOTHING_SHOWN),
             "budget_scale": lambda: render.ask_budget_scale(_budget_brl(state) or 0),
             "budget": lambda: render.QUESTIONS["budget"],
             LISTING_CRITERIA: lambda: render.LISTING_QUESTION,
@@ -1464,8 +1482,9 @@ class ConversationEngine:
         operational = render.operational_rule(rules, ctx.new_text)
         if operational is not None:
             return TurnResult(operational, decision.state)
-        answer = render.answer_info(rules, question, ctx.institutional_profile)
-        return TurnResult(answer or render.INFO_FALLBACK, decision.state)
+        answer = render.answer_info(rules, question, ctx.institutional_profile, tours=_tours(ctx))
+        fallback = _for(ctx, render.INFO_FALLBACK, render.TOUR_INFO_FALLBACK)
+        return TurnResult(answer or fallback, decision.state)
 
     @staticmethod
     def _answer_rule(ctx: TurnContext, decision: Decision) -> TurnResult:
@@ -1497,7 +1516,7 @@ class ConversationEngine:
         pending = f"{decision.property_code}: {decision.attribute or 'item não identificado'}"
         questions = list(dict.fromkeys([*decision.state.pending_questions, pending]))[-10:]
         state = decision.state.model_copy(update={"pending_questions": questions})
-        return TurnResult(render.ATTRIBUTE_UNKNOWN, state)
+        return TurnResult(_for(ctx, render.ATTRIBUTE_UNKNOWN, render.TOUR_ATTRIBUTE_UNKNOWN), state)
 
     @staticmethod
     def _from_record(ctx: TurnContext, decision: Decision, prop: PropertyData) -> str | None:
