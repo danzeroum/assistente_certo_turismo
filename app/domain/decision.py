@@ -214,6 +214,11 @@ def _default_modality(state: ConversationState, enabled: Sequence[Modality]) -> 
     return state
 
 
+def _season_word_in_tours(state: ConversationState, enabled: Sequence[Modality]) -> bool:
+    tours_only = bool(enabled) and set(enabled) <= TOUR_MODALITIES
+    return tours_only and state.slots.modality is Modality.TEMPORADA
+
+
 def decide(
     extraction: Extraction | None,
     previous: ConversationState,
@@ -235,6 +240,10 @@ def decide(
     handoff = _decide_handoff(extraction, merged, enabled)
     if handoff is not None:
         return handoff
+    if _season_word_in_tours(merged, enabled):
+        # PR 5 (A6): numa agência de passeios, "temporada" é época do ano ("fora da temporada"),
+        # não aluguel; o pedido segue como passeio.
+        merged = with_modality(merged, previous.slots.modality)
     requested = merged.slots.modality
     if requested is not None and requested not in enabled:  # fmt: skip  # fmt: skip
         # Volta à modalidade anterior (ou nenhuma): o próximo pedido decide de novo.

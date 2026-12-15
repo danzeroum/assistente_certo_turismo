@@ -89,7 +89,7 @@ def movable_spans(year: int) -> dict[str, Span]:
 FIXED_KEYWORDS: Final[dict[int, tuple[str, ...]]] = {
     1: ("confraternizacao", "ano novo", "reveillon", "virada"),
     4: ("tiradentes",),
-    5: ("trabalho", "trabalhador"),
+    5: ("dia do trabalh",),  # "tenho trabalho cedo" não é o 1º de maio (PR 5)
     6: ("constitucionalista", "revolucao", "revolução"),
     7: ("independencia", "independência"),
     8: ("pais", "pátria"),
@@ -510,6 +510,16 @@ class RelativeResult:
 def _span_result(span: Span) -> RelativeResult:
     """Span fechado -> resultado com check-out exclusivo (convenção do produto)."""
     return RelativeResult(check_in=span.start, check_out=span.end + timedelta(days=1))
+
+
+def named_holiday(text: str, today: date) -> Span | None:
+    """Feriado nomeado no texto ("Carnaval", "Natal"...), sem olhar datas numéricas."""
+    return _named_holiday_span(_fold(text), today)
+
+
+def has_numeric_date(text: str) -> bool:
+    """Texto com data escrita em números ("20/12", "6-2")."""
+    return _DATE_TOKEN.search(_fold(text)) is not None
 
 
 def date_range_from_text(text: str, today: date) -> RelativeResult:  # noqa: PLR0911, PLR0912

@@ -300,10 +300,29 @@ def ask_modality(enabled: Sequence[Modality]) -> str:
     return f"Para eu te ajudar melhor: você procura imóvel para {options}?"
 
 
+TOUR_ONLY_SCOPE: Final = (
+    "Por aqui atendemos passeios, pacotes e roteiros. Se quiser, me conte que passeio procura, "
+    "ou peça para falar com um consultor."
+)
+TOUR_HOLIDAY_NOTICE: Final = (
+    "Disponibilidade e valores em feriado, a equipe da agência confirma com você."
+)
+
+
+def tour_holiday_question(label: str, example: date, rule: str | None = None) -> str:
+    """Feriado de vários dias (PR 5, A4): não escolhe o dia pelo viajante; pergunta qual."""
+    return (
+        f"{rule or TOUR_HOLIDAY_NOTICE}\n\n"
+        f"Em qual dia {label} você quer fazer o passeio? (ex.: {example.strftime('%d/%m')})"
+    )
+
+
 def unsupported_modality(requested: Modality, enabled: Sequence[Modality]) -> str:
     """Pediu modalidade que a imobiliária não faz ou em que não tem imóvel cadastrado (D079):
     diz que não há opções na base, o que ela atende e oferece o corretor, sem trocar de
     modalidade nem abrir passagem sozinho."""
+    if enabled and set(enabled) <= TOUR_MODALITIES:
+        return TOUR_ONLY_SCOPE  # D113: nada de imóvel, aluguel ou compra para o viajante
     wanted = {Modality.TEMPORADA: "aluguel por temporada", Modality.LOCACAO_ANUAL: "locação anual",
               Modality.VENDA: "compra", Modality.PASSEIO: "passeios"}[requested]  # fmt: skip
     works = join_options([LABELS[m].lower() for m in enabled], "e")

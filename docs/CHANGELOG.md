@@ -5,6 +5,19 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Corrigido (D122, PR 5a)
+- Agência de passeios: "fora da temporada" não é mais lido como aluguel, e a resposta de "não
+  atendemos isso" fala só de passeios, sem imóvel, aluguel ou compra.
+- Mensagem colada ou encaminhada do WhatsApp: o carimbo "[15/12 10:32] Maria:" não vira a data
+  do pedido, e o nome de quem encaminhou não vai à IA.
+- Feriados em passeios: Carnaval, Réveillon e Semana Santa perguntam em qual dia o viajante
+  quer o passeio; Natal e véspera de Ano Novo usam o próprio dia. Nos dois casos a resposta
+  avisa que a equipe confirma disponibilidade e valores em feriado (ou mostra a regra de
+  feriado cadastrada pela agência).
+- "tenho trabalho cedo" não vira mais o 1º de maio (só "Dia do Trabalho" é o feriado). Vale
+  também para imobiliárias.
+- Menu de passeios: a tela com a lista registra os passeios mostrados, para a auditoria.
+
 ### Adicionado (D119)
 - Agência de passeios: menu de navegação. "Oi" abre o menu (todos os passeios, só os leves,
   por data e pessoas, consultor); cada passeio abre a ficha com calcular, reservar, outros e

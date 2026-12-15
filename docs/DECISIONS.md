@@ -3537,3 +3537,41 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
     avisado e ninguém assumiu", e a conversa segue explorando os passeios.
 - **Alternativa descartada:** opção A, que continuava do estado antigo (o cliente recebia
   respostas sobre um pedido que já tinha sido atendido).
+
+## D121 · Massa de testes de turismo: diagnóstico à parte, travas no CI
+
+- **Contexto (PR 5, fase 1):** a massa da Kaya tem 177 frases de cliente em 15 blocos. Muitas
+  dependem do LLM de verdade e não são estáveis o bastante para portão de CI.
+- **Decisão:**
+  - A massa roda em `scripts/diagnostico_massa_turismo.py`, fora do `verificar.sh`: todos os
+    casos com o FakeLLM e uma amostra de ~24% com a Maritaca.
+  - O resultado é um relatório por bloco em `docs/golden/`, com classificação A (lacuna real),
+    B (limite do FakeLLM) e C (ponto de desenho).
+  - No CI ficam só travas determinísticas (`tests/golden/test_massa_turismo.py`): integridade
+    dos casos, tamanho da amostra, conta exata e padrão da resposta-coringa.
+  - Cada correção da fase 2 ganha seu próprio teste de regressão determinístico.
+- **Alternativa descartada:** marcar dezenas de casos como `xfail` no `verificar.sh`, o que
+  esconderia regressões reais sob falhas esperadas.
+
+## D122 · Feriado em passeio, carimbo de mensagem colada e "temporada" (PR 5a)
+
+- **Contexto:** a massa da Kaya (D121) mostrou erros de data e de vocabulário.
+  - Feriados usavam a janela de estadia do aluguel (Réveillon virava 28/12).
+  - "[15/12 10:32] Maria:" de uma mensagem colada virava a data do passeio.
+  - "fora da temporada" virava pedido de aluguel por temporada.
+- **Decisão (aprovada):**
+  - **Feriado de vários dias** (Carnaval, Réveillon, Semana Santa, Corpus Christi), sem data
+    em números: o assistente não escolhe o dia. Ele pergunta qual dia, com exemplo do primeiro
+    dia, e guarda as pessoas ditas junto.
+  - **Feriado de um dia** (Natal, Tiradentes, véspera de Natal e de Ano Novo): vale o dia.
+  - **Nos dois casos:** a resposta traz a regra de feriado da aba Regras (chave com "feriado")
+    ou "disponibilidade e valores em feriado, a equipe da agência confirma com você". A
+    pergunta fica anotada para o consultor.
+  - **Mensagem colada:** o carimbo `[dd/mm(/aaaa)(,) hh:mm(:ss)] Nome:` e o rótulo
+    "Encaminhada" saem do texto antes da IA e das âncoras determinísticas, em qualquer agência.
+  - **"Temporada" na extração:** numa agência só de passeios, é época do ano. A modalidade volta
+    à anterior (passeio), e o texto de modalidade não atendida fala só de passeios.
+  - **"trabalho" sozinho** não é mais o feriado de 1º de maio (só "dia do trabalho/trabalhador").
+- **Alternativas descartadas:**
+  - Assumir o sábado ou o primeiro dia do feriado, que escolhe pelo viajante.
+  - Manter a janela de estadia para passeio, que não faz sentido para passeio de um dia.

@@ -1523,3 +1523,24 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 ### Fica para os próximos marcos
 - Criação do usuário operador no `install.sh` (precisa da tabela `user`: M1; login com TOTP: M7).
 - Envio do backup para S3 e `make restore` (M8).
+
+## PR 5 · Fase 1: diagnóstico da massa de testes Kaya (somente diagnóstico)
+
+- Massa de 177 casos em 15 blocos (`tests/golden/massa_turismo.py`) e conferências em
+  `tests/golden/massa_conferencias.py`.
+- Runner à parte: `scripts/diagnostico_massa_turismo.py` (D121). Travas determinísticas em
+  `tests/golden/test_massa_turismo.py`.
+- Rodadas: FakeLLM 92/177 sem falha; Maritaca (amostra de 42) 33/42 sem falha e nenhum
+  BLOQUEADOR.
+- Relatório consolidado: `docs/golden/diagnostico-massa-turismo-2026-12-15.md` (achados A1–A10,
+  pontos de desenho C1–C4). Nenhuma mudança de produção; a fase 2 aguarda aprovação.
+
+## PR 5a · Fase 2: achados determinísticos A6, A9, A7, A4 (D122)
+
+- A6: "temporada" em agência de passeios não vira aluguel; texto de modalidade sem imóvel.
+- A9: a tela de catálogo do menu preenche `tour_codes`.
+- A7: carimbo de mensagem colada removido antes da IA e das âncoras (`app/domain/tour_dates.py`).
+- A4: feriado de vários dias pergunta o dia; de um dia usa o dia; aviso ou regra de feriado.
+- Extra: "trabalho" sozinho deixou de ancorar o 1º de maio (bug antigo, também no aluguel).
+- Testes: `tests/unit/domain/test_tour_phase2a.py` (23). Massa (FakeLLM): 92 → 97 casos sem
+  falha, BLOQUEADOR 2 → 0.
