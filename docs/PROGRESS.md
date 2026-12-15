@@ -80,6 +80,19 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 - no `/demo/<token>`: "Oi" → 1 → número de um passeio → 1 → "dia 20/12, 2 pessoas" → 2;
 - conferir que "é minha primeira vez fazendo trilha" com o menu aberto vai para a conversa.
 
+**Verificação:**
+- `verificar.sh` verde: 3063 testes de integração + ouro, ruff e mypy.
+- Bateria da Maritaca no commit final: 40/40, sem falha
+  (`docs/golden/bateria-turismo-maritaca-2026-12-15-pr4.md`).
+- Nota de transparência: a 1ª rodada completa (commit dos docs, antes do ajuste de tipo num
+  teste) deu 39/40. O F1b ("política de cancelamento") recebeu do modelo a intenção "desistir
+  de uma reserva" em vez de passagem.
+  - O texto enviado à IA é idêntico ao do `main`.
+  - Rodadas isoladas do F1b: 7/8 no branch e 10/10 no `main`.
+  - É oscilação do modelo, não mudança deste PR.
+  - Proposta para o PR 5: tratar "cancelamento/reembolso" como assunto de política fixo
+    (D116), sem depender da IA.
+
 **Ficou de fora:**
 - a bateria de 174 variações (PR 5);
 - rótulos editáveis do menu de turismo no painel (o menu é fixo nesta versão).
