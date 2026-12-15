@@ -15,6 +15,7 @@ from typing import Any, Final
 
 from jinja2 import Environment, StrictUndefined, select_autoescape
 
+from app.domain import money
 from app.domain.catalog import (
     TOUR_CATEGORY_LABELS,
     TOUR_LEVEL_LABELS,
@@ -30,6 +31,7 @@ from app.domain.modality import CLIENT_WORDS, LABELS, TOUR_MODALITIES, Modality,
 from app.domain.pricing import Flag, Quote, Stay
 from app.domain.search import Offer, SearchOutcome
 from app.domain.state import Slots
+from app.domain.tour_price import group_price_text, unit_price_text
 from app.domain.tours import TourOffer, TourOutcome
 from app.domain.visit_chat import long_label, slot_label
 
@@ -44,10 +46,8 @@ _env = Environment(
 )
 
 
-def brl(cents: int) -> str:
-    """12345678 → "R$ 123.456,78"."""
-    reais, centavos = divmod(cents, 100)
-    return f"R$ {reais:,}".replace(",", ".") + f",{centavos:02d}"
+brl: Final = money.brl
+"""Reexportado (PR 4): o formato do dinheiro mora em `money.py`, usado também pelo preço."""
 
 
 def br_date(day: date) -> str:
@@ -248,7 +248,7 @@ def _brief_prices(prop: PropertyData, enabled: Sequence[Modality]) -> list[str]:
         elif modality is Modality.TEMPORADA:
             lines.append(SEASON_PRICE_LINE)
         elif modality is Modality.PASSEIO and price is not None:
-            lines.append(f"Valor: {brl(price)} por pessoa")
+            lines.append(f"Valor: {unit_price_text(price)}")
     if any(prop.offers(m) for m in enabled if m is not Modality.TEMPORADA) and _fees(prop):
         lines.append(_fees(prop))  # D080: condomínio e IPTU do cadastro no resumo
     total = _monthly_total(prop) if Modality.LOCACAO_ANUAL in enabled else None
@@ -1326,7 +1326,7 @@ Destaques: {{ p.highlights }}
 {% if p.meeting_point %}
 Ponto de encontro: {{ p.meeting_point }}
 {% endif %}
-Valor: {{ o.price_per_person_cents | brl }} por pessoa · {{ people }}: {{ o.total_cents | brl }}
+Valor: {{ price }}
 {% if p.includes %}
 Inclui: {{ p.includes }}
 {% endif %}
@@ -1358,7 +1358,11 @@ def _tour_details(prop: PropertyData) -> str:
 def render_tour_card(offer: TourOffer) -> str:
     return _TOUR_CARD.render(
         p=offer.property, o=offer, details=_tour_details(offer.property),
-        people=plural(offer.people, "pessoa", "pessoas"), conditions=TOUR_CONDITIONS,
+        price=group_price_text(
+            offer.price_per_person_cents, plural(offer.people, "pessoa", "pessoas"),
+            offer.total_cents,
+        ),
+        conditions=TOUR_CONDITIONS,
     ).strip()  # fmt: skip
 
 

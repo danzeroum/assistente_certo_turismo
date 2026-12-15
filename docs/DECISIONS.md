@@ -3435,3 +3435,34 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
   trocar `corretor` por `consultor` no banco e na API (quebra o app `mobile/`, fora do escopo).
 - **Fora:** filtrar o visitante de demonstração em Resultados (opcional; fica registrado para
   depois do test-drive, sem caminho do cliente afetado).
+
+## D118 · Emenda à D108 e à D115: valor por pessoa nas listas de passeios
+
+- **Contexto:** no test-drive real da Kaya, as listas do catálogo ("que passeios vocês têm?",
+  "por nível", "outros passeios") não mostravam valor nenhum (D108: "nunca mostra preço"; D115:
+  "sem preço: valor só na busca"). O viajante precisava dizer data e pessoas só para saber
+  quanto custa cada passeio. O menu de turismo (D119) também lista o catálogo e precisa da
+  mesma regra.
+- **Emenda (explícita):**
+  - **D108 e D115 passam a permitir o valor por pessoa** cadastrado em todas as listas do
+    catálogo: lista do menu, "tipos", "por nível" e "outros passeios / só os leves" sem data.
+  - **O total do grupo continua proibido** sem data e pessoas. Ele só aparece na ficha da
+    busca, calculado pelo código (`tours.tour_total_cents`).
+  - Controlável por agência: `menu_config.unit_price` (padrão ligado; a caixa "Mostrar o valor
+    por pessoa nas listas de passeios" em Configurações → Menu grava só o desligado).
+  - As listas sem preço fecham com "Para ver valores, me diga a data e quantas pessoas vão."; as
+    listas com preço fecham com "Para ver o total do grupo, me diga a data e quantas pessoas vão."
+- **Uma função para todas as rotas:** `app/domain/tour_price.py` (`unit_price_text`,
+  `unit_price_of`, `group_price_text`). A ficha da busca, o resumo do passeio e as listas usam
+  as mesmas funções, e `brl` saiu para `app/domain/money.py` (`render.brl` continua valendo).
+  O teste `tests/unit/domain/test_tour_price_parity.py` exige o mesmo texto de valor por pessoa
+  para o mesmo passeio em todas as rotas, e nenhuma lista com total do grupo.
+- **Conferências ajustadas só no ponto emendado:**
+  - a checagem de fatos da bateria (`tests/golden/runner.py`) aceita o valor por pessoa de cada
+    passeio citado numa lista;
+  - o caso de ouro T01 e um teste do motor trocam "sem R$" por "com valor por pessoa e sem
+    total do grupo".
+  - Total, datas e códigos fora do catálogo continuam reprovados.
+- **Alternativas descartadas:** "a partir de R$ X" (o menor valor do catálogo; resume mal
+  quando os passeios têm preços muito diferentes); deixar a IA dizer o preço (proibido pela
+  regra de ouro).

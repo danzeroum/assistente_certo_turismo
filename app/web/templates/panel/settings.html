@@ -93,6 +93,10 @@
     {% endfor %}
     </tbody>
   </table></div>
+  <h2>Valores nas listas de passeios</h2>
+  <label class="opcao"><input type="checkbox" name="valor_por_pessoa" value="sim" {% if unit_price %}checked{% endif %}>
+    Mostrar o valor por pessoa nas listas de passeios</label>
+  <p class="dica">O valor vem da planilha aprovada. O total do grupo só aparece quando o cliente diz a data e quantas pessoas vão.</p>
   <div class="barra-acao"><span class="dica">Vale na próxima mensagem.</span><button>Salvar</button></div>
 </form>
 {% endif %}

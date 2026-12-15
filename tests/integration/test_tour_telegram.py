@@ -105,7 +105,9 @@ async def test_tour_journey_with_callback_phone_and_handoff(
     assert "Kaya Ecoturismo" in hello and "/privacidade/" in hello  # aviso LGPD no 1º contato
 
     kinds = await chat.say("Que tipo de passeio vocês fazem?")
-    assert "Estes são os passeios que temos hoje:" in kinds and "R$" not in kinds
+    # D118: listas mostram o valor por pessoa; o total do grupo, só com data e pessoas.
+    assert "Estes são os passeios que temos hoje:" in kinds and "por pessoa" in kinds
+    assert "pessoas: R$" not in kinds
     calm = await chat.say("Qual é o mais tranquilo?")
     assert "os mais leves são" in calm and "Torre 47" not in calm
     children = await chat.say("Dá pra levar criança?")

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
+from typing import Any
 
 from app.adapters.fake_llm import FakeLLM
 from app.domain import render
@@ -120,7 +121,9 @@ async def test_questions_before_booking_are_answered_from_the_catalog() -> None:
     chat = Chat()
     kinds = await chat.say("Que tipo de passeio vocês têm?")
     assert kinds.decision is not None and kinds.decision.action is Action.ANSWER_TOUR
-    assert len(kinds.tour_codes) == 8 and "R$" not in kinds.text
+    # PR 4 (emenda à D108/D115): valor por pessoa na lista; total do grupo só com data e pessoas.
+    assert len(kinds.tour_codes) == 8 and "por pessoa" in kinds.text
+    assert "pessoas: R$" not in kinds.text
     light = await chat.say("Somos 4, qual o mais leve?")
     assert light.tour_codes == ("ILHA01", "PTY01", "PTY02")
     assert light.state.slots.guests == 4 and light.state.clarification_attempts == 0
@@ -292,11 +295,11 @@ async def test_test_drive_handoff_says_it_is_simulated_and_lets_the_visitor_go_o
     """PR 4: no `/demo/<token>` a passagem é simulada. A resposta diz isso (sem fingir que um
     consultor assumiu) e a conversa segue buscando passeios normalmente."""
     chat = Chat()
-    ctx = dict(
-        today=TODAY, tenant_name="Agência Demo", assistant_name="Lia", tone="formal",
-        privacy_url="https://x/p", first_response=False, history=[], catalog=chat.catalog,
-        data_fresh=True, modalities=TOURS, test_drive=True,
-    )  # fmt: skip
+    ctx: dict[str, Any] = {
+        "today": TODAY, "tenant_name": "Agência Demo", "assistant_name": "Lia",
+        "tone": "formal", "privacy_url": "https://x/p", "first_response": False, "history": [],
+        "catalog": chat.catalog, "data_fresh": True, "modalities": TOURS, "test_drive": True,
+    }  # fmt: skip
     handoff = await chat.engine.run(
         TurnContext(state=chat.state, new_text="quero falar com um consultor", **ctx)
     )

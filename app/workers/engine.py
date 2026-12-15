@@ -104,6 +104,7 @@ from app.domain.state import (
 )
 from app.domain.tour_groups import GroupKind, GroupRequest, GroupStep
 from app.domain.tour_policies import answer_policy, policy_in_text
+from app.domain.tour_price import unit_price_enabled
 from app.domain.tour_refine import Refinement, excluded_by_name, refine, refinement_in_text
 from app.domain.tour_themes import in_theme, missing_kind, theme_in_text
 from app.domain.tour_topics import (
@@ -419,7 +420,10 @@ def _tour_topic_reply(
     focused = _topic_focus(state, extraction, text, tours)
     people_now = extraction.slots_update.guests
     trip_known = state.slots.check_in is not None and (state.slots.guests or people_now)
-    reply = answer(topic, tours, focused, trip_known=bool(trip_known))
+    reply = answer(
+        topic, tours, focused, trip_known=bool(trip_known),
+        prices=unit_price_enabled(ctx.menu_config),
+    )  # fmt: skip
     single = focused[0].code if len(focused) == 1 else None
     updated = state.model_copy(update={"clarification_attempts": 0})
     people = extraction.slots_update.guests
@@ -1582,7 +1586,8 @@ class ConversationEngine:
         if slots.check_in is not None and slots.guests is not None:
             result = await self._search_tours(ctx, updated, calls, refined)
         else:
-            result = self._refined_list(updated, tours, refined)
+            prices = unit_price_enabled(ctx.menu_config)
+            result = self._refined_list(updated, tours, refined, prices=prices)
         log.info("refinamento_de_passeios", outros=refinement.others,
                  so_faceis=refinement.easy_only, excluidos=len(exclude))  # fmt: skip
         result.decision = decision
@@ -1591,7 +1596,7 @@ class ConversationEngine:
 
     @staticmethod
     def _refined_list(
-        state: ConversationState, tours: list[PropertyData], refined: _Refined
+        state: ConversationState, tours: list[PropertyData], refined: _Refined, *, prices: bool
     ) -> TurnResult:
         """Sem data ou pessoas: os passeios que sobram, do catálogo (nível, tipo e duração),
         sem preço, e o pedido da data."""
@@ -1605,7 +1610,8 @@ class ConversationEngine:
         if not left:
             return TurnResult(refined.empty_text(category) or render.TOUR_NO_RESULTS, state)
         others = bool(refined.exclude)
-        listed = tour_list(left, render.tour_refine_intro(others, refined.refinement.easy_only))
+        intro = render.tour_refine_intro(others, refined.refinement.easy_only)
+        listed = tour_list(left, intro, prices=prices)
         return TurnResult(listed.text, state, tour_codes=listed.codes)
 
     async def _search_tours(

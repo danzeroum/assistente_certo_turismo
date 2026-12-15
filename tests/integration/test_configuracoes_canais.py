@@ -247,12 +247,18 @@ async def test_menu_tab_saves_only_the_menu(
     assert _aba_atual(page) == "/painel/configuracoes/menu" and 'name="menu_opcoes"' in page
     assert 'aria-label="Rótulo da opção 1"' in page and page.count("<button>Salvar</button>") == 1
     start = await _tenant(app_sessions, team.tenant_id)
-    saved = panel.post("/painel/configuracoes/menu", {"menu_opcoes": "1", "1": "Quero alugar"})
+    form = {"menu_opcoes": "1", "1": "Quero alugar", "valor_por_pessoa": "sim"}
+    saved = panel.post("/painel/configuracoes/menu", form)
     assert saved.headers["location"] == "/painel/configuracoes/menu?ok=salvo"
     after = await _tenant(app_sessions, team.tenant_id)
     assert after.menu_config == {"numbers": [1], "labels": {"1": "Quero alugar"}}
     assert (after.assistant_name, after.tone) == (start.assistant_name, start.tone)
-    assert 'value="Quero alugar"' in panel.get("/painel/configuracoes/menu").text
+    page = panel.get("/painel/configuracoes/menu").text
+    assert 'value="Quero alugar"' in page and 'name="valor_por_pessoa" value="sim" checked' in page
+    # PR 4: desmarcar "valor por pessoa" grava só o desligado; o padrão é ligado.
+    panel.post("/painel/configuracoes/menu", {"menu_opcoes": "1", "1": "Quero alugar"})
+    off = await _tenant(app_sessions, team.tenant_id)
+    assert off.menu_config["unit_price"] is False
 
 
 async def test_team_page_of_a_tour_agency_says_consultor(panel: PanelClient, team: Team) -> None:
