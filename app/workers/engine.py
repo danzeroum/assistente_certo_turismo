@@ -98,6 +98,7 @@ from app.domain.state import (
     ExpectedInput,
     OfferedOption,
     OptionKind,
+    Slots,
     cite_from_catalog,
     focus,
     merge_extraction,
@@ -109,7 +110,16 @@ from app.domain.state import (
 from app.domain.tour_dates import tour_holiday, without_forward_stamps
 from app.domain.tour_groups import GroupKind, GroupRequest, GroupStep
 from app.domain.tour_menu import Act, Chip, Menu
-from app.domain.tour_policies import PolicyTopic, answer_policy, policy_in_text, policy_question
+from app.domain.tour_policies import (
+    OFFER,
+    PolicyTopic,
+    answer_policy,
+    asks_trip,
+    combine_policy,
+    policy_in_text,
+    policy_question,
+    policy_topics_in_text,
+)
 from app.domain.tour_price import unit_price_enabled
 from app.domain.tour_refine import Refinement, excluded_by_name, refine, refinement_in_text
 from app.domain.tour_routes import (
@@ -607,37 +617,79 @@ def _tour_policy_reply(
     hospedagem (D116, R2) numa agência só de passeios: regra aprovada, campo do cadastro ou "não
     consta no cadastro; a equipe da agência confirma", com a oferta do consultor e a pergunta
     anotada no resumo. Data e pessoas ditas junto ficam guardadas."""
-    if not _tours(ctx) or extraction is None:
+    if not _tours(ctx):
         return None
-    topic = policy_in_text(text)
-    if topic is None or _new_search(state, extraction):
+    topics = policy_topics_in_text(text)
+    read = extraction
+    if extraction is None:
+        # PR 5c (A8): mensagem longa com várias perguntas às vezes volta da IA como extração
+        # inválida (Maritaca, b13-06). Os assuntos são do código e a resposta é template: a
+        # política responde do mesmo jeito, sem dados novos do pedido.
+        extraction = Extraction(intent=IntentKind.ASK_ATTRIBUTE)
+    if not topics or _new_search(state, extraction):
         return None
-    if topic in _RULE_QUESTION_TOPICS and not _rule_question(topic, text):
+    if any(t in _RULE_QUESTION_TOPICS and not _rule_question(t, text) for t in topics):
         return None  # "cancela minha reserva" é pedido, não pergunta: segue para o consultor
-    if extraction.intent in _POLICY_BLOCKERS and topic not in _RULE_QUESTION_TOPICS:
+    blocked = extraction.intent in _POLICY_BLOCKERS
+    if blocked and any(t not in _RULE_QUESTION_TOPICS for t in topics):
         return None
     tours = _catalog_tours(ctx)
     focused = _topic_focus(state, extraction, text, tours)
-    if topic is PolicyTopic.SAUDE and not focused and wants_options(text):
+    if topics == [PolicyTopic.SAUDE] and not focused and wants_options(text):
         # PR 5b: "percurso plano, tenho problema no joelho" pede opções: os mais leves pelo
         # nível do cadastro, com o aviso de que só a equipe avalia a condição de saúde.
         return _tour_topic_reply(ctx, state, extraction, text, caveat=render.TOUR_HEALTH_CAVEAT)
-    reply = answer_policy(topic, tours, focused, ctx.catalog.rules if ctx.catalog else {})
+    rules = ctx.catalog.rules if ctx.catalog else {}
+    answers = [answer_policy(t, tours, focused, rules) for t in topics]
     update = extraction.slots_update
     slots = state.slots.model_copy(update={
         "guests": update.guests or state.slots.guests,
         "check_in": update.check_in or state.slots.check_in,
     })  # fmt: skip
-    pending = list(dict.fromkeys([*state.pending_questions, reply.pending]))[-10:]
-    updated = state.model_copy(
-        update={"slots": slots, "pending_questions": pending, "clarification_attempts": 0}
-    )
-    decision = Decision(Action.ANSWER_TOUR, updated, attribute=f"politica:{topic.value}")
-    log.info("pergunta_de_politica_de_passeio", assunto=topic.value, citados=len(reply.codes))
+    # O preço por época já responde a pergunta de valor (b06-14): não pede data.
+    trip = None if PolicyTopic.PRECO_EPOCA in topics else _trip_question(slots, text)
+    reply = combine_policy(answers, trip or OFFER)
+    pending = [*state.pending_questions, *(a.pending for a in answers)]
+    updated = state.model_copy(update={
+        "slots": slots, "pending_questions": list(dict.fromkeys(pending))[-10:],
+        "clarification_attempts": 0,
+    })  # fmt: skip
+    subject = "+".join(t.value for t in topics)
+    decision = Decision(Action.ANSWER_TOUR, updated, attribute=f"politica:{subject}")
+    log.info("pergunta_de_politica_de_passeio", assunto=subject, citados=len(reply.codes))
     return TurnResult(
         reply.text, updated, decision=decision, tour_codes=reply.codes,
-        extraction=extraction.model_dump(mode="json"),
+        extraction=read.model_dump(mode="json") if read else None,
     )  # fmt: skip
+
+
+def _with_tour_estimate(ctx: TurnContext, plan: HandoffPlan | None) -> None:
+    """PR 5c (A10): passagem com passeio escolhido (ou em foco), data e pessoas definidas leva
+    o total estimado ao resumo do consultor, pelo cadastro e com a ressalva de confirmação.
+    Faltando qualquer um deles, ou fora das regras do cadastro, nada é calculado."""
+    if plan is None or ctx.catalog is None:
+        return
+    summary = plan.summary
+    code = summary.get("casa_escolhida") or summary.get("active_listing_code")
+    request = summary.get("pedido") or {}
+    people = request.get("guests")
+    if not code or not request.get("check_in") or not isinstance(people, int) or people < 1:
+        return
+    prop = next((p for p in ctx.catalog.properties if p.code == code), None)
+    offer = quote_tour(prop, people) if prop is not None else None
+    if offer is not None:
+        summary["total_estimado"] = render.tour_handoff_estimate(offer)
+
+
+def _trip_question(slots: Slots, text: str) -> str | None:
+    """PR 5c (A8): valor ou vaga perguntados junto com a política dependem da data e das
+    pessoas; a resposta termina pedindo o que falta, em vez da oferta do consultor."""
+    if not asks_trip(text) or (slots.check_in and slots.guests):
+        return None
+    if slots.check_in is None and not slots.guests:
+        return render.TOUR_QUESTIONS["both"]
+    missing = ("tour_date",) if slots.check_in is None else ("tour_people",)
+    return _tour_question(slots.check_in, missing, render.TOUR_QUESTIONS[missing[0]])
 
 
 _GROUP_BLOCKERS: Final = frozenset({
@@ -872,6 +924,7 @@ class ConversationEngine:
         result.state = _with_offer_flag(ctx, result)
         if _tours(ctx):
             result = _with_menu_memory(ctx, result)
+            _with_tour_estimate(ctx, result.handoff)
         if ctx.test_drive and result.handoff is not None:
             result.text = f"{result.text}\n\n{render.TEST_DRIVE_HANDOFF_NOTE}"
         if result.state.offered_slots and not result.agenda_step:

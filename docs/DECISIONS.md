@@ -3618,3 +3618,37 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
   - Ajustar o prompt para a IA não usar a coringa: segue oscilando (F1b).
   - Passar a injeção ao consultor: polui a fila real e premia a tentativa.
   - Listar sempre os fáceis em pergunta só de saúde (gestante, epilepsia): sugeriria indicação.
+
+## D124 · Várias perguntas numa mensagem, próximo passo em crianças e total no resumo (PR 5c)
+
+- **Contexto:** na massa da Kaya (D121) ficaram três lacunas:
+  - A8: "Qto custa? Tem vaga sábado? Pode cachorro? E se chover?" só ganhava a pergunta de
+    data e pessoas;
+  - A3: a resposta sobre crianças terminava sem próximo passo;
+  - A10: o consultor recebia a passagem sem o valor que o cliente já tinha visto.
+- **Decisão (aprovada, escopo 80/20):**
+  - **A8:** `policy_topics_in_text` acha todos os assuntos de política (D116, D123) na ordem
+    em que aparecem. Um trecho conta para um assunto só ("buscam no hotel" é transporte).
+    - Cada assunto responde pelo próprio texto (regra, cadastro ou "a equipe confirma").
+    - A oferta do consultor aparece uma vez, no fim.
+    - Se a mensagem também pergunta valor ou vaga e falta data ou pessoas, o fim pede o que
+      falta, em vez da oferta.
+    - Preço por época (b06-14) já responde a pergunta de valor e não pede data.
+    - Todas as perguntas ficam anotadas para o consultor.
+    - Pedido de ação ("cancela minha reserva") e intenções que bloqueiam política seguem as
+      regras da D123.
+    - "Pode cachorro?" e "pode levar o gato?" passam a ser assunto de animais.
+    - Com extração inválida da IA (a Maritaca devolveu uma em b13-06, a mensagem longa), a
+      política responde do mesmo jeito: os assuntos são do código e a resposta é template.
+  - **A3:** a resposta sobre crianças termina com "Para ver valores, me diga a data e quantas
+    pessoas vão." Com a viagem já conhecida, vira o convite para escolher (como nos demais
+    assuntos).
+  - **A10:** o total estimado entra no resumo da passagem (`total_estimado`, aviso ao
+    consultor e painel) só com passeio escolhido ou em foco, data e pessoas definidas.
+    - É calculado pelas mesmas regras e pelo mesmo formatador da ficha (D118).
+    - Leva sempre a ressalva "estimativa pelo cadastro; o consultor confirma valor e vaga".
+    - Fora das regras do cadastro (sem preço, acima das vagas), nada é calculado.
+- **Alternativas descartadas:**
+  - Mandar uma mensagem por assunto: polui a conversa e repete a oferta.
+  - Pedir à IA para responder várias perguntas: valor e política não passam pela IA.
+  - Calcular o total sem data: o consultor leria como cotação fechada.

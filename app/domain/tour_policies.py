@@ -68,6 +68,8 @@ _PATTERNS: Final = (
         r"|condicao de saude|limitacao fisica|inalador|bombinha|alergi\w*|alergic\w*)\b")),
     (PolicyTopic.ANIMAIS, re.compile(
         rf"\b(?:levar|trazer|leva|levo|aceit\w*|pode (?:ir|entrar)|permit\w*|entra)\b.{{0,30}}"
+        rf"\b{_ANIMAL}\b|\bpode (?:levar |trazer |ir com |ir |entrar )?"
+        r"(?:o |a |um |uma |meu |minha )?"
         rf"\b{_ANIMAL}\b|\b{_ANIMAL}\b.{{0,25}}\b(?:pode|aceit\w*|permit\w*|junto)\b"
         r"|\bpet ?friendly\b")),
     (PolicyTopic.CLIMA, re.compile(
@@ -170,11 +172,44 @@ def policy_question(text: str) -> bool:
 
 
 def policy_in_text(text: str) -> PolicyTopic | None:
+    topics = policy_topics_in_text(text)
+    return topics[0] if topics else None
+
+
+def policy_topics_in_text(text: str) -> list[PolicyTopic]:
+    """Todos os assuntos da mensagem, na ordem em que aparecem (PR 5c, A8). Um trecho conta para
+    um assunto só, na ordem de _PATTERNS: "buscam no hotel" é transporte, não hospedagem."""
     folded = fold(text)
+    taken: list[tuple[int, int]] = []
+    found: list[tuple[int, PolicyTopic]] = []
     for topic, pattern in _PATTERNS:
-        if pattern.search(folded):
-            return topic
-    return None
+        spans = [m.span() for m in pattern.finditer(folded)]
+        free = [s for s in spans if not any(s[0] < e and b < s[1] for b, e in taken)]
+        taken.extend(spans)
+        if free:
+            found.append((free[0][0], topic))
+    return [topic for _, topic in sorted(found, key=lambda item: item[0])]
+
+
+_TRIP_ASK: Final = re.compile(
+    r"\b(?:qto|quanto|quantos?) (?:custa|sai|fica|e)\b|\bvagas?\b|\b(?:preco|valor)\b"
+)
+
+
+def asks_trip(text: str) -> bool:
+    """A mensagem pergunta valor ou vaga: depende da data e do número de pessoas."""
+    return bool(_TRIP_ASK.search(fold(text)))
+
+
+def combine_policy(answers: Sequence[PolicyAnswer], closing: str = OFFER) -> PolicyAnswer:
+    """Várias perguntas numa mensagem (PR 5c, A8): cada assunto responde pelo seu texto (regra,
+    cadastro ou "a equipe confirma"), sem repetir a oferta do consultor, e o fecho vem uma vez."""
+    if len(answers) == 1 and closing == OFFER:
+        return answers[0]
+    parts = [a.text.removesuffix(OFFER).rstrip() for a in answers]
+    codes = tuple(dict.fromkeys(code for a in answers for code in a.codes))
+    pending = "; ".join(a.pending for a in answers)
+    return PolicyAnswer("\n\n".join([*parts, closing]), codes, pending)
 
 
 def _rule(rules: Mapping[str, str], topic: PolicyTopic) -> str | None:

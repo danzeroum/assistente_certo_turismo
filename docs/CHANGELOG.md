@@ -5,6 +5,16 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Corrigido (D124, PR 5c)
+- Agência de passeios: mensagem com várias perguntas ("Pode cachorro? E se chover?") recebe
+  resposta para todas, com a oferta do consultor uma vez só. Se também perguntam valor ou vaga,
+  a resposta termina pedindo data e pessoas.
+- A resposta sobre crianças termina pedindo data e pessoas para mostrar os valores.
+
+### Adicionado (D124, PR 5c)
+- Resumo da passagem ao consultor com o total estimado do passeio, quando o cliente já disse
+  data e pessoas, sempre com a ressalva de que o consultor confirma valor e vaga.
+
 ### Corrigido (D123, PR 5b)
 - Agência de passeios: a resposta "Ainda não te mostrei nenhum passeio" não aparece mais no
   lugar da resposta. Pergunta de perfil físico ("minha mãe tem 70 anos, consegue?") mostra os
