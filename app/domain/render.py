@@ -1262,6 +1262,9 @@ def tour_refine_intro(others: bool, easy_only: bool) -> str:
 
 
 # --- Respostas fixas na agência de turismo (D113, R1) ----------------------------------------
+
+CONSULTANT_OFFER: Final = "Quer que eu chame um consultor?"
+"""D116: resposta que termina com esta pergunta deixa o "sim" seguinte abrir a passagem."""
 # As mesmas situações das respostas da imobiliária, no vocabulário de turismo: o motor escolhe a
 # variante quando a agência só tem modalidades de passeio. Nenhuma traz valor, data ou código.
 
@@ -1274,7 +1277,7 @@ TOUR_NEED_REFERENCE: Final = (
 )
 TOUR_ATTRIBUTE_UNKNOWN: Final = (
     "Essa informação não consta no cadastro do passeio; a equipe da agência confirma com você. "
-    "Se quiser, chamo um consultor."
+    "Quer que eu chame um consultor?"
 )
 TOUR_ADDRESS_POLICY: Final = (
     "O ponto de encontro e o horário de saída são passados por um consultor da agência, que "

@@ -54,6 +54,7 @@ def test_initial_json_from_spec_round_trips() -> None:
         "booking_start": None,
         "callback_requested": False,  # D083
         "group": None,  # D109
+        "consultant_offered": False,  # D116
         "menu_presented": False,  # D064
     }  # D056
     assert state.to_json() == {**INITIAL_JSON, "slots": slots, **memory}

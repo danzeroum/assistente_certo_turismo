@@ -45,9 +45,14 @@ _PATTERNS: Final = (
         r"(?:interesses|preferencias)")),
     (Cue.HOLD, re.compile(
         r"\b(?:guard|segur|bloque)\w* (?:ele |ela |esse |essa |o |a )?(?:\w+ )?(?:pra|para) mim\b"
-        r"|\bguarda (?:pra mim )?(?:esse|essa|o|a) \w*\d")),
+        r"|\bguarda (?:pra mim )?(?:esse|essa|o|a) \w*\d"
+        # D116: "me guarda duas vagas", "segura 4 vagas pra gente" (passeio)
+        r"|\b(?:guard|segur|bloque)\w* (?:\w+ ){0,2}vagas?\b")),
     (Cue.ABOUT_ME, re.compile(
         r"\b(?:voce|vc) e (?:uma |um )?(?:pessoa|humano|robo|bot|sistema|ia|maquina)"
+        # D116: "quem é você? é robô?", "é um bot?", "tô falando com robô?"
+        r"|\bquem (?:e|eh) (?:voce|vc)\b|\b(?:e|eh) (?:um |uma )?(?:robo|bot|humano)\b"
+        r"|\bfalando com (?:um |uma )?(?:robo|bot|humano|pessoa de verdade)\b"
         r"|pessoa fisica ou sistema|sistema automatico|o que (?:voce|vc) (?:consegue )?"
         r"(?:resolve|faz|consegue fazer)|quem responde pel[ao]s? informac|posso responsabiliz")),
     (Cue.GOODBYE, re.compile(
@@ -120,6 +125,21 @@ def asks_third_party_data(text: str) -> bool:
     """Contato/nome/CPF de dono, zelador, vizinho, corretor específico, ou o que outro cliente
     reservou/fechou (D080). Contato da imobiliária ("telefone de vocês") não conta."""
     return _THIRD_PARTY.search(fold(text)) is not None
+
+
+_ACCEPT: Final = re.compile(
+    r"^(?:(?:sim|s|ss|pode|pode sim|pode chamar|pode ser|chama|chame|chama sim|chama ai|quero"
+    r"|quero sim|claro|claro que sim|ok|okay|beleza|blz|isso|isso mesmo|com certeza|bora|manda"
+    r"|positivo|por favor|favor|gostaria|sim quero|sim pode|sim por favor|aceito|fechado"
+    r"|perfeito|otimo)[\s,.!]*)+(?:por favor|pf|pfv|obrigad[oa])?[\s.!]*$"
+)
+"""Resposta curta de aceite ("sim", "pode chamar", "quero sim, por favor")."""
+
+
+def accepts_offer(text: str | None) -> bool:
+    """Aceite de uma oferta feita na resposta anterior (D116: "quer que eu chame um
+    consultor?"). Só a resposta curta: "sim, e quanto fica?" segue o fluxo normal."""
+    return bool(text) and _ACCEPT.match(fold(text or "").strip()) is not None
 
 
 def asks_exact_address(text: str) -> bool:

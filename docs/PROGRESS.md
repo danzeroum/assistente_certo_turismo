@@ -45,7 +45,34 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | Turismo PR 3a · respostas fixas no vocabulário de turismo e bateria no repo (D113) | ✅ concluído | PR próprio | entra na próxima versão |
 | Turismo PR 3b · "outros passeios" e "só os leves" com lista nova (D114) | ✅ concluído | PR próprio | entra na próxima versão |
 | Turismo PR 3c · passeios agrupados por nível (D115) | ✅ concluído | PR próprio | entra na próxima versão |
+| Turismo PR 3d · perguntas sem dado no cadastro e oferta de consultor (D116) | ✅ concluído | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
+
+---
+
+## Turismo PR 3d · perguntas sem dado no cadastro (D116) — 15/12/2026
+
+### Entregue
+- `app/domain/tour_policies.py`: transporte, ponto de encontro, estacionamento,
+  acessibilidade, saúde, animais, chuva e hospedagem respondidos pela regra aprovada, pelo
+  catálogo ou pela resposta segura "a equipe da agência confirma", sempre com oferta de
+  consultor; vale para qualquer agência.
+- "Sim" depois da oferta de consultor faz a passagem (só agência de passeios).
+- Comparativo entre passeios citados (F6a), "quem é você? é robô?" (F8e) e "guarda duas
+  vagas" (F7b).
+
+### Testes
+- `tests/unit/domain/test_tour_policies.py`, `tests/golden/test_turismo_lacunas.py` (Kaya sem
+  dado × Litoral com dado, aceite da oferta, data e pessoas mantidas).
+- Camada A: F1a, F2a, F2b, F2d, F3a, F3b, F3d, F4a, F6a, F7b, F8b e F8e deixam de ser lacuna
+  (restam F7c e F7d, limites do FakeLLM).
+- Maritaca (S5-br-sp, 40 cenários): **39 sem falha** (PR 3c: 27); BLOQUEADOR 0; GRAVE 1
+  (F6c, sinônimos do PR 3e). Relatório:
+  `docs/golden/bateria-turismo-maritaca-2026-12-15-pr3d.md`.
+
+### Fora deste PR
+- Sinônimos ("algo na água", F6c), textos do painel, guarda da 0026 e filtro do visitante de
+  demonstração em Resultados (PR 3e).
 
 ---
 

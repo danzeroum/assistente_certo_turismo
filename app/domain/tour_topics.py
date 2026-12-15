@@ -31,6 +31,7 @@ from app.domain.cues import fold
 
 class TourTopic(StrEnum):
     POR_NIVEL = "por_nivel"  # todos, agrupados do mais fácil ao mais difícil (D115)
+    COMPARACAO = "comparacao"  # diferença entre dois ou mais passeios citados (D116)
     TIPOS = "tipos"  # que passeios existem
     MAIS_LEVE = "mais_leve"  # o mais fácil/tranquilo; idosos, sem preparo
     CRIANCAS = "criancas"  # criança pode ir, é indicado
@@ -48,6 +49,9 @@ _PATTERNS: Final = (
         r"|pesado|radical|intenso)\b|\bdo mais (?:dificil|puxado) (?:ao|ate o|para o|pro) mais "
         r"(?:facil|leve)\b|\bem ordem de (?:nivel|dificuldade|esforco)\b"
         r"|\b(?:qual|quais) (?:o|os|e o|sao os) (?:nivel|niveis) de (?:cada|todos)\b")),
+    (TourTopic.COMPARACAO, re.compile(
+        r"\bdiferenca\w* entre\b|\b(?:qual|quais) (?:e |sao )?(?:a |as )?diferencas?\b"
+        r"|\bcompar\w*\b|\bversus\b|\bvs\.?\b|\bem que (?:se )?difere\w*")),
     (TourTopic.CRIANCAS, re.compile(
         r"\b(?:crianca|criancas|crianca?s? pequen|filh[oa]s?|bebes?|nenem|infantil|kids)\b")),
     (TourTopic.MAIS_LEVE, re.compile(
@@ -91,6 +95,8 @@ MAX_NAMED: Final = 3
 MAX_SHARED_WORD: Final = 2
 """Palavra do título que aparece em até dois passeios ainda identifica ("Elefante")."""
 MIN_NAME_WORD: Final = 4
+MIN_COMPARED: Final = 2
+"""Comparação: pelo menos dois passeios citados."""
 
 
 @dataclass(frozen=True)
@@ -172,8 +178,11 @@ def answer(
         TourTopic.TIPOS: _overview, TourTopic.MAIS_LEVE: _lightest,
         TourTopic.CRIANCAS: _children, TourTopic.CUIDADOS: _care,
         TourTopic.DESTAQUES: _highlights, TourTopic.RECOMENDACAO: _recommend,
+        TourTopic.COMPARACAO: _compare,
     }  # fmt: skip
     text, cited = builders[topic](scope, bool(focus))
+    if trip_known:  # data e pessoas já ditas: não pede de novo
+        text = text.replace(ASK_DATE, PICK_TO_QUOTE)
     return TopicAnswer(text, tuple(t.code for t in cited))
 
 
@@ -281,6 +290,16 @@ def tour_list(scope: Sequence[PropertyData], intro: str) -> TopicAnswer:
         for t in scope
     ]  # fmt: skip
     return TopicAnswer(_block(intro, lines, ASK_DATE), tuple(t.code for t in scope))
+
+
+def _compare(scope: list[PropertyData], focused: bool) -> _Built:
+    """Dois ou mais passeios citados, lado a lado, só com o que a agência cadastrou (nível,
+    duração, requisitos); sem dizer qual é melhor. Sem dois citados, a lista de passeios."""
+    if not focused or len(scope) < MIN_COMPARED:
+        return _overview(scope, focused)
+    lines = [_line(t, _level(t), t.duration, t.requirements) for t in scope]
+    closing = "Se quiser, conto o que vocês vão encontrar em cada um."
+    return _block("Comparando pelo que a agência informou:", lines, closing, ASK_DATE), scope
 
 
 def _overview(scope: list[PropertyData], _focused: bool) -> _Built:

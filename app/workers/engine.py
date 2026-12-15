@@ -29,6 +29,7 @@ from app.domain.budget import (
 from app.domain.catalog import BlockData, PropertyData, RateData, TourCategory, TourPace
 from app.domain.cues import (
     Cue,
+    accepts_offer,
     asks_exact_address,
     asks_third_party_data,
     conversation_cue,
@@ -102,6 +103,7 @@ from app.domain.state import (
     with_focus,
 )
 from app.domain.tour_groups import GroupKind, GroupRequest, GroupStep
+from app.domain.tour_policies import answer_policy, policy_in_text
 from app.domain.tour_refine import Refinement, excluded_by_name, refine, refinement_in_text
 from app.domain.tour_topics import (
     answer,
@@ -152,6 +154,15 @@ _REFERENCE_TEXTS: Final = {
     Action.ASK_REFERENCE: render.NEED_REFERENCE,
     Action.UNKNOWN_REFERENCE: render.UNKNOWN_REFERENCE,
 }
+
+
+def _with_offer_flag(ctx: TurnContext, result: TurnResult) -> ConversationState:
+    """Lembra se esta resposta ofereceu o consultor (D116), para o "sim" seguinte valer; só na
+    agência de passeios e sem passagem já aberta nesta volta."""
+    offered = _tours(ctx) and result.handoff is None and render.CONSULTANT_OFFER in result.text
+    if offered == result.state.consultant_offered:
+        return result.state
+    return result.state.model_copy(update={"consultant_offered": offered})
 
 
 def _tours(ctx: TurnContext) -> bool:
@@ -422,6 +433,50 @@ def _tour_topic_reply(
     )  # fmt: skip
 
 
+_POLICY_BLOCKERS: Final = frozenset({
+    IntentKind.HUMAN, IntentKind.NEGOTIATE, IntentKind.COMPLAINT, IntentKind.PAYMENT,
+    IntentKind.CANCEL, IntentKind.OTHER_LANGUAGE,
+})  # fmt: skip
+
+
+def _new_search(state: ConversationState, extraction: Extraction) -> bool:
+    """Mensagem que já é um pedido de busca novo (data nova e pessoas): a busca vem primeiro."""
+    update = extraction.slots_update
+    return bool(update.guests and update.check_in and update.check_in != state.slots.check_in)
+
+
+def _tour_policy_reply(
+    ctx: TurnContext, state: ConversationState, extraction: Extraction | None, text: str
+) -> TurnResult | None:
+    """Chuva, ponto de encontro, transporte, estacionamento, acessibilidade, saúde, animais e
+    hospedagem (D116, R2) numa agência só de passeios: regra aprovada, campo do cadastro ou "não
+    consta no cadastro; a equipe da agência confirma", com a oferta do consultor e a pergunta
+    anotada no resumo. Data e pessoas ditas junto ficam guardadas."""
+    if not _tours(ctx) or extraction is None or extraction.intent in _POLICY_BLOCKERS:
+        return None
+    topic = policy_in_text(text)
+    if topic is None or _new_search(state, extraction):
+        return None
+    tours = _catalog_tours(ctx)
+    focused = _topic_focus(state, extraction, text, tours)
+    reply = answer_policy(topic, tours, focused, ctx.catalog.rules if ctx.catalog else {})
+    update = extraction.slots_update
+    slots = state.slots.model_copy(update={
+        "guests": update.guests or state.slots.guests,
+        "check_in": update.check_in or state.slots.check_in,
+    })  # fmt: skip
+    pending = list(dict.fromkeys([*state.pending_questions, reply.pending]))[-10:]
+    updated = state.model_copy(
+        update={"slots": slots, "pending_questions": pending, "clarification_attempts": 0}
+    )
+    decision = Decision(Action.ANSWER_TOUR, updated, attribute=f"politica:{topic.value}")
+    log.info("pergunta_de_politica_de_passeio", assunto=topic.value, citados=len(reply.codes))
+    return TurnResult(
+        reply.text, updated, decision=decision, tour_codes=reply.codes,
+        extraction=extraction.model_dump(mode="json"),
+    )  # fmt: skip
+
+
 _GROUP_BLOCKERS: Final = frozenset({
     IntentKind.COMPLAINT, IntentKind.PAYMENT, IntentKind.CANCEL, IntentKind.OTHER_LANGUAGE,
 })  # fmt: skip
@@ -566,6 +621,7 @@ class ConversationEngine:
     async def run(self, ctx: TurnContext) -> TurnResult:
         calls: list[dict[str, Any]] = []
         result = self._callback_note(ctx, await self._body(ctx, calls))
+        result.state = _with_offer_flag(ctx, result)
         if result.state.offered_slots and not result.agenda_step:
             # Mensagem que não era sobre os horários: "a segunda" volta a ser a 2ª casa.
             result.state = result.state.model_copy(
@@ -596,7 +652,8 @@ class ConversationEngine:
         if started:  # "/start" e a pergunta no mesmo lote: vale só a pergunta
             ctx = replace(ctx, new_text=text)
         shortcut = (
-            self._callback_capture(ctx, text)
+            self._offer_accepted(ctx, text)
+            or self._callback_capture(ctx, text)
             or self._group_name_answer(ctx, text)
             or await self._visit_reply(ctx, text)
             or self._shortcuts(ctx, text)
@@ -620,7 +677,11 @@ class ConversationEngine:
         )
         if early is None:
             early = await self._tour_refinement(ctx, state, extraction, text, calls)
-        early = early or _tour_topic_reply(ctx, state, extraction, text)
+        early = (
+            early
+            or _tour_policy_reply(ctx, state, extraction, text)
+            or _tour_topic_reply(ctx, state, extraction, text)
+        )
         if early is not None:
             return early
         extraction, ambiguous = self._ground_budget(ctx, state, extraction)
@@ -946,6 +1007,19 @@ class ConversationEngine:
                 menu_fallback=True,
             )
         return self._fixed_shortcut(ctx, text)
+
+    def _offer_accepted(self, ctx: TurnContext, text: str | None) -> TurnResult | None:
+        """ "Sim" à oferta de consultor da resposta anterior (D116): passagem com o pedido e as
+        pendências anotadas, sem passar pela IA."""
+        if not (ctx.state.consultant_offered and _tours(ctx) and accepts_offer(text)):
+            return None
+        state = ctx.state.model_copy(update={"consultant_offered": False})
+        plan = self._handoff_plan(state, HandoffReason.HUMAN, state.active_listing_code)
+        log.info("oferta_de_consultor_aceita", pendencias=len(state.pending_questions))
+        decision = Decision(Action.HANDOFF, state, reason=HandoffReason.HUMAN)
+        return TurnResult(
+            self._handoff_text(ctx, HandoffReason.HUMAN), state, handoff=plan, decision=decision
+        )
 
     @staticmethod
     def _fixed_shortcut(ctx: TurnContext, text: str | None) -> TurnResult | None:

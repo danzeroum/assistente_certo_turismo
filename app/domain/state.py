@@ -85,6 +85,9 @@ class ConversationState(BaseModel):
     group: GroupRequest | None = None
     """Triagem de grupo fechado ou lista de interesse em andamento (D109): as próximas
     respostas completam o pedido, que vai direto ao consultor."""
+    consultant_offered: bool = False
+    """A última resposta ofereceu chamar um consultor (D116): um "sim" curto na volta seguinte
+    abre a passagem com o que ficou anotado."""
     menu_presented: bool = False
     """True quando o cardápio numérico já foi mostrado na conversa (D064): aí dígitos são
     lidos como escolha de opção; fora disso, seguem a extração normal."""
