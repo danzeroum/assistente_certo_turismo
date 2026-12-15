@@ -3346,3 +3346,22 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
     "outros" pedido muitas vezes volta a mostrar o mais antigo.
 - **Fica para o PR 3e (R5):** "algo na água" ainda depende do tipo que o modelo escolhe;
   com a Maritaca vira um tipo sem passeio na Kaya e a resposta é "não encontrei" (F6c).
+
+## D115 · Todos os passeios agrupados por nível de esforço (R4)
+
+- **Contexto:** "me fale todos os passeios agrupando por nível de dificuldade" e "quais
+  passeios vocês têm, do mais fácil ao mais difícil?" pediam a data, repetiam a busca
+  anterior ou mostravam só os mais leves (`mais_leve`, D108). Âncoras A04–A06, BLOQUEADOR.
+- **Escolha:**
+  - Novo assunto `por_nivel` em `tour_topics.py`, reconhecido pelo código ("agrupar/separar/
+    listar … por nível/dificuldade", "do mais fácil ao mais difícil" e o inverso, "em ordem de
+    dificuldade", "por nível de esforço") e conferido **antes** de "mais leve" e "tipos", que
+    também casam com essas frases.
+  - Resposta por template (`by_level`): **todo** o catálogo de passeios, em grupos pelo nível
+    cadastrado (`TOUR_LEVEL_LABELS`, na ordem de `TourLevel`), com tipo e duração; sem nível
+    informado, grupo "Nível não informado pela agência" no fim. Sem preço: valor só na
+    busca, com data e pessoas. O passeio em foco não encolhe a lista.
+  - Sem data e pessoas, fecha pedindo as duas; com elas já ditas, pede qual passeio cotar.
+- **Alternativas descartadas:** estender `mais_leve` para listar todos (muda a resposta de
+  "qual o mais leve?", que deve ser curta); pôr preço na lista (com data e pessoas, a ficha
+  da busca já traz o valor de cada um, e a lista ficaria longa demais para o WhatsApp).

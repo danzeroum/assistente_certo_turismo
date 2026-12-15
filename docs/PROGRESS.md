@@ -44,7 +44,27 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | `seed-demo` só de turismo e test-drive de agência (D112) | ✅ concluído | PR próprio | entra na próxima versão |
 | Turismo PR 3a · respostas fixas no vocabulário de turismo e bateria no repo (D113) | ✅ concluído | PR próprio | entra na próxima versão |
 | Turismo PR 3b · "outros passeios" e "só os leves" com lista nova (D114) | ✅ concluído | PR próprio | entra na próxima versão |
+| Turismo PR 3c · passeios agrupados por nível (D115) | ✅ concluído | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
+
+---
+
+## Turismo PR 3c · passeios agrupados por nível (D115) — 15/12/2026
+
+### Entregue
+- Assunto `por_nivel` em `tour_topics.py`: todo o catálogo agrupado pelo nível cadastrado,
+  do mais fácil ao mais difícil, por template e sem preço; com data e pessoas já ditas, pede
+  qual passeio cotar.
+
+### Testes
+- `tests/unit/domain/test_tour_levels.py` (frases reconhecidas e não reconhecidas, ordem dos
+  grupos, passeio sem nível, catálogo vazio).
+- Camada A: A04, A05 e A06 deixam de ser lacuna (14 restantes).
+- Maritaca (S5-br-sp, 40 cenários): 27 sem falha (PR 3b: 24); **BLOQUEADOR 0** (PR 3b: 3;
+  baseline: 26); GRAVE 13. Relatório: `docs/golden/bateria-turismo-maritaca-2026-12-15-pr3c.md`.
+
+### Fora deste PR
+- Lacunas de catálogo (PR 3d); sinônimos, textos do painel e guarda da 0026 (PR 3e).
 
 ---
 
