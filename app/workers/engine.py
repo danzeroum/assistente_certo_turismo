@@ -33,6 +33,7 @@ from app.domain.cues import (
     asks_exact_address,
     asks_third_party_data,
     conversation_cue,
+    fold,
     keyboard_noise,
 )
 from app.domain.decision import LISTING_CRITERIA, Action, Decision, HandoffReason, decide
@@ -105,6 +106,7 @@ from app.domain.state import (
     stay_from,
     with_focus,
 )
+from app.domain.tour_dates import tour_holiday, without_forward_stamps
 from app.domain.tour_groups import GroupKind, GroupRequest, GroupStep
 from app.domain.tour_menu import Act, Chip, Menu
 from app.domain.tour_policies import answer_policy, policy_in_text
@@ -463,6 +465,82 @@ def _new_search(state: ConversationState, extraction: Extraction) -> bool:
     return bool(update.guests and update.check_in and update.check_in != state.slots.check_in)
 
 
+def _ground_tour_holiday(extraction: Extraction, text: str, today: date) -> Extraction:
+    """Feriado num pedido de passeio (PR 5, A4): de um dia, vale o dia; de vários, nenhuma data
+    (o assistente pergunta qual dia). A janela de estadia do aluguel não vale para passeio."""
+    holiday = tour_holiday(text, today)
+    if holiday is None:
+        return extraction
+    day = holiday.day
+    update = extraction.slots_update.model_copy(update={
+        "check_in": day, "check_out": day + timedelta(days=1) if day else None,
+    })  # fmt: skip
+    return extraction.model_copy(update={"slots_update": update})
+
+
+def _holiday_rule(ctx: TurnContext) -> str | None:
+    """Regra de feriado aprovada pela agência (aba Regras), se houver."""
+    rules = ctx.catalog.rules if ctx.catalog else {}
+    for key, value in rules.items():
+        if "feriad" in fold(key):
+            return f"{key[:1].upper()}{key[1:].replace('_', ' ')}: {value}"
+    return None
+
+
+def _tour_holiday_reply(
+    ctx: TurnContext, state: ConversationState, extraction: Extraction | None, text: str
+) -> TurnResult | None:
+    """Feriado num pedido de passeio (PR 5, A4), com o aviso de que a equipe confirma
+    disponibilidade e valores em feriado (ou a regra cadastrada):
+
+    - vários dias, sem o dia: pergunta qual dia; pessoas ditas junto ficam guardadas;
+    - um dia, sem pessoas: guarda o dia e pergunta quantas pessoas, sem depender da leitura da
+      IA ("tem saída?" virava a resposta-coringa na Maritaca).
+    """
+    if not _tours(ctx) or extraction is None or extraction.intent in _POLICY_BLOCKERS:
+        return None
+    holiday = tour_holiday(without_forward_stamps(text), ctx.today)
+    guests = extraction.slots_update.guests or state.slots.guests
+    if holiday is None or (holiday.day is not None and guests):
+        return None  # feriado de um dia com pessoas: segue a busca, com o aviso (_holiday_notice)
+    day = holiday.day
+    slots = state.slots.model_copy(update={
+        "guests": guests, "check_in": day, "check_out": day + timedelta(days=1) if day else None,
+    })  # fmt: skip
+    note = f"passeio: feriado ({holiday.label.removeprefix('do ').removeprefix('da ')})"
+    pending = list(dict.fromkeys([*state.pending_questions, note]))[-10:]
+    updated = state.model_copy(
+        update={"slots": slots, "pending_questions": pending, "clarification_attempts": 0}
+    )
+    rule = _holiday_rule(ctx)
+    if day is None:
+        log.info("feriado_de_passeio_sem_dia", feriado=holiday.label)
+        reply = render.tour_holiday_question(holiday.label, holiday.first, rule)
+        missing: tuple[str, ...] = ("tour_date",)
+    else:
+        log.info("feriado_de_passeio_de_um_dia")
+        question = _tour_question(day, (), render.TOUR_QUESTIONS["tour_people"])
+        reply = f"{rule or render.TOUR_HOLIDAY_NOTICE}\n\n{question}"
+        missing = ("tour_people",)
+    decision = Decision(Action.ASK, updated, missing=missing)
+    return TurnResult(
+        reply, updated, decision=decision, extraction=extraction.model_dump(mode="json")
+    )
+
+
+def _holiday_notice(ctx: TurnContext, decision: Decision, result: TurnResult) -> TurnResult:
+    """Feriado de um dia (Natal, véspera de Ano Novo): o fluxo segue com a data, e a resposta
+    avisa que disponibilidade e valores em feriado a equipe confirma (PR 5, A4)."""
+    if not _tours(ctx) or decision.action not in {Action.ASK, Action.SEARCH} or result.handoff:
+        return result
+    holiday = tour_holiday(without_forward_stamps(ctx.new_text or ""), ctx.today)
+    if holiday is None or holiday.day is None or decision.state.slots.check_in != holiday.day:
+        return result
+    notice = _holiday_rule(ctx) or render.TOUR_HOLIDAY_NOTICE
+    result.text = f"{notice}\n\n{result.text}"
+    return result
+
+
 def _tour_policy_reply(
     ctx: TurnContext, state: ConversationState, extraction: Extraction | None, text: str
 ) -> TurnResult | None:
@@ -792,6 +870,7 @@ class ConversationEngine:
             early = await self._tour_refinement(ctx, state, extraction, text, calls)
         early = (
             early
+            or _tour_holiday_reply(ctx, state, extraction, text)
             or _tour_policy_reply(ctx, state, extraction, text)
             or _tour_topic_reply(ctx, state, extraction, text)
         )
@@ -813,6 +892,7 @@ class ConversationEngine:
         result = focused if focused is not None else await self._act(ctx, decision, calls)
         result = await self._visit_offer(ctx, decision, result)
         result = self._capacity_note(ctx, decision, extraction, result)
+        result = _holiday_notice(ctx, decision, result)
         if cited is not None and result.handoff is not None and decision.property_code == cited:
             brief = render.render_brief(cited_property(ctx, cited), ctx.modalities)
             result.text = f"{brief}\n\n{result.text}"
@@ -1243,9 +1323,12 @@ class ConversationEngine:
             "menu_screen": str(menu.screen),
             "options_offered_at": ctx.now,
         })  # fmt: skip
+        # PR 5 (A9): os passeios da tela ficam no resultado, para a auditoria saber de onde
+        # vieram os valores mostrados.
+        codes = tuple(o.value for o in menu.options if o.kind is OptionKind.TOUR)
         return TurnResult(
             menu.text, shown, menu_presented=True, options=tour_menu.chips(menu.options),
-            telemetry_intent=f"menu_{menu.screen}",
+            telemetry_intent=f"menu_{menu.screen}", tour_codes=codes,
         )  # fmt: skip
 
     def _offer_accepted(self, ctx: TurnContext, text: str | None) -> TurnResult | None:
@@ -1588,8 +1671,11 @@ class ConversationEngine:
         return extraction.model_copy(update={"slots_update": slots})
 
     async def _extract(self, ctx: TurnContext, calls: list[dict[str, Any]]) -> Extraction | None:
+        # PR 5 (A7): o carimbo "[15/12 10:32] Maria:" de mensagem colada não é dado do pedido
+        # (e o nome de quem encaminhou não vai ao LLM).
+        text = without_forward_stamps(ctx.new_text or "")
         prompt = extraction_input(
-            today=ctx.today, state=ctx.state, history=ctx.history, new_text=ctx.new_text or ""
+            today=ctx.today, state=ctx.state, history=ctx.history, new_text=text
         )
         response = await self.llm.complete_json(
             system=extraction_system(ctx.modalities), user=prompt, schema=EXTRACTION_SCHEMA
@@ -1600,18 +1686,20 @@ class ConversationEngine:
         if extraction is None:
             log.warning("extracao_invalida")  # RF03: não chega à decisão
             return None
-        extraction = ground_dates(extraction, ctx.new_text or "", ctx.today)
-        extraction = ground_guests(extraction, ctx.new_text or "")
-        extraction = ground_central(extraction, ctx.new_text or "")
-        extraction = ground_payment(extraction, ctx.new_text or "")
-        extraction = ground_language(extraction, ctx.new_text or "")
-        extraction = ground_other_guest_data(extraction, ctx.new_text or "")
+        extraction = ground_dates(extraction, text, ctx.today)
+        if _tours(ctx):
+            extraction = _ground_tour_holiday(extraction, text, ctx.today)
+        extraction = ground_guests(extraction, text)
+        extraction = ground_central(extraction, text)
+        extraction = ground_payment(extraction, text)
+        extraction = ground_language(extraction, text)
+        extraction = ground_other_guest_data(extraction, text)
         extraction = self._ground_modality(ctx, extraction)
-        extraction = ground_intent(extraction, ctx.new_text or "")
+        extraction = ground_intent(extraction, text)
         extraction = self._ground_institutional(ctx, extraction)
-        extraction = ground_reference(extraction, ctx.new_text or "")
-        extraction = ground_sort(extraction, ctx.new_text or "")
-        extraction, dropped = ground_required(extraction, ctx.new_text or "")
+        extraction = ground_reference(extraction, text)
+        extraction = ground_sort(extraction, text)
+        extraction, dropped = ground_required(extraction, text)
         if dropped:
             log.info("exigencia_sem_base_descartada", itens=sorted(dropped))
         return extraction

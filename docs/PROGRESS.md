@@ -1534,3 +1534,13 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
   BLOQUEADOR.
 - Relatório consolidado: `docs/golden/diagnostico-massa-turismo-2026-12-15.md` (achados A1–A10,
   pontos de desenho C1–C4). Nenhuma mudança de produção; a fase 2 aguarda aprovação.
+
+## PR 5a · Fase 2: achados determinísticos A6, A9, A7, A4 (D122)
+
+- A6: "temporada" em agência de passeios não vira aluguel; texto de modalidade sem imóvel.
+- A9: a tela de catálogo do menu preenche `tour_codes`.
+- A7: carimbo de mensagem colada removido antes da IA e das âncoras (`app/domain/tour_dates.py`).
+- A4: feriado de vários dias pergunta o dia; de um dia usa o dia; aviso ou regra de feriado.
+- Extra: "trabalho" sozinho deixou de ancorar o 1º de maio (bug antigo, também no aluguel).
+- Testes: `tests/unit/domain/test_tour_phase2a.py` (23). Massa (FakeLLM): 92 → 97 casos sem
+  falha, BLOQUEADOR 2 → 0.

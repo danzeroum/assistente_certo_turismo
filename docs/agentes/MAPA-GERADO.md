@@ -145,6 +145,7 @@
 | `app/domain/state.py` | Estado da conversa (`conversation.state_json`, SPEC seção 6) e mescla da extração. |
 | `app/domain/tenant_admin.py` | Gestão de imobiliárias pelo operador (D084): regras puras, sem I/O. |
 | `app/domain/test_drive.py` | Test-drive da agência de turismo pelo link do operador (D112). Puro, sem I/O. |
+| `app/domain/tour_dates.py` | Datas ditas pelo viajante numa agência de passeios (PR 5, A4 e A7). Puro, sem I/O. |
 | `app/domain/tour_groups.py` | Grupos fechados e lista de interesse (D109). Puro, sem I/O. |
 | `app/domain/tour_menu.py` | Navegação híbrida de turismo (PR 4; estende a D064). Puro, sem I/O nem LLM. |
 | `app/domain/tour_policies.py` | Perguntas de política e logística dos passeios (D116, R2). Puro, sem I/O. |
@@ -506,6 +507,7 @@
 | `tests/unit/domain/test_tour_levels.py` | Todos os passeios agrupados por nível (D115, R4): assunto pelo código, grupos pelo nível |
 | `tests/unit/domain/test_tour_menu.py` | Navegação híbrida de turismo (PR 4): telas fixas, leitura estrita de número e ordinal, |
 | `tests/unit/domain/test_tour_menu_flow.py` | Navegação híbrida no motor real (FakeLLM, sem banco; PR 4): a cascata humano → pergunta de |
+| `tests/unit/domain/test_tour_phase2a.py` | PR 5, fase 2a: achados determinísticos da massa Kaya. |
 | `tests/unit/domain/test_tour_policies.py` | Perguntas de política e logística dos passeios (D116, R2): assunto pelo código; resposta pela |
 | `tests/unit/domain/test_tour_price_parity.py` | Paridade do preço (PR 4, emenda à D108/D115): o mesmo passeio mostra exatamente o mesmo |
 | `tests/unit/domain/test_tour_refine.py` | 'Outros passeios' e 'só os leves' (D114, R3): o pedido é lido pelo código, e a lista nova |
