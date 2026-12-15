@@ -3271,3 +3271,39 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
     `89999`, para não cair na faixa do test-drive.
 - **Em aberto:** as conversas de test-drive entram nos números do painel (Resultados) até o
   expurgo do link.
+
+## D113 · Respostas fixas do motor no vocabulário de turismo (R1) e bateria de turismo no repositório
+
+- **Contexto:** a auditoria de vocabulário e a bateria de 40 conversas com a Maritaca
+  (`docs/golden/diagnostico-turismo-2026-12-15.md`) acharam a causa raiz R1: as respostas
+  fixas do motor (sem IA) só existiam na versão da imobiliária. Numa agência de passeios, "/reset",
+  "segura a vaga pra mim", "me passa o celular do guia", "qual o endereço exato de saída",
+  "quem é você", "obrigado" com lista, "a primeira opção" sem lista, lacuna da ficha, pergunta
+  institucional sem resposta e o acompanhamento da passagem respondiam com imóvel, bairro,
+  quartos, proprietário ou "agendo uma visita".
+- **Escolha:**
+  - Cada uma dessas respostas ganha uma variante de turismo em `app/domain/render.py`
+    (`TOUR_NOTHING_SHOWN`, `TOUR_NEED_REFERENCE`, `TOUR_ATTRIBUTE_UNKNOWN`,
+    `TOUR_ADDRESS_POLICY`, `TOUR_NO_HOLD`, `TOUR_HANDOFF_FOLLOW_UP`, `TOUR_UNKNOWN_COMMAND`,
+    `TOUR_PRIVACY_REFUSAL`, `TOUR_INFO_FALLBACK`; `about_me`, `handoff_follow_up`,
+    `answer_info` e `institutional_summary` com `tours=`). Como as de antes, são texto fixo:
+    nenhuma traz valor, data, vaga ou código.
+  - O motor escolhe a variante pela mesma regra do prompt de turismo: **todas** as modalidades
+    da agência são de passeio (`_tours(ctx)`). Agência mista ou imobiliária segue com os textos
+    de antes.
+  - Lacuna da ficha no turismo diz "não consta no cadastro do passeio; a equipe da agência
+    confirma com você" e oferece o consultor (base para o PR 3d, R2).
+  - Ponto de encontro e horário de saída (pergunta de "endereço exato") vão ao consultor; o
+    texto não diz "confirmado" nem promete reserva.
+  - A bateria sai do scratchpad: `tests/golden/bateria_turismo.py` (cenários e conferências),
+    Camada A em `test_turismo_bateria_conversas.py` (FakeLLM, no `verificar.sh`), borda do
+    test-drive em `tests/integration/test_turismo_testdrive_borda.py`, Camada B em
+    `scripts/bateria_maritaca_turismo.py` e relatórios em `docs/golden/`. Lacuna conhecida é
+    `xfail(strict=True)`: o PR que corrige remove a marca, ou o teste falha.
+  - A âncora de vocabulário da bateria passa a pegar "bairro" e "visita" (fora "visita
+    guiada").
+- **Alternativas descartadas:**
+  - Trocar o texto pronto na saída do motor por casamento exato de string: menos código, mas
+    esconde no pós-processamento qual resposta cada situação dá.
+  - Escolher pela modalidade do pedido (`slots.modality`): nas primeiras mensagens ela ainda
+    está vazia, e a resposta voltaria à imobiliária justamente na abertura da conversa.

@@ -5,6 +5,17 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Corrigido (D113)
+- Agência de passeios: as respostas fixas do assistente (comando, "segura a vaga", dados de
+  terceiros, endereço de saída, "quem é você", agradecimento, referência sem lista, lacuna da
+  ficha, pergunta institucional sem resposta e acompanhamento da passagem) não falam mais em
+  imóvel, bairro, quartos, proprietário ou visita.
+
+### Adicionado (D113)
+- Bateria de 40 conversas de turismo versionada (`tests/golden/bateria_turismo.py`), borda do
+  test-drive e runner da Maritaca (`scripts/bateria_maritaca_turismo.py`) com relatórios em
+  `docs/golden/`.
+
 ### Adicionado (D112)
 - Test-drive de agência: o operador cria em `/operador/demo` um link para qualquer agência de
   passeios, com validade, limite de mensagens e modo Cliente ou Apresentação; cada visitante
