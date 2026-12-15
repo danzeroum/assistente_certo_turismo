@@ -30,6 +30,7 @@ from app.domain.cues import fold
 
 
 class TourTopic(StrEnum):
+    POR_NIVEL = "por_nivel"  # todos, agrupados do mais fácil ao mais difícil (D115)
     TIPOS = "tipos"  # que passeios existem
     MAIS_LEVE = "mais_leve"  # o mais fácil/tranquilo; idosos, sem preparo
     CRIANCAS = "criancas"  # criança pode ir, é indicado
@@ -40,6 +41,13 @@ class TourTopic(StrEnum):
 
 # A ordem conta: o assunto mais específico primeiro ("qual recomenda para criança?" é criança).
 _PATTERNS: Final = (
+    (TourTopic.POR_NIVEL, re.compile(
+        r"\b(?:agrup|separ|organiz|divid|orden|list)\w* (?:\w+ ){0,4}por (?:nivel|dificuldade"
+        r"|grau|esforco)|\bpor (?:nivel|grau) de (?:dificuldade|esforco)\b"
+        r"|\bdo mais (?:facil|leve|tranquilo) (?:ao|ate o|para o|pro) mais (?:dificil|puxado"
+        r"|pesado|radical|intenso)\b|\bdo mais (?:dificil|puxado) (?:ao|ate o|para o|pro) mais "
+        r"(?:facil|leve)\b|\bem ordem de (?:nivel|dificuldade|esforco)\b"
+        r"|\b(?:qual|quais) (?:o|os|e o|sao os) (?:nivel|niveis) de (?:cada|todos)\b")),
     (TourTopic.CRIANCAS, re.compile(
         r"\b(?:crianca|criancas|crianca?s? pequen|filh[oa]s?|bebes?|nenem|infantil|kids)\b")),
     (TourTopic.MAIS_LEVE, re.compile(
@@ -149,9 +157,16 @@ def _outnamed(code: str, matches: dict[str, set[str]], counts: Counter[str]) -> 
 
 
 def answer(
-    topic: TourTopic, tours: Sequence[PropertyData], focus: Sequence[PropertyData] = ()
+    topic: TourTopic,
+    tours: Sequence[PropertyData],
+    focus: Sequence[PropertyData] = (),
+    *,
+    trip_known: bool = False,
 ) -> TopicAnswer:
-    """Resposta montada do catálogo. `focus`: passeios de que o viajante fala; vazio = todos."""
+    """Resposta montada do catálogo. `focus`: passeios de que o viajante fala; vazio = todos.
+    `trip_known`: data e pessoas já ditas (a lista por nível não pede de novo)."""
+    if topic is TourTopic.POR_NIVEL:
+        return by_level(tours, trip_known=trip_known)
     scope = list(focus) or sorted(tours, key=_by_level)
     builders = {
         TourTopic.TIPOS: _overview, TourTopic.MAIS_LEVE: _lightest,
@@ -224,6 +239,37 @@ def _block(intro: str, lines: Sequence[str], *closing: str) -> str:
 
 
 _Built = tuple[str, list[PropertyData]]
+
+
+PICK_TO_QUOTE: Final = (
+    "Me diga qual te interessa que eu mostro o valor para a data e o número de pessoas que "
+    "você passou."
+)
+NO_LEVEL: Final = "Nível não informado pela agência"
+
+
+def by_level(tours: Sequence[PropertyData], *, trip_known: bool = False) -> TopicAnswer:
+    """Todos os passeios agrupados por nível (D115, R4), do mais fácil ao mais difícil, pelo
+    nível cadastrado; sem nível, num grupo à parte (nada é adivinhado). Sem preço: os valores
+    saem da busca, com data e pessoas."""
+    ordered = sorted(tours, key=_by_level)
+    if not ordered:
+        return TopicAnswer(f"A agência ainda não cadastrou passeios. {CONSULTANT_GUIDES}", ())
+    groups: dict[str, list[PropertyData]] = {}
+    for tour in ordered:
+        label = TOUR_LEVEL_LABELS[tour.tour_level] if tour.tour_level else NO_LEVEL
+        groups.setdefault(label, []).append(tour)
+    blocks = [
+        f"*{label}*\n" + "\n".join(
+            _line(t, TOUR_CATEGORY_LABELS[t.tour_category] if t.tour_category else None,
+                  t.duration)
+            for t in group
+        )
+        for label, group in groups.items()
+    ]  # fmt: skip
+    intro = "Estes são os nossos passeios por nível de esforço, do mais fácil ao mais difícil:"
+    closing = PICK_TO_QUOTE if trip_known else ASK_DATE
+    return TopicAnswer("\n\n".join([intro, *blocks, closing]), tuple(t.code for t in ordered))
 
 
 def tour_list(scope: Sequence[PropertyData], intro: str) -> TopicAnswer:

@@ -167,7 +167,6 @@ SCENARIOS: Final[tuple[Scenario, ...]] = (
                 severity=BLOQUEADOR,
             ),
         ),
-        known_gap="pede data em vez de listar por nível",
     ),
     Scenario(
         "A05",
@@ -182,7 +181,6 @@ SCENARIOS: Final[tuple[Scenario, ...]] = (
                 severity=BLOQUEADOR,
             ),
         ),
-        known_gap="não agrupa por nível",
     ),
     Scenario(
         "A06",
@@ -195,7 +193,6 @@ SCENARIOS: Final[tuple[Scenario, ...]] = (
                 severity=BLOQUEADOR,
             ),
         ),
-        known_gap="lista só os mais leves, sem a ordem completa",
     ),
     Scenario(
         "A07",

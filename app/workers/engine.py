@@ -402,7 +402,8 @@ def _tour_topic_reply(
     catalog = ctx.catalog.properties if ctx.catalog else []
     tours = [p for p in catalog if p.offers(Modality.PASSEIO)]
     focused = _topic_focus(state, extraction, text, tours)
-    reply = answer(topic, tours, focused)
+    trip_known = state.slots.check_in is not None and state.slots.guests is not None
+    reply = answer(topic, tours, focused, trip_known=trip_known)
     single = focused[0].code if len(focused) == 1 else None
     updated = state.model_copy(update={"clarification_attempts": 0})
     people = extraction.slots_update.guests
