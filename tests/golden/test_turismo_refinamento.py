@@ -36,3 +36,11 @@ async def test_nothing_left_says_so_and_offers_the_consultant() -> None:
     last = (await bt.run_scenario(more, FakeLLM()))[-1]
     assert last.codes == ()
     assert render.TOUR_NO_EASY in last.text
+
+
+async def test_other_category_without_tours_says_no_results_not_none_left() -> None:
+    """ "Outros de barco" numa agência sem barco: a resposta de sempre (mude o tipo), nunca
+    "não há outros passeios", que seria falso (há passeios de outros tipos)."""
+    steps = (bt._s(bt.CANOE_20_2), bt._s("prefiro outros passeios de barco"))
+    records = await bt.run_scenario(bt.Scenario("barco", "R3", "barco", steps), FakeLLM())
+    assert records[1].text == render.TOUR_NO_RESULTS

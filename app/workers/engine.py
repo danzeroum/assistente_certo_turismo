@@ -26,7 +26,7 @@ from app.domain.budget import (
     scale,
     split_thousands,
 )
-from app.domain.catalog import BlockData, PropertyData, RateData, TourPace
+from app.domain.catalog import BlockData, PropertyData, RateData, TourCategory, TourPace
 from app.domain.cues import (
     Cue,
     asks_exact_address,
@@ -518,7 +518,11 @@ class _Refined:
             return render.TOUR_EASY_NOTE
         return render.TOUR_OTHERS_NOTE if self.exclude else None
 
-    def empty_text(self) -> str | None:
+    def empty_text(self, category: TourCategory | None = None) -> str | None:
+        """Lista vazia: com um tipo pedido, a resposta de sempre (mude o tipo de passeio); "não
+        há outros" só quando o que esvaziou foi tirar os já mostrados."""
+        if category is not None:
+            return None
         if self.refinement.easy_only:
             return render.TOUR_NO_EASY
         return render.TOUR_NONE_LEFT if self.exclude else None
@@ -1471,7 +1475,7 @@ class ConversationEngine:
         scope = [t for t in tours if category is None or t.tour_category is category]
         left = refine(scope, refined.refinement, refined.exclude)
         if not left:
-            return TurnResult(refined.empty_text() or render.TOUR_NO_RESULTS, state)
+            return TurnResult(refined.empty_text(category) or render.TOUR_NO_RESULTS, state)
         others = bool(refined.exclude)
         listed = tour_list(left, render.tour_refine_intro(others, refined.refinement.easy_only))
         return TurnResult(listed.text, state, tour_codes=listed.codes)
@@ -1511,7 +1515,7 @@ class ConversationEngine:
         }
         outcome = search_tours(query, ctx.catalog.properties if ctx.catalog else ())
         if not outcome.offers:
-            empty = refined.empty_text() or render.TOUR_NO_RESULTS
+            empty = refined.empty_text(slots.tour_category) or render.TOUR_NO_RESULTS
             return TurnResult(empty, state, search_query=query_json, tours=outcome)
         state = record_offer(state, [o.property.code for o in outcome.offers])
         opening, closing, validator = await self._phrases(
