@@ -5,6 +5,10 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Adicionado (D115)
+- Agência de passeios: "todos os passeios por nível" e "do mais fácil ao mais difícil" listam
+  o catálogo inteiro agrupado pelo nível cadastrado, sem preço.
+
 ### Corrigido (D114)
 - Agência de passeios: "outros passeios", "além da canoagem…", "fora esse", "prefiro algo
   diferente" e "só os leves" mostram uma lista nova (sem os já mostrados e, se pedido, só os de
