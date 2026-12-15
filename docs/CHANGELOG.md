@@ -5,6 +5,13 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Corrigido (D117)
+- Agência de passeios: "algo na água", "passeio aquático" e "queremos remar" mostram os passeios
+  na água do cadastro; tipo pedido que a agência não tem é dito, com as outras opções da data.
+- Painel da agência de passeios: "Consultor" na equipe e no convite; erros da Meta, aviso de
+  passagem e envio de ficha sem "corretor", "hóspede" ou "imóvel".
+- Migração 0026: a descida com passeio cadastrado para com a mensagem clara também sob FORCE RLS.
+
 ### Corrigido (D116)
 - Agência de passeios: perguntas sobre transporte, ponto de encontro, estacionamento,
   acessibilidade, saúde, animais, chuva e hospedagem respondem com a regra ou o dado cadastrado
