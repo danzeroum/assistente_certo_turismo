@@ -706,6 +706,7 @@ def _with_menu_memory(ctx: TurnContext, result: TurnResult) -> TurnResult:
         listed = tour_menu.list_options(
             [o.property.code for o in offers], [o.property.title for o in offers]
         )
+        log.info("menu_rendered", tela=str(tour_menu.Screen.LIST), opcoes=len(listed))
         result.state = state.model_copy(update={
             "expected_input": ExpectedInput.MENU_CHOICE, "last_offered_options": list(listed),
             "menu_screen": str(tour_menu.Screen.LIST), "options_offered_at": ctx.now,
@@ -1147,12 +1148,18 @@ class ConversationEngine:
         tours_listed = sum(1 for o in options if o.kind is OptionKind.TOUR)
         number = tour_menu.choice_number(text, tours_listed or len(options))
         if number is None:
+            log.info("menu_escaped_to_llm", tela=state.menu_screen, opcoes=len(options))
             return None
         if tour_menu.expired(state.options_offered_at, ctx.now):
+            log.info("menu_expired_reprompt", tela=state.menu_screen)
             menu = tour_menu.root_screen(welcome=False)
             notice = f"{tour_menu.EXPIRED_NOTICE}\n\n{menu.text}"
             return self._show_menu(ctx, state, replace(menu, text=notice))
         option = tour_menu.pick(options, number)
+        via = "numero" if any(c.isdigit() for c in text) else "ordinal"
+        log.info("menu_selected", tela=state.menu_screen, numero=number, via=via,
+                 valida=option is not None,
+                 tipo=str(option.kind) if option else None)  # fmt: skip
         if option is None:
             return TurnResult(
                 tour_menu.invalid_text(options), state, menu_presented=True,
@@ -1228,6 +1235,7 @@ class ConversationEngine:
     @staticmethod
     def _show_menu(ctx: TurnContext, state: ConversationState, menu: Menu) -> TurnResult:
         """Tela do menu: texto numerado + opções no estado (lidas na próxima mensagem)."""
+        log.info("menu_rendered", tela=str(menu.screen), opcoes=len(menu.options))
         shown = state.model_copy(update={
             "menu_presented": True,
             "expected_input": ExpectedInput.MENU_CHOICE if menu.options else None,

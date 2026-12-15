@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
 
+import structlog
+
 from app.adapters.fake_llm import FakeLLM
 from app.domain import tour_menu
 from app.domain.modality import Modality
@@ -143,3 +145,22 @@ async def test_human_option_hands_off_and_clears_the_options() -> None:
     assert human.handoff is not None and not human.state.last_offered_options
     after = await chat.say("1")  # sem opções abertas, "1" não executa menu nenhum
     assert after.menu_choice is None
+
+
+async def test_menu_telemetry_goes_to_structured_logs_without_text() -> None:
+    """PR 4: quatro eventos de log, só com tela, número e categoria (nunca o texto do cliente)."""
+    chat = Chat()
+    with structlog.testing.capture_logs() as logs:
+        await chat.say("Oi")
+        await chat.say("a segunda")
+        await chat.say("é minha primeira vez fazendo trilha")
+        await chat.say("menu")
+        await chat.say("2", minutes=90)
+    events = [e for e in logs if str(e["event"]).startswith("menu_")]
+    names = [e["event"] for e in events]
+    assert names[:2] == ["menu_rendered", "menu_selected"]
+    assert {"menu_escaped_to_llm", "menu_expired_reprompt"} <= set(names)
+    selected = next(e for e in events if e["event"] == "menu_selected")
+    assert selected["tela"] == "root" and selected["numero"] == 2 and selected["via"] == "ordinal"
+    for event in events:
+        assert "primeira vez" not in str(event)
