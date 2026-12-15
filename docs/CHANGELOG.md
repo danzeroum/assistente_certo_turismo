@@ -5,6 +5,11 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Corrigido (D114)
+- Agência de passeios: "outros passeios", "além da canoagem…", "fora esse", "prefiro algo
+  diferente" e "só os leves" mostram uma lista nova (sem os já mostrados e, se pedido, só os de
+  nível fácil), mantendo data e pessoas; antes a mesma lista voltava.
+
 ### Corrigido (D113)
 - Agência de passeios: as respostas fixas do assistente (comando, "segura a vaga", dados de
   terceiros, endereço de saída, "quem é você", agradecimento, referência sem lista, lacuna da
