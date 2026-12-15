@@ -206,12 +206,12 @@ def test_tours_migration_refuses_downgrade_with_tours_under_force_rls(
     try:
         with pytest.raises(Exception, match="há passeios cadastrados"):
             command.downgrade(alembic_config, "0025")
-        with psycopg.connect(TEST_DATABASE_OPS_URL) as ops:
-            forced = ops.execute(
+        with psycopg.connect(TEST_DATABASE_MIGRATION_URL) as owner:
+            forced = owner.execute(
                 "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class "
                 "WHERE relname IN ('property', 'tenant') ORDER BY relname"
             ).fetchall()
-            version = ops.execute("SELECT version_num FROM alembic_version").fetchone()
+            version = owner.execute("SELECT version_num FROM alembic_version").fetchone()
         assert forced == [("property", True, True), ("tenant", True, True)]
         assert version == (ScriptDirectory.from_config(alembic_config).get_current_head(),)
     finally:

@@ -257,13 +257,16 @@ async def test_menu_tab_saves_only_the_menu(
 
 async def test_team_page_of_a_tour_agency_says_consultor(panel: PanelClient, team: Team) -> None:
     """D117: agência só de passeios vê "Consultor" como papel na equipe e no convite; o valor
-    gravado continua `corretor` (contrato do app e do banco)."""
+    gravado continua `corretor` (contrato do app e do banco). Volta à temporada no fim: os
+    testes de descida das migrações recusam banco com passeio cadastrado (trava da 0026)."""
     panel.login(team.gestor_email)
-    saved = panel.post(
-        "/painel/configuracoes/horario",
-        {"d0_inicio": "09:00", "d0_fim": "18:00", "modalidades": "passeio"},
-    )
-    assert saved.headers["location"] == "/painel/configuracoes/horario?ok=salvo"
-    page = panel.get("/painel/equipe").text
-    assert '<td data-rotulo="Papel">Consultor</td>' in page
-    assert '<option value="corretor">Consultor</option>' in page and "Corretor<" not in page
+    hours = {"d0_inicio": "09:00", "d0_fim": "18:00"}
+    saved = panel.post("/painel/configuracoes/horario", {**hours, "modalidades": "passeio"})
+    try:
+        assert saved.headers["location"] == "/painel/configuracoes/horario?ok=salvo"
+        page = panel.get("/painel/equipe").text
+        assert '<td data-rotulo="Papel">Consultor</td>' in page
+        assert '<td data-rotulo="Papel">Corretor</td>' not in page
+        assert '<option value="corretor">Consultor</option>' in page
+    finally:
+        panel.post("/painel/configuracoes/horario", {**hours, "modalidades": "temporada"})
