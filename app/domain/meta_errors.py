@@ -19,21 +19,21 @@ class MetaError:
 
 META_ERRORS: Final = {
     130497: MetaError(
-        "a Meta bloqueou envios desta conta para o país do hóspede",
+        "a Meta bloqueou envios desta conta para o país do cliente",
         "conclua a verificação da empresa no Gerenciador de Negócios; se continuar, abra chamado "
         "na Meta (runbook, Rastreio)",
     ),
     131047: MetaError(
-        "passaram mais de 24 h desde a última mensagem do hóspede; só vale modelo aprovado",
-        "responda pelo WhatsApp do corretor ou espere o hóspede escrever de novo",
+        "passaram mais de 24 h desde a última mensagem do cliente; só vale modelo aprovado",
+        "responda pelo WhatsApp de alguém da equipe ou espere o cliente escrever de novo",
     ),
     131026: MetaError(
         "o número não recebeu: sem WhatsApp, aplicativo desatualizado ou bloqueou a conta",
-        "confirme o número com o hóspede por outro canal",
+        "confirme o número com o cliente por outro canal",
     ),
     131049: MetaError(
-        "a Meta segurou a mensagem para limitar mensagens a este hóspede",
-        "não reenvie em seguida; tente mais tarde ou peça ao corretor",
+        "a Meta segurou a mensagem para limitar mensagens a este cliente",
+        "não reenvie em seguida; tente mais tarde ou peça a alguém da equipe",
     ),
     131056: MetaError(
         "mensagens demais para o mesmo número em pouco tempo",

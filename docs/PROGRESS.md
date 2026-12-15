@@ -46,7 +46,32 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | Turismo PR 3b · "outros passeios" e "só os leves" com lista nova (D114) | ✅ concluído | PR próprio | entra na próxima versão |
 | Turismo PR 3c · passeios agrupados por nível (D115) | ✅ concluído | PR próprio | entra na próxima versão |
 | Turismo PR 3d · perguntas sem dado no cadastro e oferta de consultor (D116) | ✅ concluído | PR próprio | entra na próxima versão |
+| Turismo PR 3e · sinônimos, painel da agência e trava da 0026 (D117) | ✅ concluído | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
+
+---
+
+## Turismo PR 3e · sinônimos, painel e trava da 0026 (D117) — 15/12/2026
+
+### Entregue
+- `app/domain/tour_themes.py`: "algo na água" lido pelo código e conferido no cadastro
+  (categoria, título e destaques); tipo pedido sem passeio no cadastro é dito, com as outras
+  opções da data.
+- Painel da agência só de passeios: "Consultor" na equipe e no convite; erros da Meta, aviso
+  de passagem, envio de ficha e ajuda das modalidades sem "corretor", "hóspede" ou "imóvel".
+- Migração 0026: trava da descida enxerga passeios com FORCE RLS.
+
+### Testes
+- `tests/unit/domain/test_tour_themes.py`, novos casos em `tests/golden/test_turismo_lacunas.py`
+  (F6c, tema na Litoral, tipo sem passeio, "outros" depois do tema), `test_navegacao.py`,
+  `test_meta_errors.py`, `test_rotation_notices.py`, página de equipe de agência de passeios e
+  descida da 0026 com passeio cadastrado (`test_migrations.py`).
+- Maritaca (S5-br-sp, 40 cenários): **40 sem falha** (PR 3d: 39); BLOQUEADOR 0; GRAVE 0.
+  Relatório: `docs/golden/bateria-turismo-maritaca-2026-12-15-pr3e.md`.
+
+### Fora deste PR
+- Filtro do visitante de demonstração em Resultados (opcional, D117). F7c e F7d seguem como
+  limites do FakeLLM (passam com a Maritaca).
 
 ---
 

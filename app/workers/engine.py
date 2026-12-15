@@ -105,6 +105,7 @@ from app.domain.state import (
 from app.domain.tour_groups import GroupKind, GroupRequest, GroupStep
 from app.domain.tour_policies import answer_policy, policy_in_text
 from app.domain.tour_refine import Refinement, excluded_by_name, refine, refinement_in_text
+from app.domain.tour_themes import in_theme, missing_kind, theme_in_text
 from app.domain.tour_topics import (
     answer,
     pace_in_text,
@@ -508,6 +509,45 @@ def _with_tour_pace(ctx: TurnContext, state: ConversationState, text: str) -> Co
     return state.model_copy(update={"slots": state.slots.model_copy(update={"tour_pace": pace})})
 
 
+def _with_tour_theme(
+    ctx: TurnContext, state: ConversationState, extraction: Extraction | None, text: str
+) -> tuple[Extraction | None, ConversationState]:
+    """Sinônimo de turismo (D117, R5) numa agência só de passeios: "algo na água" vira o tema
+    da busca e tira a categoria (a IA lia "água" como barco e a lista vinha vazia). Uma
+    categoria pedida depois, sem tema na frase, troca o tema por ela."""
+    if not _tours(ctx) or extraction is None:
+        return extraction, state
+    theme = theme_in_text(text)
+    if theme is None:
+        if extraction.slots_update.tour_category is None or state.slots.tour_theme is None:
+            return extraction, state
+        slots = state.slots.model_copy(update={"tour_theme": None})
+        return extraction, state.model_copy(update={"slots": slots})
+    update = extraction.slots_update.model_copy(update={"tour_category": None})
+    slots = state.slots.model_copy(update={"tour_theme": theme, "tour_category": None})
+    log.info("tema_de_passeio", tema=str(theme))
+    return (
+        extraction.model_copy(update={"slots_update": update}),
+        state.model_copy(update={"slots": slots}),
+    )
+
+
+def _wider_tours(
+    ctx: TurnContext, query: TourQuery, state: ConversationState
+) -> tuple[TourOutcome, ConversationState, str | None]:
+    """D117: o tipo pedido ("algo na água", "de barco") não tem nenhum passeio no cadastro:
+    mostra as outras opções da data, sem o tipo, que sai do pedido. Se o tipo existe e o que
+    esvaziou a busca foi outro filtro (grupo, valor), a busca vazia segue como estava."""
+    catalog = ctx.catalog.properties if ctx.catalog else ()
+    empty = TourOutcome((), over_budget=False)
+    kind = missing_kind(_catalog_tours(ctx), state.slots.tour_category, state.slots.tour_theme)
+    wider = search_tours(replace(query, category=None, theme=None), catalog) if kind else empty
+    if not wider.offers:
+        return empty, state, None
+    slots = state.slots.model_copy(update={"tour_category": None, "tour_theme": None})
+    return wider, state.model_copy(update={"slots": slots}), kind
+
+
 def _tour_named_in_booking(ctx: TurnContext, extraction: Extraction) -> str | None:
     """ "Quero reservar a canoagem" (D108): o passeio citado pelo nome, quando é um só, vira a
     escolha, como se o viajante tivesse dito o código."""
@@ -607,6 +647,8 @@ def _refined_state(
         "modality": merged.slots.modality or Modality.PASSEIO,
         "tour_category": keep if refined.refinement.others else merged.slots.tour_category,
     }
+    if refined.refinement.others and theme_in_text(ctx.new_text or "") is None:
+        update["tour_theme"] = None  # D117: como a categoria, o tema anterior prendia a lista
     if refined.refinement.easy_only:
         update["tour_pace"] = TourPace.LEVE
     return merged.model_copy(update={
@@ -672,6 +714,7 @@ class ConversationEngine:
         extraction, state, cited = self._cite_from_catalog(ctx, extraction)
         extraction = self._modality_from_code(ctx, state, extraction)
         state = _with_tour_pace(ctx, state, text)
+        extraction, state = _with_tour_theme(ctx, state, extraction, text)
         early = self._group_triage(ctx, state, extraction, text) or self._early_reply(
             ctx, state, extraction
         )
@@ -1546,8 +1589,12 @@ class ConversationEngine:
     ) -> TurnResult:
         """Sem data ou pessoas: os passeios que sobram, do catálogo (nível, tipo e duração),
         sem preço, e o pedido da data."""
-        category = state.slots.tour_category
-        scope = [t for t in tours if category is None or t.tour_category is category]
+        category, theme = state.slots.tour_category, state.slots.tour_theme
+        scope = [
+            t for t in tours
+            if (category is None or t.tour_category is category)
+            and (theme is None or in_theme(t, theme))
+        ]  # fmt: skip
         left = refine(scope, refined.refinement, refined.exclude)
         if not left:
             return TurnResult(refined.empty_text(category) or render.TOUR_NO_RESULTS, state)
@@ -1575,6 +1622,7 @@ class ConversationEngine:
             budget_max_cents=slots.budget_max_cents, sort_order=slots.sort_order,
             generic_places=profile_cities(ctx.institutional_profile), pace=slots.tour_pace,
             exclude=refined.exclude, easy_only=refined.refinement.easy_only,
+            theme=slots.tour_theme,
         )  # fmt: skip
         query_json = {
             "modality": str(Modality.PASSEIO),
@@ -1587,8 +1635,14 @@ class ConversationEngine:
             "sort_order": str(slots.sort_order) if slots.sort_order else None,
             "exclude": sorted(refined.exclude) or None,
             "easy_only": refined.refinement.easy_only or None,
+            "theme": str(slots.tour_theme) if slots.tour_theme else None,
         }
         outcome = search_tours(query, ctx.catalog.properties if ctx.catalog else ())
+        if not outcome.offers and not refined.exclude and not refined.refinement.easy_only:
+            outcome, state, missing_kind = _wider_tours(ctx, query, state)
+        else:
+            missing_kind = None
+        slots = state.slots
         if not outcome.offers:
             empty = refined.empty_text(slots.tour_category) or render.TOUR_NO_RESULTS
             return TurnResult(empty, state, search_query=query_json, tours=outcome)
@@ -1600,8 +1654,10 @@ class ConversationEngine:
             kind=render.TOUR_KIND,
         )  # fmt: skip
         cards = render.render_tours(outcome, slots.check_in)
-        note = refined.note() or (
-            render.TOUR_PACE_NOTE[slots.tour_pace] if slots.tour_pace is not None else None
+        note = (
+            (render.tour_kind_missing(missing_kind) if missing_kind else None)
+            or refined.note()
+            or (render.TOUR_PACE_NOTE[slots.tour_pace] if slots.tour_pace is not None else None)
         )
         if note:
             cards = f"{note}\n\n{cards}"

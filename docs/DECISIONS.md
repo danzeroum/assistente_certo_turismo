@@ -3401,3 +3401,37 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
 - **Lacunas restantes da Camada A:** F7c e F7d são limites do FakeLLM (ele não extrai data e
   pessoas de texto com ruído); com a Maritaca os dois passam. F6c ("algo na água", sinônimos)
   segue para o PR 3e.
+
+## D117 · Sinônimos de turismo, painel da agência sem vocabulário de imobiliária e trava da 0026
+
+- **Contexto:** "na verdade prefiro algo na água" (F6c) virava a categoria `barco` na
+  extração, e a Kaya não tem passeio de barco: "não encontrei passeios". A auditoria de
+  vocabulário deixou GRAVEs no painel da agência ("Corretor" na equipe, "imóvel em foco" no
+  aviso de passagem, erros da Meta com "corretor/hóspede", convite e envio de ficha). Achado
+  extra: a trava da descida da 0026 não via passeio nenhum com FORCE RLS e caía no erro cru
+  do CHECK de modalidades.
+- **Escolha:**
+  - `app/domain/tour_themes.py` (puro): tema "na água", lido pelo código ("algo na água",
+    "aquático", "remar"; não "levar água" nem "tem água na trilha?"). O tema é conferido no
+    próprio cadastro: categoria `barco`, ou título e destaques citando atividade na água
+    (canoa, caiaque, remada, barco, escuna, lancha, mergulho, snorkel…). A categoria da
+    extração sai quando o tema aparece; fica no estado (`slots.tour_theme`) para as buscas
+    seguintes; "outros passeios" sem tema na frase o tira, como faz com a categoria (D114).
+  - Tipo pedido sem **nenhum** passeio no cadastro ("passeio de barco" na Kaya): a resposta
+    diz isso e mostra as outras opções da data; o tipo sai do pedido. Se o tipo existe e o
+    que esvaziou a busca foi outro filtro (grupo maior que as vagas, valor), segue a resposta
+    de sempre, para não afirmar que o tipo não existe.
+  - Painel: segmento `turismo` (consultor, passeio) escolhido pelas modalidades da agência
+    (`segmento_de`). Papel na equipe e no convite pelo segmento (o valor gravado continua
+    `corretor`, contrato do app e do banco). Textos neutros onde servem aos dois ramos: erros
+    da Meta ("cliente", "alguém da equipe"), aviso de passagem ("em foco KAYA05"), convite
+    ("gestor ou consultor"), envio de ficha ("O código X não está na planilha aprovada"),
+    ajuda das modalidades e lotação ("cadastro da agência").
+  - Migração 0026: a trava da descida desliga o FORCE RLS de `tenant` e `property` só durante
+    a conferência e religa em seguida, como a descida da 0023; se a trava dispara, a transação
+    desfaz tudo e o banco segue no `head` com RLS forçado.
+- **Alternativas descartadas:** mapear "água" para uma categoria (a canoagem é "aventura", e
+  "aventura" também é rapel e 4x4); pedir à IA a lista de passeios do tema (decidiria fato);
+  trocar `corretor` por `consultor` no banco e na API (quebra o app `mobile/`, fora do escopo).
+- **Fora:** filtrar o visitante de demonstração em Resultados (opcional; fica registrado para
+  depois do test-drive, sem caminho do cliente afetado).

@@ -7,7 +7,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 
 from app.domain.para_resolver import Pendencias, montar_fila
-from app.domain.segment import rotulos
+from app.domain.segment import rotulos, segmento_de
 from app.web.auth import PanelSession
 from app.web.nav import Nav
 
@@ -18,6 +18,16 @@ BASE = Nav(passagens_abertas=0, planilha_pendentes=0, datas_alerta=False, canais
 def test_segment_vocabulary_defaults_to_real_estate() -> None:
     assert rotulos().cliente == "cliente" and rotulos().pessoa_equipe == "corretor"
     assert rotulos("pousada-que-nao-existe") == rotulos("imobiliaria")
+
+
+def test_tours_only_agency_uses_tourism_vocabulary() -> None:
+    """D117: agência só de passeios vê "consultor" e "passeio" no painel; com imóvel, o de
+    sempre; lista vazia ou desconhecida cai na modalidade padrão (temporada)."""
+    assert segmento_de(["passeio"]) == "turismo"
+    assert rotulos(segmento_de(["passeio"])).pessoa_equipe == "consultor"
+    assert rotulos(segmento_de(["passeio"])).item_catalogo == "passeio"
+    assert segmento_de(["passeio", "temporada"]) == "imobiliaria"
+    assert segmento_de([]) == segmento_de(None) == "imobiliaria"
 
 
 def test_para_resolver_counts_items_of_the_home_list() -> None:

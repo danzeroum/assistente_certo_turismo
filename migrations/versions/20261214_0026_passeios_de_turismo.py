@@ -9,7 +9,9 @@
 - Passeio sem preço por pessoa é recusado pelo banco (`tour_has_price`), como venda e locação.
 - RLS: nenhuma tabela nova; `property` segue com ENABLE + FORCE e a política de sempre.
 - Downgrade para a 0025: só com o banco sem passeio cadastrado (para em erro claro em vez de
-  apagar catálogo aprovado de cliente).
+  apagar catálogo aprovado de cliente). A trava desliga o FORCE RLS de `tenant` e `property` só
+  durante a conferência (D117): com FORCE, o dono também passa pela política e, sem agência no
+  contexto, via zero linhas e seguia até o erro cru do CHECK de modalidades.
 
 Revision ID: 0026
 Revises: 0025
@@ -47,6 +49,10 @@ TOUR_CHECKS = {
     ),
 }
 NO_TOURS_LEFT = """
+-- FORCE valeria também para o dono (como na descida da 0023): sem agência no contexto, a
+-- conferência não veria nenhuma linha. Se a trava disparar, a transação desfaz o NO FORCE.
+ALTER TABLE tenant NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE property NO FORCE ROW LEVEL SECURITY;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM tenant WHERE 'passeio' = ANY(modalities))
@@ -54,6 +60,8 @@ BEGIN
     RAISE EXCEPTION 'há passeios cadastrados: remova a modalidade passeio antes do downgrade';
   END IF;
 END $$;
+ALTER TABLE property FORCE ROW LEVEL SECURITY;
+ALTER TABLE tenant FORCE ROW LEVEL SECURITY;
 """
 
 

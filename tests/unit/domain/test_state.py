@@ -42,6 +42,7 @@ def test_initial_json_from_spec_round_trips() -> None:
         "suites_min": None,  # D080
         "tour_category": None,  # D106
         "tour_pace": None,  # D109
+        "tour_theme": None,  # D117
     }  # D055
     slots: dict[str, object] = {**INITIAL_JSON["slots"], **new_slots}  # type: ignore[dict-item]
     memory: dict[str, object] = {

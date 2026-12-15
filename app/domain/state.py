@@ -17,6 +17,7 @@ from app.domain.modality import LISTING_MODALITIES, TOUR_MODALITIES, Modality
 from app.domain.pricing import InvalidStayError, Stay
 from app.domain.search import Attribute
 from app.domain.tour_groups import GroupRequest
+from app.domain.tour_themes import TourTheme
 
 SEARCH_SLOTS: Final = ("check_in", "check_out", "guests")
 """Temporada. Venda e locação anual não pedem nada antes de buscar (D052)."""
@@ -54,6 +55,9 @@ class Slots(BaseModel):
     tour_pace: TourPace | None = None
     """Passeio (D109): perfil dito na conversa ("algo leve", "vai criança", "desafio"), lido
     pelo código; a busca mostra primeiro os de nível compatível."""
+    tour_theme: TourTheme | None = None
+    """Passeio (D117): tema lido pelo código ("algo na água"); a busca fica nos passeios do tema
+    pelo próprio cadastro (categoria, título e destaques)."""
 
 
 class ConversationState(BaseModel):
@@ -129,7 +133,7 @@ def merge_extraction(state: ConversationState, extraction: Extraction) -> Conver
         slots = slots.model_copy(update={
             "budget_max_cents": None, "neighborhood": None, "required": [], "pets": None,
             "property_type": None, "bedrooms_min": None, "sort_order": None,
-            "tour_category": None, "tour_pace": None,
+            "tour_category": None, "tour_pace": None, "tour_theme": None,
         })  # fmt: skip
     required = _merge_required(slots.required, list(update.required))
     budget = (

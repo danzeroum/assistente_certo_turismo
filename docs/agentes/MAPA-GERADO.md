@@ -147,6 +147,7 @@
 | `app/domain/tour_groups.py` | Grupos fechados e lista de interesse (D109). Puro, sem I/O. |
 | `app/domain/tour_policies.py` | Perguntas de política e logística dos passeios (D116, R2). Puro, sem I/O. |
 | `app/domain/tour_refine.py` | Refinamento de uma lista de passeios já mostrada (D114, R3). Puro, sem I/O. |
+| `app/domain/tour_themes.py` | Sinônimos de turismo (D117, R5): "algo na água", "aquático", "remar" viram um tema lido pelo |
 | `app/domain/tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108). Puro, sem I/O. |
 | `app/domain/tours.py` | Busca de passeios, pacotes e roteiros (D106). Puro, sem I/O. |
 | `app/domain/trace.py` | Regras do rastreio (área do operador), sem I/O: rótulos, grupos, filtros, resumos e CSV. |
@@ -502,6 +503,7 @@
 | `tests/unit/domain/test_tour_levels.py` | Todos os passeios agrupados por nível (D115, R4): assunto pelo código, grupos pelo nível |
 | `tests/unit/domain/test_tour_policies.py` | Perguntas de política e logística dos passeios (D116, R2): assunto pelo código; resposta pela |
 | `tests/unit/domain/test_tour_refine.py` | 'Outros passeios' e 'só os leves' (D114, R3): o pedido é lido pelo código, e a lista nova |
+| `tests/unit/domain/test_tour_themes.py` | Sinônimos de turismo (D117, R5): "algo na água" lido pelo código e conferido nos dados do |
 | `tests/unit/domain/test_tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108): assunto pelo código, resposta |
 | `tests/unit/domain/test_tours.py` | Busca de passeios (D106): destino, categoria, grupo, valor e ordem — tudo do cadastro. |
 | `tests/unit/domain/test_validator.py` | Validador do texto livre do LLM (SPEC, seção 7, item 3). |

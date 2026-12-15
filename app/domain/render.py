@@ -900,8 +900,8 @@ def _capacity_answer(prop: PropertyData, text: str | None) -> str | None:
     asked = [int(n) for n in _GUESTS_ASKED.findall(_fold(text or ""))]
     if any(n > prop.max_guests for n in asked):
         return (
-            f"{capacity_exceeded(prop.code, prop.max_guests)} A lotação vem do cadastro do "
-            "imóvel e não dá para passar dela. Se quiser, procuro opções para o seu grupo."
+            f"{capacity_exceeded(prop.code, prop.max_guests)} A lotação vem do cadastro da "
+            "agência e não dá para passar dela. Se quiser, procuro opções para o seu grupo."
         )
     return f"{prop.title} ({prop.code}) recebe até {plural(prop.max_guests, 'pessoa', 'pessoas')}."
 
@@ -1251,6 +1251,12 @@ TOUR_NO_EASY: Final = (
     "Não encontrei passeios de nível fácil no cadastro da agência para esse pedido. Se quiser, "
     "chamo um consultor para ajudar a escolher."
 )
+
+
+def tour_kind_missing(kind: str) -> str:
+    """D117: o tipo pedido ("passeio na água", "passeio de barco") não tem passeio no cadastro;
+    a lista que segue é a das outras opções da data."""
+    return f"Não há {kind} no cadastro da agência; estas são as outras opções para a data."
 
 
 def tour_refine_intro(others: bool, easy_only: bool) -> str:
