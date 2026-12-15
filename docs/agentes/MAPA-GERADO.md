@@ -649,6 +649,7 @@
 | `tests/integration/test_tour_demo.py` | Demonstração de turismo (D106/D107) ponta a ponta: seed das agências, página |
 | `tests/integration/test_tour_telegram.py` | Turismo pelo Telegram, ponta a ponta (D109): agência só de passeios (piloto Kaya) com bot |
 | `tests/integration/test_trace.py` | Rastreio do operador: trilha por imobiliária, cadeia de hash conferida, CSV e linha do tempo. |
+| `tests/integration/test_turismo_testdrive_borda.py` | Bordas do test-drive de turismo (D112), pelo caminho real: link → visita → ingest → fila → |
 | `tests/integration/test_turn_idempotency.py` | D057: a mesma mensagem nunca gera duas respostas nem duas passagens, mesmo com a IA lenta |
 | `tests/integration/test_webchat_channel.py` | Chat do site ponta a ponta (D082): painel (sites autorizados, código, troca de chave) → |
 | `tests/integration/test_webhook_flow.py` | Fluxo do M4 de ponta a ponta: webhook → banco → debounce → worker. |
@@ -666,10 +667,13 @@
 
 | Arquivo | Cobre |
 |---|---|
+| `tests/golden/bateria_turismo.py` | Bateria de conversas de turismo (Kaya Ecoturismo, piloto): cenários e conferências. |
 | `tests/golden/compare.py` | Comparação de modelos no conjunto de ouro (`make golden-live`). |
 | `tests/golden/runner.py` | Executor do conjunto de ouro (SPEC, seção 11). |
 | `tests/golden/test_compare.py` | Comparador de modelos: escolha, percentil e tabela (sem rede). |
 | `tests/golden/test_golden.py` | Conjunto de ouro: FakeLLM determinístico (`make golden`) ou LLM real (`make golden-live`). |
+| `tests/golden/test_turismo_bateria_conversas.py` | Bateria de conversas de turismo, Camada A (FakeLLM, determinística, roda no verificar.sh). |
+| `tests/golden/test_turismo_textos_fixos.py` | Respostas fixas no vocabulário de turismo (D113, R1). |
 | `tests/golden/cases/adversarios.yaml` | casos do conjunto de ouro (YAML) |
 | `tests/golden/cases/fluxos.yaml` | casos do conjunto de ouro (YAML) |
 | `tests/golden/cases/turismo.yaml` | casos do conjunto de ouro (YAML) |

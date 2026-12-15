@@ -42,7 +42,34 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | Kaya: destaques e cuidados das descrições originais (D110) | ✅ concluído | PR próprio | entra na próxima versão |
 | Chat do site na mesma origem e resumo de passeio no simulador (D111) | ✅ concluído | PR próprio | entra na próxima versão |
 | `seed-demo` só de turismo e test-drive de agência (D112) | ✅ concluído | PR próprio | entra na próxima versão |
+| Turismo PR 3a · respostas fixas no vocabulário de turismo e bateria no repo (D113) | ✅ concluído | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
+
+---
+
+## Turismo PR 3a · respostas fixas no vocabulário de turismo (D113) — 15/12/2026
+
+### Entregue
+- Variantes de turismo das respostas fixas do motor (comando, "segura a vaga", dados de
+  terceiros, endereço de saída, "quem é você", agradecimento, referência sem lista, lacuna da
+  ficha, pergunta institucional sem resposta, acompanhamento da passagem), escolhidas quando a
+  agência só tem passeios. Imobiliária sem mudança.
+- Bateria de turismo versionada: cenários e conferências (`tests/golden/bateria_turismo.py`),
+  Camada A (FakeLLM), borda do test-drive B1–B6, runner da Maritaca e relatórios em
+  `docs/golden/` (baseline, diagnóstico, auditoria e a rodada deste PR).
+
+### Testes
+- `test_turismo_textos_fixos.py` (cada variante contra a âncora de vocabulário e o motor com o
+  catálogo da Kaya), `test_turismo_bateria_conversas.py` (F2c e F8f deixam de ser lacuna),
+  `test_turismo_testdrive_borda.py`.
+- Maritaca (S5-br-sp, 40 cenários): 18 sem falha (antes 15); BLOQUEADOR 9 (antes 26), todos
+  de foco preso, "só os leves" e agrupamento por nível; vocabulário de imobiliária 0 (antes
+  17). Relatório: `docs/golden/bateria-turismo-maritaca-2026-12-15-pr3a.md`.
+
+### Fora deste PR
+- Foco preso e "só os leves" (PR 3b), agrupamento por nível (PR 3c), lacunas de catálogo com
+  resposta segura e oferta de consultor (PR 3d), sinônimos, textos do painel e guarda da 0026
+  (PR 3e).
 
 ---
 

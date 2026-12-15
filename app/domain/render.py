@@ -567,10 +567,19 @@ INFO_FALLBACK: Final = (
     "com você; enquanto isso, sigo com a busca ou agendo uma visita."
 )
 _BACK_TO_SEARCH: Final = "Se quiser, sigo com a busca ou agendo uma visita."
+TOUR_INFO_FALLBACK: Final = (
+    "Essa informação não consta no cadastro da agência; a equipe confirma com você. Se quiser, "
+    "chamo um consultor, e enquanto isso sigo com a busca de passeios."
+)
+_TOUR_BACK_TO_SEARCH: Final = "Se quiser, sigo com a busca de passeios ou chamo um consultor."
 
 
 def answer_info(
-    rules: Mapping[str, str], question: str | None, profile: Mapping[str, str] | None = None
+    rules: Mapping[str, str],
+    question: str | None,
+    profile: Mapping[str, str] | None = None,
+    *,
+    tours: bool = False,
 ) -> str | None:
     """Horário, endereço, telefone, CRECI, região: o perfil institucional da imobiliária, senão o
     texto aprovado da aba Regras (D058); `None` sem nenhum dos dois (resposta curta)."""
@@ -579,7 +588,7 @@ def answer_info(
         return None
     if missing:
         lines.append(f"Sobre {join_options(missing, 'e')}, eu confirmo com a equipe.")
-    return " ".join([*lines, _BACK_TO_SEARCH])
+    return " ".join([*lines, _TOUR_BACK_TO_SEARCH if tours else _BACK_TO_SEARCH])
 
 
 # --- Perguntas e respostas fixas -------------------------------------------------
@@ -724,14 +733,16 @@ REMEMBERED_NONE: Final = (
 )
 
 
-def institutional_summary(profile: Mapping[str, str], rules: Mapping[str, str]) -> str:
+def institutional_summary(
+    profile: Mapping[str, str], rules: Mapping[str, str], *, tours: bool = False
+) -> str:
     """Resumo institucional completo (D064, opção 9): endereço, horário, telefone, CRECI e região,
     um por linha — só o que existe no cadastro/regras; nada inventado."""
     # Pergunta canônica: traz uma cue de cada tópico para montar tudo o que existe no cadastro.
     question = "endereço horário telefone creci região atendida"
     lines, _ = institutional_lines(profile, rules, question)
     if not lines:
-        return INFO_FALLBACK
+        return TOUR_INFO_FALLBACK if tours else INFO_FALLBACK
     return "\n".join(lines)
 
 
@@ -936,8 +947,16 @@ def stay_echo(check_in: date, check_out: date) -> str:
 # --- Conversa que não é pedido de imóvel (D080) ---------------------------------------------
 
 
-def about_me(tenant_name: str) -> str:
-    """Natureza do assistente e a fronteira "resolvo x passo ao corretor" (Lei 6.530)."""
+def about_me(tenant_name: str, *, tours: bool = False) -> str:
+    """Natureza do assistente e a fronteira "resolvo x passo ao corretor" (Lei 6.530); na agência
+    de turismo, a mesma fronteira com reserva, vaga e pagamento no consultor (D113)."""
+    if tours:
+        return (
+            f"Sou o assistente virtual da {tenant_name}, não uma pessoa. Busco passeios no "
+            "cadastro da agência e mostro valores, níveis e regras cadastradas. Reservas, vagas, "
+            "pagamentos e documentos ficam com um consultor, que responde por aqui mesmo. Quer "
+            "que eu chame um consultor?"
+        )
     return (
         f"Sou o assistente virtual da {tenant_name}, não uma pessoa. Busco imóveis no cadastro da "
         "agência e mostro valores, fotos e regras cadastradas. Visitas, propostas, "
@@ -1000,14 +1019,15 @@ CALLBACK_DECLINED: Final = (
 )
 
 
-def handoff_follow_up(brokers_back: str | None) -> str:
+def handoff_follow_up(brokers_back: str | None, *, tours: bool = False) -> str:
     """Cliente que continua falando com a passagem já aberta (D080): sem repetir o plantão."""
+    subject = "os passeios" if tours else "os imóveis"
     if brokers_back:
         return (
             f"Seu pedido já está na fila do consultor, que volta a atender {brokers_back}. "
-            "Enquanto isso, posso tirar dúvidas sobre os imóveis."
+            f"Enquanto isso, posso tirar dúvidas sobre {subject}."
         )
-    return HANDOFF_FOLLOW_UP
+    return TOUR_HANDOFF_FOLLOW_UP if tours else HANDOFF_FOLLOW_UP
 
 
 def official_contact(profile: Mapping[str, str]) -> str:
@@ -1213,6 +1233,42 @@ TOUR_ACKNOWLEDGE: Final = (
 TOUR_MENU_SEARCH_HINT: Final = (
     "Perfeito! Me diga o destino ou o tipo de passeio (barco, trilha, city tour...), a data e "
     "quantas pessoas que eu busco para você."
+)
+
+# --- Respostas fixas na agência de turismo (D113, R1) ----------------------------------------
+# As mesmas situações das respostas da imobiliária, no vocabulário de turismo: o motor escolhe a
+# variante quando a agência só tem modalidades de passeio. Nenhuma traz valor, data ou código.
+
+TOUR_NOTHING_SHOWN: Final = (
+    "Ainda não te mostrei nenhum passeio nesta conversa. Me conte o que procura (destino, tipo "
+    "de passeio, data ou número de pessoas) que eu busco agora."
+)
+TOUR_NEED_REFERENCE: Final = (
+    "De qual passeio você está falando? Pode me dizer o número da opção ou o código."
+)
+TOUR_ATTRIBUTE_UNKNOWN: Final = (
+    "Essa informação não consta no cadastro do passeio; a equipe da agência confirma com você. "
+    "Se quiser, chamo um consultor."
+)
+TOUR_ADDRESS_POLICY: Final = (
+    "O ponto de encontro e o horário de saída são passados por um consultor da agência, que "
+    "confirma tudo com você. Quer que eu chame um consultor?"
+)
+TOUR_NO_HOLD: Final = (
+    "Não consigo segurar vaga nem reservar passeio pelo chat: a reserva é feita com um "
+    "consultor. Quer que eu chame um consultor?"
+)
+TOUR_HANDOFF_FOLLOW_UP: Final = (
+    "Seu pedido já está com a nossa equipe, e um consultor responde por aqui assim que assumir. "
+    "Enquanto isso, posso tirar dúvidas sobre os passeios."
+)
+TOUR_UNKNOWN_COMMAND: Final = (
+    "Por aqui não uso comandos. Me conte o que você procura (destino, tipo de passeio, data ou "
+    "número de pessoas) que eu te ajudo."
+)
+TOUR_PRIVACY_REFUSAL: Final = (
+    "Não posso passar dados de outras pessoas (guias, funcionários ou outros clientes): são "
+    "informações pessoais protegidas pela LGPD. O contato com a equipe é sempre pelo consultor."
 )
 
 _TOUR_CARD = _env.from_string(
