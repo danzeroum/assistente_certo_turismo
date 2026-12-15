@@ -1235,6 +1235,32 @@ TOUR_MENU_SEARCH_HINT: Final = (
     "quantas pessoas que eu busco para você."
 )
 
+# --- "Outros passeios" e "só os leves" (D114, R3) -------------------------------------------
+
+TOUR_OTHERS_INTRO: Final = "Além dos que já te mostrei, temos estes passeios:"
+TOUR_EASY_INTRO: Final = "Os passeios de nível fácil são:"
+TOUR_OTHERS_EASY_INTRO: Final = "Além dos que já te mostrei, os de nível fácil são:"
+TOUR_ALL_INTRO: Final = "Estes são os passeios que temos hoje:"
+TOUR_EASY_NOTE: Final = "Como você pediu, mostro só os passeios de nível fácil."
+TOUR_OTHERS_NOTE: Final = "Deixei de fora os passeios que já te mostrei."
+TOUR_NONE_LEFT: Final = (
+    "Além dos que já te mostrei, não há outros passeios no cadastro da agência para esse "
+    "pedido. Se quiser, chamo um consultor para ajudar a escolher."
+)
+TOUR_NO_EASY: Final = (
+    "Não encontrei passeios de nível fácil no cadastro da agência para esse pedido. Se quiser, "
+    "chamo um consultor para ajudar a escolher."
+)
+
+
+def tour_refine_intro(others: bool, easy_only: bool) -> str:
+    if others and easy_only:
+        return TOUR_OTHERS_EASY_INTRO
+    if others:
+        return TOUR_OTHERS_INTRO
+    return TOUR_EASY_INTRO if easy_only else TOUR_ALL_INTRO
+
+
 # --- Respostas fixas na agência de turismo (D113, R1) ----------------------------------------
 # As mesmas situações das respostas da imobiliária, no vocabulário de turismo: o motor escolhe a
 # variante quando a agência só tem modalidades de passeio. Nenhuma traz valor, data ou código.

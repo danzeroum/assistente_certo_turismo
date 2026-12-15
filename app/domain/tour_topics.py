@@ -226,6 +226,17 @@ def _block(intro: str, lines: Sequence[str], *closing: str) -> str:
 _Built = tuple[str, list[PropertyData]]
 
 
+def tour_list(scope: Sequence[PropertyData], intro: str) -> TopicAnswer:
+    """Lista de passeios do catálogo, sem preço (D114: "outros passeios" e "só os leves" antes
+    da data): tipo, nível e duração cadastrados, e o pedido de data e pessoas para ver valores."""
+    lines = [
+        _line(t, TOUR_CATEGORY_LABELS[t.tour_category] if t.tour_category else None, _level(t),
+              t.duration)
+        for t in scope
+    ]  # fmt: skip
+    return TopicAnswer(_block(intro, lines, ASK_DATE), tuple(t.code for t in scope))
+
+
 def _overview(scope: list[PropertyData], _focused: bool) -> _Built:
     lines = [
         _line(t, TOUR_CATEGORY_LABELS[t.tour_category] if t.tour_category else None, _level(t),

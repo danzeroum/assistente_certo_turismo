@@ -5,7 +5,8 @@ pela IA). Vagas e horários de saída não são controlados pelo sistema: a fich
 disponibilidade e as condições climáticas são confirmadas pelo consultor.
 
 Filtros: passeio oferecido e com preço; destino (palavra inteira; cidade genérica não filtra);
-categoria quando pedida; grupo ≤ vagas máximas (vazio = sem limite cadastrado).
+categoria quando pedida; grupo ≤ vagas máximas (vazio = sem limite cadastrado); D114: sem os
+códigos excluídos e, com "só os leves", só os de nível fácil.
 Valor informado: total do grupo ≤ valor; nada cabe → os até 3 mais baratos acima, marcados.
 Ordem: nível compatível com o perfil dito (D109: "leve", "vai criança", "desafio") primeiro;
 depois menor preço por pessoa (ou o maior, se pedido "mais caro") e o código.
@@ -16,7 +17,14 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
-from app.domain.catalog import PropertyData, SortOrder, TourCategory, TourPace, pace_fit
+from app.domain.catalog import (
+    EASY_LEVELS,
+    PropertyData,
+    SortOrder,
+    TourCategory,
+    TourPace,
+    pace_fit,
+)
 from app.domain.modality import Modality
 from app.domain.places import in_neighborhood, neighborhood_terms
 from app.domain.search import MAX_OFFERS
@@ -34,6 +42,10 @@ class TourQuery:
     """Cidades/regiões da própria agência (perfil institucional): não filtram."""
     pace: TourPace | None = None
     """Perfil dito antes (D109): os de nível compatível vêm primeiro, sem excluir os demais."""
+    exclude: frozenset[str] = frozenset()
+    """Códigos que saem da busca (D114: "outros passeios" deixa de fora os já mostrados)."""
+    easy_only: bool = False
+    """D114 ("só os leves"): só os de nível fácil; sem nível informado não entra."""
 
 
 @dataclass(frozen=True)
@@ -64,6 +76,8 @@ def _matches(prop: PropertyData, query: TourQuery, terms: list[str]) -> bool:
     if not prop.offers(Modality.PASSEIO) or prop.price_per_person_cents is None:
         return False
     if query.category is not None and prop.tour_category is not query.category:
+        return False
+    if prop.code in query.exclude or (query.easy_only and prop.tour_level not in EASY_LEVELS):
         return False
     if prop.max_guests is not None and query.people > prop.max_guests:
         return False
