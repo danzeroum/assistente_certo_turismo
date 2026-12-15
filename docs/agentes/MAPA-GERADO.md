@@ -143,6 +143,7 @@
 | `app/domain/simulation.py` | Simulador comercial do operador (`/operador/simulador`): regras puras, sem I/O. |
 | `app/domain/state.py` | Estado da conversa (`conversation.state_json`, SPEC seção 6) e mescla da extração. |
 | `app/domain/tenant_admin.py` | Gestão de imobiliárias pelo operador (D084): regras puras, sem I/O. |
+| `app/domain/tour_groups.py` | Grupos fechados e lista de interesse (D109). Puro, sem I/O. |
 | `app/domain/tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108). Puro, sem I/O. |
 | `app/domain/tours.py` | Busca de passeios, pacotes e roteiros (D106). Puro, sem I/O. |
 | `app/domain/trace.py` | Regras do rastreio (área do operador), sem I/O: rótulos, grupos, filtros, resumos e CSV. |
@@ -496,6 +497,7 @@
 | `tests/unit/domain/test_telegram_polish.py` | D062: fotos/link do imóvel em foco sem IA, `/start` do Telegram sem IA e sem mexer no |
 | `tests/unit/domain/test_tenant_admin.py` | Regras puras da gestão de imobiliárias pelo operador (D084). |
 | `tests/unit/domain/test_tour_chat.py` | Conversa de turismo no motor real (FakeLLM), sem banco (D106). |
+| `tests/unit/domain/test_tour_groups.py` | Grupo fechado e lista de interesse (D109): reconhecimento, etapas e resumo, tudo em código. |
 | `tests/unit/domain/test_tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108): assunto pelo código, resposta |
 | `tests/unit/domain/test_tours.py` | Busca de passeios (D106): destino, categoria, grupo, valor e ordem — tudo do cadastro. |
 | `tests/unit/domain/test_validator.py` | Validador do texto livre do LLM (SPEC, seção 7, item 3). |
@@ -527,6 +529,7 @@
 | `tests/unit/test_google_calendar.py` | Cliente HTTP do Google Agenda (D089) com transporte de mentira: free/busy, erros de |
 | `tests/unit/test_google_sheet.py` | — |
 | `tests/unit/test_health.py` | — |
+| `tests/unit/test_help_content.py` | Textos públicos de ajuda, privacidade e termos falam de agência de turismo (D109). |
 | `tests/unit/test_http_fetch.py` | — |
 | `tests/unit/test_ical.py` | — |
 | `tests/unit/test_lifecycle.py` | — |
@@ -645,6 +648,7 @@
 | `tests/integration/test_telegram_channel.py` | Canal Telegram ponta a ponta (D061): painel de canais → webhook com segredo → mesmo worker, |
 | `tests/integration/test_tenant_isolation.py` | Isolamento entre imobiliárias (M1): RLS no banco + filtro na aplicação. |
 | `tests/integration/test_tour_demo.py` | Demonstração de turismo (D106/D107) ponta a ponta: seed das agências, página |
+| `tests/integration/test_tour_telegram.py` | Turismo pelo Telegram, ponta a ponta (D109): agência só de passeios (piloto Kaya) com bot |
 | `tests/integration/test_trace.py` | Rastreio do operador: trilha por imobiliária, cadeia de hash conferida, CSV e linha do tempo. |
 | `tests/integration/test_turn_idempotency.py` | D057: a mesma mensagem nunca gera duas respostas nem duas passagens, mesmo com a IA lenta |
 | `tests/integration/test_webchat_channel.py` | Chat do site ponta a ponta (D082): painel (sites autorizados, código, troca de chave) → |

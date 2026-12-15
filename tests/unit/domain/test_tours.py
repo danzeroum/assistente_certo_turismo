@@ -8,7 +8,10 @@ from app.domain.catalog import (
     PropertyData,
     SortOrder,
     TourCategory,
+    TourLevel,
+    TourPace,
     maps_query,
+    pace_fit,
     parse_tour_category,
 )
 from app.domain.modality import Modality, parse_modality
@@ -100,3 +103,55 @@ def test_maps_query_uses_meeting_point_and_destination() -> None:
     prop = replace(ESCUNA, meeting_point="Píer da Vila")
     assert maps_query(prop) == "Píer da Vila, Ilhabela"
     assert prop.price_for(Modality.PASSEIO) == 18000
+
+
+# --- Perfil dito na conversa (D109) ------------------------------------------------------------
+
+FACIL = tour("F1", 12000, tour_level=TourLevel.FACIL)
+FACIL_MOD = tour("F2", 15000, tour_level=TourLevel.FACIL_MODERADO)
+MODERADO = tour("M1", 9500, tour_level=TourLevel.MODERADO)
+DIFICIL = tour("D1", 8000, tour_level=TourLevel.INTERMEDIARIO_DIFICIL)
+SEM_NIVEL = tour("S1", 7000)
+LEVELED = (FACIL, FACIL_MOD, MODERADO, DIFICIL, SEM_NIVEL)
+
+
+def paced(pace: TourPace | None, **kw: object) -> list[str]:
+    query = TourQuery(people=2, pace=pace, **kw)  # type: ignore[arg-type]
+    return [o.property.code for o in search_tours(query, LEVELED, limit=5).offers]
+
+
+def test_without_profile_the_cheapest_comes_first_even_if_hard() -> None:
+    assert paced(None) == ["S1", "D1", "M1", "F1", "F2"]
+
+
+def test_light_profile_puts_easy_tours_first_without_hiding_the_others() -> None:
+    # Compatíveis (por preço), depois neutros (moderado e sem nível), por fim o oposto.
+    assert paced(TourPace.LEVE) == ["F1", "F2", "S1", "M1", "D1"]
+
+
+def test_prepared_profile_puts_hard_tours_first() -> None:
+    assert paced(TourPace.PREPARADO) == ["D1", "S1", "M1", "F1", "F2"]
+
+
+def test_profile_keeps_the_price_order_inside_each_group() -> None:
+    assert paced(TourPace.LEVE, sort_order=SortOrder.PRICE_DESC) == ["F2", "F1", "M1", "S1", "D1"]
+
+
+def test_profile_also_orders_options_above_budget() -> None:
+    outcome = search_tours(TourQuery(people=2, pace=TourPace.LEVE, budget_max_cents=1000), LEVELED)
+    assert outcome.over_budget
+    assert [o.property.code for o in outcome.offers] == ["F1", "F2", "S1"]
+
+
+def test_three_offers_with_light_profile_skip_the_cheap_hard_tour() -> None:
+    assert [o.property.code for o in search_tours(
+        TourQuery(people=2, pace=TourPace.LEVE), LEVELED).offers] == ["F1", "F2", "S1"]  # fmt: skip
+
+
+def test_pace_fit_groups() -> None:
+    assert pace_fit(None, TourLevel.DIFICIL) == 0
+    assert pace_fit(TourPace.LEVE, TourLevel.FACIL_MODERADO) == 0
+    assert pace_fit(TourPace.LEVE, TourLevel.MODERADO) == 1
+    assert pace_fit(TourPace.LEVE, None) == 1
+    assert pace_fit(TourPace.LEVE, TourLevel.DIFICIL) == 2
+    assert pace_fit(TourPace.PREPARADO, TourLevel.FACIL) == 2

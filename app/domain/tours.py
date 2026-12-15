@@ -7,7 +7,8 @@ disponibilidade e as condições climáticas são confirmadas pelo consultor.
 Filtros: passeio oferecido e com preço; destino (palavra inteira; cidade genérica não filtra);
 categoria quando pedida; grupo ≤ vagas máximas (vazio = sem limite cadastrado).
 Valor informado: total do grupo ≤ valor; nada cabe → os até 3 mais baratos acima, marcados.
-Ordem: menor preço por pessoa (ou o maior, se pedido "mais caro"), depois o código.
+Ordem: nível compatível com o perfil dito (D109: "leve", "vai criança", "desafio") primeiro;
+depois menor preço por pessoa (ou o maior, se pedido "mais caro") e o código.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
-from app.domain.catalog import PropertyData, SortOrder, TourCategory
+from app.domain.catalog import PropertyData, SortOrder, TourCategory, TourPace, pace_fit
 from app.domain.modality import Modality
 from app.domain.places import in_neighborhood, neighborhood_terms
 from app.domain.search import MAX_OFFERS
@@ -31,6 +32,8 @@ class TourQuery:
     sort_order: SortOrder | None = None
     generic_places: frozenset[str] = frozenset()
     """Cidades/regiões da própria agência (perfil institucional): não filtram."""
+    pace: TourPace | None = None
+    """Perfil dito antes (D109): os de nível compatível vêm primeiro, sem excluir os demais."""
 
 
 @dataclass(frozen=True)
@@ -67,10 +70,13 @@ def _matches(prop: PropertyData, query: TourQuery, terms: list[str]) -> bool:
     return in_neighborhood(prop, terms)
 
 
-def _rank(order: SortOrder | None) -> Callable[[PropertyData], tuple[int, str]]:
-    if order is SortOrder.PRICE_DESC:
-        return lambda p: (-(p.price_per_person_cents or 0), p.code)
-    return lambda p: (p.price_per_person_cents or 0, p.code)
+def _rank(query: TourQuery) -> Callable[[PropertyData], tuple[int, int, str]]:
+    sign = -1 if query.sort_order is SortOrder.PRICE_DESC else 1
+    return lambda p: (
+        pace_fit(query.pace, p.tour_level),
+        sign * (p.price_per_person_cents or 0),
+        p.code,
+    )
 
 
 def search_tours(
@@ -79,7 +85,7 @@ def search_tours(
     terms = neighborhood_terms(query.destination, query.generic_places)
     found = sorted(
         (p for p in properties if _matches(p, query, terms)),
-        key=_rank(query.sort_order),
+        key=_rank(query),
     )
     offers = [_offer(p, query.people) for p in found]
     budget = query.budget_max_cents
@@ -88,6 +94,8 @@ def search_tours(
     fitting = [o for o in offers if o.total_cents <= budget]
     if fitting:
         return TourOutcome(tuple(fitting[:limit]), over_budget=False)
-    above = sorted(offers, key=lambda o: (o.total_cents, o.property.code))[:limit]
+    above = sorted(offers, key=lambda o: (
+        pace_fit(query.pace, o.property.tour_level), o.total_cents, o.property.code
+    ))[:limit]  # fmt: skip
     flagged = tuple(replace(o, over_budget=True) for o in above)
     return TourOutcome(flagged, over_budget=bool(flagged))

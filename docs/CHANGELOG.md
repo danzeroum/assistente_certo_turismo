@@ -5,6 +5,20 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Adicionado (turismo fase 2, D109)
+- Quem pede algo leve, vai com criança ou quer desafio vê primeiro os passeios de nível
+  compatível depois de informar data e pessoas.
+- Grupos fechados (agências, escolas, empresas) e lista de interesse para quem quer entrar num
+  grupo: o assistente anota o essencial e passa direto ao consultor (motivos `grupo_fechado` e
+  `lista_interesse`).
+- Ajuda do painel, política de privacidade e termos escritos para agência de turismo.
+
+### Alterado (D109)
+- A página pública `/fluxo` fica fora do ar até os diagramas de turismo (`FLUXO_PUBLICO=false`).
+
+### Corrigido (D109)
+- Reservar pelo nome um passeio que já estava na lista agora marca o passeio escolhido.
+
 ### Adicionado (perguntas sobre os passeios, D108)
 - Colunas opcionais `nivel`, `destaques` e `criancas` na aba Passeios; a ficha mostra nível,
   destaques e orientação para crianças quando a agência informa.

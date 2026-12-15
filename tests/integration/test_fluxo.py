@@ -53,7 +53,7 @@ NAO_PROMETE = ("pelo celular", "pausa automaticamente", "pré-reserva", "aguarda
 
 @pytest.fixture
 def panel(settings: Settings) -> Iterator[PanelClient]:
-    with panel_client(make_settings(public_base_url=SITE)) as client:
+    with panel_client(make_settings(public_base_url=SITE, fluxo_publico=True)) as client:
         yield client
 
 
@@ -146,3 +146,9 @@ def test_page_does_not_promise_what_the_product_does_not_do(page: str) -> None:
     # O silêncio pelo eco do app depende da opção ligada na instalação (D087/D090).
     assert "se essa opção estiver ligada na instalação" in texto
     assert "valores estimados e disponibilidade sujeitos à confirmação do corretor." in texto
+
+
+def test_page_is_hidden_by_default_while_diagrams_are_from_real_estate(settings: Settings) -> None:
+    """D109: sem FLUXO_PUBLICO, /fluxo responde 404 (os BPMN ainda falam de imóvel e hóspede)."""
+    with panel_client(make_settings(public_base_url=SITE)) as client:
+        assert client.get("/fluxo").status_code == 404

@@ -25,7 +25,8 @@ _T, _A, _C = TourCategory.TRILHA, TourCategory.AVENTURA, TourCategory.CULTURAL
 
 # código, título, categoria, duração, preço (R$), inclui, requisitos (percurso e cuidados),
 # nível e destaques (o que se encontra no caminho). Tudo separado do mesmo texto da agência
-# (D108); crianças não constam nos textos e ficam vazias.
+# (D108); crianças não constam nos textos e ficam vazias. D109: os destaques das Cachoeiras do
+# Elefante e da canoagem só repetem o que já está no título e no percurso (nenhum atrativo novo).
 _F, _FM, _ID = TourLevel.FACIL, TourLevel.FACIL_MODERADO, TourLevel.INTERMEDIARIO_DIFICIL
 _ROWS: Final[tuple[tuple[object, ...], ...]] = (
     ("KAYA01", "Poço do Limão e Cachoeira do Guaratuba", _T,
@@ -48,15 +49,18 @@ _ROWS: Final[tuple[tuple[object, ...], ...]] = (
     ("KAYA04", "Cachoeira do Elefante (3 km ida e volta)", _T, "4 a 6 horas", 90,
      "Guia local/monitor ambiental, ingressos dos Parques Paulistas, equipamentos para "
      "travessia de rio, seguro de acidentes pessoais, fotos e vídeos de celular",
-     "3 km; travessia do Rio Itapanhaú com ancoragem instalada pelos guias", _ID, None),
+     "3 km; travessia do Rio Itapanhaú com ancoragem instalada pelos guias", _ID,
+     "Cachoeira do Elefante, com travessia do Rio Itapanhaú no caminho"),
     ("KAYA05", "Canoagem no Rio Jaguareguava", _A, "3 horas", 120,
      "Colete salva-vidas, remo, embarcação, guia local e seguro de acidentes pessoais",
-     "6 km; não precisa de experiência (orientação sobre técnicas de remada)", _F, None),
+     "6 km; não precisa de experiência (orientação sobre técnicas de remada)", _F,
+     "Remada de 6 km pelo Rio Jaguareguava, com orientação sobre técnicas de remada"),
     ("KAYA06", "Cachoeira do Elefante (10 km)", _T, "6 a 8 horas", 90,
      "Guia local/monitor ambiental, ingressos dos Parques Paulistas, equipamentos para "
      "travessia de rio, seguro de acidentes pessoais, fotos e vídeos de celular",
      "10 km descendo a Serra do Mar; terreno acidentado, travessia de rio com água na cintura "
-     "(ancoragem inclusa) e morros ao longo do percurso", _ID, None),
+     "(ancoragem inclusa) e morros ao longo do percurso", _ID,
+     "Cachoeira do Elefante, chegando pela descida da Serra do Mar, com travessia de rio"),
     ("KAYA07", "Trilha da Torre 47", _T, "4 a 6 horas", 80,
      "Guia local/monitor ambiental, ingressos dos Parques Paulistas, seguro de acidentes "
      "pessoais, fotos e vídeos de celular",

@@ -7,8 +7,15 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.catalog import TourLevel, parse_tour_level
-from app.domain.tour_topics import TourTopic, answer, points_back, topic_in_text, tours_named
+from app.domain.catalog import TourLevel, TourPace, parse_tour_level
+from app.domain.tour_topics import (
+    TourTopic,
+    answer,
+    pace_in_text,
+    points_back,
+    topic_in_text,
+    tours_named,
+)
 from app.importer.pilot_kaya import build_pilot_catalog
 from app.importer.tour_sample import build_tour_sample
 
@@ -90,7 +97,10 @@ def test_care_highlights_and_recommendation_come_from_the_catalog() -> None:
     assert care.codes == ("KAYA04", "KAYA06") and "água na cintura" in care.text
     assert "condições do tempo" in care.text
     seen = answer(TourTopic.DESTAQUES, KAYA)
-    assert "KAYA04" not in seen.codes and "Cachoeira para banho, poços naturais" in seen.text
+    assert "Cachoeira para banho, poços naturais" in seen.text
+    assert "Cachoeira do Elefante, com travessia do Rio Itapanhaú" in seen.text
+    litoral = answer(TourTopic.DESTAQUES, LITORAL)  # sem destaques cadastrados: fica de fora
+    assert "TRF01" not in litoral.codes and "PAC01" not in litoral.codes
     canoe = answer(TourTopic.DESTAQUES, KAYA, [KAYA[4]])  # sem destaques: o que houver
     assert "inclui colete salva-vidas" in canoe.text
     advice = answer(TourTopic.RECOMENDACAO, KAYA)
@@ -112,3 +122,23 @@ def test_level_parsing() -> None:
     assert parse_tour_level("Fácil a moderado") is TourLevel.FACIL_MODERADO
     assert parse_tour_level("nível Intermediário a difícil") is TourLevel.INTERMEDIARIO_DIFICIL
     assert parse_tour_level("Leve") is TourLevel.FACIL and parse_tour_level("radical") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "pace"),
+    [
+        ("Qual o passeio mais leve?", TourPace.LEVE),
+        ("Vou com meus filhos", TourPace.LEVE),
+        ("Dá pra levar criança?", TourPace.LEVE),
+        ("Queremos algo tranquilo, sem muito esforço", TourPace.LEVE),
+        ("Somos 2 adultos com crianças", TourPace.LEVE),
+        ("Minha mãe é idosa", TourPace.LEVE),
+        ("Queremos desafio, temos preparo", TourPace.PREPARADO),
+        ("Tem algo mais puxado?", TourPace.PREPARADO),
+        ("Somos acostumados com trilha", TourPace.PREPARADO),
+        ("Quero um passeio dia 20/12 para 4 pessoas", None),
+        ("Qual o mais barato?", None),
+    ],
+)
+def test_pace_in_text(text: str, pace: TourPace | None) -> None:
+    assert pace_in_text(text) is pace

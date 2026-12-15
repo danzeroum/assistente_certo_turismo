@@ -80,7 +80,10 @@ async def product_page(request: Request) -> Response:
 
 @router.get("/fluxo", response_class=HTMLResponse)
 async def flow_page(request: Request) -> Response:
-    """Os processos em níveis (BPMN e DMN), explicados para quem nunca viu BPMN (D094, D095)."""
+    """Os processos em níveis (BPMN e DMN), explicados para quem nunca viu BPMN (D094, D095).
+    Desligada por padrão (D109): os diagramas ainda são da imobiliária."""
+    if not request.app.state.settings.fluxo_publico:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
     return render(request, "public/fluxo.html", {"arq": _architecture()})
 
 

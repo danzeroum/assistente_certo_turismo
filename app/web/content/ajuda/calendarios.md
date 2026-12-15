@@ -1,25 +1,19 @@
-# Calendários e planilha Google
+# Planilha Google
 
-## Ligar o calendário de uma casa (Airbnb, Booking, Vrbo)
+Em vez de enviar o arquivo a cada mudança, a agência pode ligar uma planilha Google.
 
-1. No painel, abra **Calendários**.
-2. Escolha a casa e cole o link iCal dela:
-   - **Airbnb:** Calendário → Disponibilidade → Conectar calendários → Exportar calendário.
-   - **Booking:** Tarifas e disponibilidade → Sincronizar calendários → Exportar.
-   - **Vrbo:** Calendário → Importar e exportar → Exportar.
-3. O sistema lê o calendário na hora e depois a cada 15 minutos. Cada reserva vira um bloqueio
-   (origem "calendário"). A noite da saída fica livre.
-
-Quando **todas** as casas têm calendário funcionando, as datas ficam em dia sozinhas e você não
-precisa responder "OK" ao lembrete. Se um link falhar 3 vezes seguidas, você recebe um e-mail.
-
-## Usar a planilha Google em vez de enviar o arquivo
+## Como ligar
 
 1. Abra a planilha modelo no Google Planilhas (Arquivo → Importar, ou faça uma cópia).
 2. Compartilhe com o e-mail mostrado em **Planilha** (só leitura).
 3. Cole o link da planilha e clique em **Ligar planilha**.
 
-A cada 15 minutos:
-- **Mudou só a aba Bloqueios:** os bloqueios entram direto.
-- **Mudou casa, tarifa ou regra:** aparece uma nova versão "aguardando aprovação" e você recebe um
-  e-mail. Nada de preço vai ao ar sem a sua aprovação.
+## O que acontece depois
+
+A cada 15 minutos o sistema confere a planilha. Se um passeio, um preço ou uma regra mudou, aparece
+uma nova versão "aguardando aprovação" e você recebe um e-mail. Nada vai ao ar sem a sua aprovação.
+
+## Calendários
+
+Os calendários iCal (Airbnb, Booking) servem só para hospedagem. Passeios não usam calendário: a
+disponibilidade de cada saída é confirmada pelo consultor.

@@ -4,13 +4,16 @@
 
 ## O serviço
 
-O Assistente Certo, um produto BuildToValue, é um assistente de atendimento por WhatsApp para imobiliárias de aluguel por temporada.
-Ele responde aos hóspedes com os dados que a imobiliária aprova e passa as conversas à equipe dela.
-Valores são estimativas sujeitas à confirmação do corretor; a reserva é feita pela imobiliária.
+O Assistente Certo Turismo, um produto BuildToValue, é um assistente de atendimento por WhatsApp
+para agências de turismo (passeios, pacotes, roteiros e transfers). Ele responde aos viajantes com
+os dados que a agência aprova e passa as conversas à equipe dela. Valores são os cadastrados por
+pessoa, sujeitos à confirmação de disponibilidade e condições climáticas; a reserva é feita pela
+agência.
 
-## Responsabilidades da imobiliária
+## Responsabilidades da agência
 
-- Manter a planilha, as tarifas e os calendários corretos e aprovar cada versão.
+- Manter a planilha de passeios correta (preços, nível, requisitos e orientação para crianças) e
+  aprovar cada versão.
 - Usar o número de WhatsApp de acordo com as políticas da Meta e obter os consentimentos da equipe
   para mensagens ativas.
 - Atender os pedidos dos titulares de dados (ver, corrigir, apagar), com as ferramentas do painel.
@@ -19,10 +22,10 @@ Valores são estimativas sujeitas à confirmação do corretor; a reserva é fei
 ## Responsabilidades do Assistente Certo
 
 - Operar a plataforma com as medidas de segurança descritas na política de privacidade.
-- Avisar a imobiliária em até 24 horas sobre incidente que envolva os dados dela.
+- Avisar a agência em até 24 horas sobre incidente que envolva os dados dela.
 - Manter cópias de segurança diárias e a página de status pública.
 
 ## Limites
 
-O assistente não confirma reservas, não recebe pagamentos e não substitui a equipe. A
-disponibilidade mostrada depende das datas informadas pela imobiliária.
+O assistente não confirma reservas, não garante vagas nem saídas, não recebe pagamentos e não
+substitui a equipe. Vagas, horários e condições do tempo são confirmados pelo consultor da agência.

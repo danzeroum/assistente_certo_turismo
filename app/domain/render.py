@@ -22,6 +22,7 @@ from app.domain.catalog import (
     PropertyData,
     PropertyType,
     RateData,
+    TourPace,
 )
 from app.domain.institutional import institutional_lines
 from app.domain.listing import ListingOffer, ListingOutcome, monthly_total_cents
@@ -1196,6 +1197,11 @@ TOUR_QUESTIONS: Final = {
     "tour_people": "Para quantas pessoas, contando as crianças?",
 }
 TOUR_PAST_DATE: Final = "Essa data já passou. Para qual data seria o passeio?"
+TOUR_PACE_NOTE: Final = {
+    TourPace.LEVE: "Pelo que você contou, mostro primeiro os passeios de nível mais fácil.",
+    TourPace.PREPARADO: "Pelo que você contou, mostro primeiro os passeios de nível mais puxado.",
+}
+"""D109: a ordem da busca seguiu o perfil dito; o viajante vê por que a lista começa assim."""
 TOUR_NO_RESULTS: Final = (
     "Não encontrei passeios na nossa base para esse pedido. Se quiser, mude o destino, o tipo "
     "de passeio ou o número de pessoas, ou peça para falar com um consultor."

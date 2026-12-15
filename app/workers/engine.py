@@ -18,7 +18,7 @@ from typing import Any, Final
 
 from app.adapters.llm import LLMClient, LLMUnavailableError, loads_object
 from app.core.logging import get_logger
-from app.domain import callback, notices, render, season, visit_chat
+from app.domain import callback, notices, render, season, tour_groups, visit_chat
 from app.domain.budget import (
     asks_condition,
     completes_thousands,
@@ -100,7 +100,8 @@ from app.domain.state import (
     stay_from,
     with_focus,
 )
-from app.domain.tour_topics import answer, points_back, topic_in_text, tours_named
+from app.domain.tour_groups import GroupKind, GroupRequest, GroupStep
+from app.domain.tour_topics import answer, pace_in_text, points_back, topic_in_text, tours_named
 from app.domain.tours import TourOutcome, TourQuery, search_tours
 from app.domain.validator import validate_phrase
 from app.domain.visit_chat import VisitAgenda
@@ -402,6 +403,37 @@ def _tour_topic_reply(
     )  # fmt: skip
 
 
+_GROUP_BLOCKERS: Final = frozenset({
+    IntentKind.COMPLAINT, IntentKind.PAYMENT, IntentKind.CANCEL, IntentKind.OTHER_LANGUAGE,
+})  # fmt: skip
+"""Reclamação, pagamento etc. seguem o fluxo de sempre, mesmo falando de grupo. "Fora do
+escopo" não bloqueia: a pista de grupo é do código, e o modelo real (Maritaca S5) lia "sou de uma
+agência de turismo" como fora do escopo."""
+_GROUP_EXITS: Final = frozenset({
+    IntentKind.COMPLAINT, IntentKind.PAYMENT, IntentKind.CANCEL, IntentKind.HUMAN,
+    IntentKind.NEGOTIATE,
+})  # fmt: skip
+"""No meio da triagem, só pedido explícito passa ao consultor com o que já foi anotado.
+Respostas curtas ("flexível", "só eu") o modelo às vezes lê como fora do escopo ou outro idioma:
+seguem como resposta da etapa."""
+
+
+def _catalog_tours(ctx: TurnContext) -> list[PropertyData]:
+    catalog = ctx.catalog.properties if ctx.catalog else []
+    return [p for p in catalog if p.offers(Modality.PASSEIO)]
+
+
+def _with_tour_pace(ctx: TurnContext, state: ConversationState, text: str) -> ConversationState:
+    """Perfil dito na mensagem (D109), numa agência só de passeios: fica no estado para a busca
+    seguinte mostrar primeiro os de nível compatível. Sem perfil novo, vale o anterior."""
+    if not set(ctx.modalities) <= TOUR_MODALITIES:
+        return state
+    pace = pace_in_text(text)
+    if pace is None or pace is state.slots.tour_pace:
+        return state
+    return state.model_copy(update={"slots": state.slots.model_copy(update={"tour_pace": pace})})
+
+
 def _tour_named_in_booking(ctx: TurnContext, extraction: Extraction) -> str | None:
     """ "Quero reservar a canoagem" (D108): o passeio citado pelo nome, quando é um só, vira a
     escolha, como se o viajante tivesse dito o código."""
@@ -494,6 +526,7 @@ class ConversationEngine:
             ctx = replace(ctx, new_text=text)
         shortcut = (
             self._callback_capture(ctx, text)
+            or self._group_name_answer(ctx, text)
             or await self._visit_reply(ctx, text)
             or self._shortcuts(ctx, text)
         )
@@ -510,8 +543,11 @@ class ConversationEngine:
             return TurnResult(render.CONTINGENCY, ctx.state, handoff=plan, llm_unavailable=True)
         extraction, state, cited = self._cite_from_catalog(ctx, extraction)
         extraction = self._modality_from_code(ctx, state, extraction)
-        early = self._early_reply(ctx, state, extraction) or _tour_topic_reply(
-            ctx, state, extraction, text
+        state = _with_tour_pace(ctx, state, text)
+        early = (
+            self._group_triage(ctx, state, extraction, text)
+            or self._early_reply(ctx, state, extraction)
+            or _tour_topic_reply(ctx, state, extraction, text)
         )
         if early is not None:
             return early
@@ -637,6 +673,89 @@ class ConversationEngine:
         reply = render.visit_cancelled(start) if done and start else render.VISIT_NOTHING_TO_CANCEL
         log.info("visita_desmarcada" if done else "desmarcar_sem_visita")
         return TurnResult(reply, cleared, agenda_step=True)
+
+    # --- Grupo fechado e lista de interesse (D109) ------------------------------------------
+
+    def _group_name_answer(self, ctx: TurnContext, text: str) -> TurnResult | None:
+        """Nome da agência ou do grupo, lido antes da IA (não vai ao modelo)."""
+        request = ctx.state.group
+        if request is None or tour_groups.next_step(request) is not GroupStep.NOME:
+            return None
+        if not tour_groups.plausible_name(text):
+            return None  # pedido ou pergunta no lugar do nome: segue pela extração
+        return self._group_progress(ctx, ctx.state, tour_groups.read_name(request, text))
+
+    def _group_triage(
+        self, ctx: TurnContext, state: ConversationState, extraction: Extraction | None, text: str
+    ) -> TurnResult | None:
+        """Começa ou continua a triagem de grupo numa agência só de passeios. Pedido de
+        consultor, reclamação etc. no meio da triagem encerram com o que já foi anotado."""
+        if not set(ctx.modalities) <= TOUR_MODALITIES or extraction is None:
+            return None
+        tours = _catalog_tours(ctx)
+        slots = extraction.slots_update
+        named = tours_named(text, tours)
+        people = slots.guests or tour_groups.headcount(text)
+        day = slots.check_in
+        if day is not None and (day < ctx.today or not tour_groups.explicit_day(text)):
+            day = None
+        if extraction.refers_to and ctx.catalog and ctx.catalog.property(extraction.refers_to):
+            named = [p for p in tours if p.code == extraction.refers_to]
+        request = state.group
+        if request is not None:
+            step = tour_groups.next_step(request)
+            if extraction.intent in _GROUP_EXITS or step in {None, GroupStep.NOME}:
+                # Pedido de pessoa, reclamação, ou outra coisa no lugar do nome: o consultor
+                # recebe o que já foi anotado e pergunta o resto.
+                return self._group_handoff(ctx, state, request)
+            request = tour_groups.read_answer(
+                request, step, text, named=named, tour_date=day, people=people
+            )
+            return self._group_progress(ctx, state, request)
+        kind = tour_groups.group_kind_in_text(text)
+        if kind is None or extraction.intent in _GROUP_BLOCKERS:
+            return None
+        request = tour_groups.prefill(
+            GroupRequest(kind=kind), named=named, tour_date=day, people=people
+        )
+        return self._group_progress(ctx, state, request, first=True)
+
+    def _group_progress(
+        self, ctx: TurnContext, state: ConversationState, request: GroupRequest,
+        *, first: bool = False,
+    ) -> TurnResult:  # fmt: skip
+        step = tour_groups.next_step(request)
+        if step is None:
+            return self._group_handoff(ctx, state, request)
+        asking = state.model_copy(update={"group": request, "clarification_attempts": 0})
+        decision = Decision(Action.ASK, asking, missing=(f"group_{step.value}",))
+        text = tour_groups.question(request, step, first=first)
+        return TurnResult(text, asking, decision=decision, telemetry_intent=str(request.kind))
+
+    def _group_handoff(
+        self, ctx: TurnContext, state: ConversationState, request: GroupRequest
+    ) -> TurnResult:
+        """Pedido anotado vai ao consultor: resumo ao viajante e observação na passagem."""
+        tours = _catalog_tours(ctx)
+        slots = state.slots.model_copy(update={
+            "modality": Modality.PASSEIO,
+            "check_in": request.tour_date or state.slots.check_in,
+            "guests": request.people or state.slots.guests,
+        })  # fmt: skip
+        done = state.model_copy(update={"group": None, "slots": slots, "clarification_attempts": 0})
+        reason = (
+            HandoffReason.GROUP if request.kind is GroupKind.FECHADO
+            else HandoffReason.GROUP_INTEREST
+        )  # fmt: skip
+        plan = self._handoff_plan(done, reason, request.tour_code)
+        plan.summary["observacao"] = tour_groups.summary_note(request, tours)
+        closing = None
+        if ctx.handoff_open or ctx.brokers_back:
+            closing = self._handoff_text(ctx, reason)
+        text = tour_groups.recap(request, tours, closing)
+        decision = Decision(Action.HANDOFF, done, reason=reason, property_code=request.tour_code)
+        return TurnResult(text, done, decision=decision, handoff=plan,
+                          telemetry_intent=str(request.kind))  # fmt: skip
 
     @staticmethod
     def _callback_capture(ctx: TurnContext, text: str) -> TurnResult | None:
@@ -832,7 +951,8 @@ class ConversationEngine:
         if extraction is None or code is None or code.isdigit() or ctx.catalog is None:
             return extraction, ctx.state, None
         if resolve_reference(ctx.state, code) is not None:
-            return extraction, ctx.state, None
+            # Já na conversa: vale como referência (D108: o nome do passeio vira o código).
+            return extraction.model_copy(update={"refers_to": code}), ctx.state, None
         prop = ctx.catalog.find(code)
         if prop is None or not any(prop.offers(m) for m in ctx.modalities):
             return extraction, ctx.state, None
@@ -1238,10 +1358,11 @@ class ConversationEngine:
         query = TourQuery(
             people=slots.guests, destination=slots.neighborhood, category=slots.tour_category,
             budget_max_cents=slots.budget_max_cents, sort_order=slots.sort_order,
-            generic_places=profile_cities(ctx.institutional_profile),
+            generic_places=profile_cities(ctx.institutional_profile), pace=slots.tour_pace,
         )  # fmt: skip
         query_json = {
             "modality": str(Modality.PASSEIO),
+            "pace": str(slots.tour_pace) if slots.tour_pace else None,
             "tour_date": slots.check_in.isoformat() if slots.check_in else None,
             "people": slots.guests,
             "destination": slots.neighborhood,
@@ -1260,6 +1381,8 @@ class ConversationEngine:
             kind=render.TOUR_KIND,
         )  # fmt: skip
         cards = render.render_tours(outcome, slots.check_in)
+        if slots.tour_pace is not None:
+            cards = f"{render.TOUR_PACE_NOTE[slots.tour_pace]}\n\n{cards}"
         text = f"{opening}\n\n{cards}\n\n{closing}"
         return TurnResult(text, state, search_query=query_json, tours=outcome, validator=validator)
 

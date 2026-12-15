@@ -7,11 +7,12 @@ consultor quando o viajante quer reservar. A IA nunca escreve valor, data ou có
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 
 from app.adapters.fake_llm import FakeLLM
 from app.domain import render
-from app.domain.catalog import TourCategory
+from app.domain.catalog import TourCategory, TourPace
 from app.domain.decision import Action, HandoffReason
 from app.domain.modality import Modality
 from app.domain.prompts import (
@@ -21,6 +22,8 @@ from app.domain.prompts import (
     writer_input,
 )
 from app.domain.state import ConversationState
+from app.importer.model import WorkbookData
+from app.importer.pilot_kaya import build_pilot_catalog
 from app.importer.tour_sample import build_tour_sample
 from app.workers.engine import Catalog, ConversationEngine, TurnContext, TurnResult
 
@@ -29,8 +32,8 @@ TOURS = (Modality.PASSEIO,)
 
 
 class Chat:
-    def __init__(self) -> None:
-        data = build_tour_sample()
+    def __init__(self, build: Callable[[], WorkbookData] = build_tour_sample) -> None:
+        data = build()
         self.catalog = Catalog("0" * 64, data.properties, data.rates, data.blocks, data.rules)
         self.llm = FakeLLM()
         self.engine, self.state = ConversationEngine(self.llm), ConversationState()
@@ -163,3 +166,123 @@ async def test_topics_are_only_for_tour_agencies() -> None:
     )  # fmt: skip
     result = await chat.engine.run(ctx)
     assert result.decision is None or result.decision.action is not Action.ANSWER_TOUR
+
+
+async def test_light_profile_said_before_orders_the_search() -> None:
+    """D109: "qual o mais tranquilo?" e depois data e pessoas: a busca não abre com a trilha
+    difícil mais barata (Torre 47), e diz por que começou pelos mais fáceis."""
+    chat = Chat(build_pilot_catalog)
+    await chat.say("Qual é o passeio mais tranquilo?")
+    assert chat.state.slots.tour_pace is TourPace.LEVE
+    found = await chat.say("Somos 4 pessoas, dia 20/12")
+    assert found.tours is not None
+    offered = [o.property.code for o in found.tours.offers]
+    assert "KAYA07" not in offered
+    assert offered == ["KAYA01", "KAYA02", "KAYA05"]
+    assert render.TOUR_PACE_NOTE[TourPace.LEVE] in found.text
+    assert found.search_query is not None and found.search_query["pace"] == "leve"
+
+
+async def test_without_profile_the_cheapest_comes_first() -> None:
+    chat = Chat(build_pilot_catalog)
+    found = await chat.say("Quero um passeio dia 20/12 para 4 pessoas")
+    assert found.tours is not None and found.tours.offers[0].property.code == "KAYA07"
+    assert "Pelo que você contou" not in found.text
+
+
+async def test_prepared_profile_puts_hard_trails_first() -> None:
+    chat = Chat(build_pilot_catalog)
+    found = await chat.say("Queremos desafio, temos preparo. Dia 20/12, 2 pessoas")
+    assert found.tours is not None
+    levels = {o.property.code for o in found.tours.offers}
+    assert levels == {"KAYA04", "KAYA06", "KAYA07"}
+
+
+async def test_profile_is_not_kept_for_property_agencies() -> None:
+    chat = Chat()
+    chat_ctx_modalities = (Modality.TEMPORADA,)
+    ctx = TurnContext(
+        today=TODAY, tenant_name="X", assistant_name="Lia", tone="formal",
+        privacy_url="https://x/p", first_response=False, state=chat.state, history=[],
+        new_text="Algo mais leve, com crianças", catalog=chat.catalog, data_fresh=True,
+        modalities=chat_ctx_modalities,
+    )  # fmt: skip
+    result = await chat.engine.run(ctx)
+    assert result.state.slots.tour_pace is None
+
+
+# --- Grupo fechado e lista de interesse (D109) -------------------------------------------------
+
+
+async def test_closed_group_collects_and_goes_straight_to_the_consultant() -> None:
+    chat = Chat(build_pilot_catalog)
+    first = await chat.say("Sou de uma agência e quero levar um grupo para a Trilha d'Água")
+    assert first.decision is not None and first.decision.action is Action.ASK
+    assert first.tours is None and "R$" not in first.text
+    assert "nome da agência ou do grupo" in first.text
+    await chat.say("Agência Mar Azul")
+    await chat.say("dia 10/01")
+    done = await chat.say("25 pessoas")
+    assert done.handoff is not None and done.decision is not None
+    assert done.decision.reason is HandoffReason.GROUP
+    assert done.handoff.summary["casa_escolhida"] == "KAYA02"
+    assert "Agência Mar Azul" in done.handoff.summary["observacao"]
+    assert done.handoff.summary["pedido"]["guests"] == 25
+    assert done.handoff.summary["pedido"]["check_in"] == "2027-01-10"
+    assert done.state.group is None
+
+
+async def test_group_name_is_not_sent_to_the_llm() -> None:
+    chat = Chat(build_pilot_catalog)
+    await chat.say("Grupo fechado da empresa para a canoagem")
+    calls = len(chat.llm.calls)
+    await chat.say("Transportes Fictícios Ltda")
+    assert len(chat.llm.calls) == calls
+
+
+async def test_interest_list_for_someone_alone() -> None:
+    chat = Chat(build_pilot_catalog)
+    await chat.say("Vou sozinha, vocês têm algum grupo pra eu entrar?")
+    await chat.say("qualquer um")
+    done = await chat.say("flexível")  # "vou sozinha" já disse que é 1 pessoa
+    assert done.decision is not None and done.decision.reason is HandoffReason.GROUP_INTEREST
+    assert "Nada fica reservado" in done.text
+
+
+async def test_asking_for_a_person_mid_triage_hands_off_with_what_was_noted() -> None:
+    chat = Chat(build_pilot_catalog)
+    await chat.say("Grupo da escola, 40 alunos, canoagem")
+    done = await chat.say("Quero falar com um atendente")
+    assert done.decision is not None and done.decision.reason is HandoffReason.GROUP
+    assert done.handoff is not None and "40" in done.handoff.summary["observacao"]
+
+
+async def test_complaint_about_a_group_is_not_triaged() -> None:
+    chat = Chat(build_pilot_catalog)
+    result = await chat.say("Quero reclamar, o guia do nosso grupo fechado atrasou")
+    assert chat.state.group is None
+    assert result.decision is None or result.decision.reason is not HandoffReason.GROUP
+
+
+async def test_group_triage_is_only_for_tour_agencies() -> None:
+    chat = Chat()
+    ctx = TurnContext(
+        today=TODAY, tenant_name="X", assistant_name="Lia", tone="formal",
+        privacy_url="https://x/p", first_response=False, state=chat.state, history=[],
+        new_text="Grupo fechado de 30 pessoas", catalog=chat.catalog, data_fresh=True,
+        modalities=(Modality.TEMPORADA,),
+    )  # fmt: skip
+    result = await chat.engine.run(ctx)
+    assert result.state.group is None
+
+
+async def test_booking_by_name_of_a_tour_already_offered() -> None:
+    """O passeio citado pelo nome já estava na lista: vira a escolha (bug do D108, achado no
+    teste ponta a ponta do Telegram)."""
+    chat = Chat(build_pilot_catalog)
+    await chat.say("Qual é o mais tranquilo?")
+    found = await chat.say("Somos 4 pessoas, dia 20/12")
+    assert found.tours is not None and "KAYA05" in [o.property.code for o in found.tours.offers]
+    booked = await chat.say("Quero reservar a canoagem")
+    assert booked.decision is not None and booked.decision.property_code == "KAYA05"
+    assert booked.handoff is not None and booked.handoff.summary["casa_escolhida"] == "KAYA05"

@@ -3125,3 +3125,45 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
   - Inferir nível pela distância: chute; a agência informa.
 - **Limite conhecido:** a busca com data ordena por preço e não usa a preferência "mais leve"
   dita antes.
+
+## D109 · Turismo fase 2: perfil na busca, grupos fechados, lista de interesse e textos públicos
+
+- **Contexto:** depois do D108, a família que perguntava "qual o mais tranquilo?" recebia, ao dar
+  data e pessoas, a Trilha da Torre 47 (difícil e mais barata) em primeiro lugar. Agências
+  parceiras e grupos (escola, empresa) e pessoas sozinhas que querem entrar num grupo não tinham
+  caminho próprio. A ajuda, a privacidade e os termos ainda falavam de imóvel, hóspede e corretor,
+  e a página pública `/fluxo` mostrava os BPMN da imobiliária.
+- **Escolha:**
+  - **Perfil (`Slots.tour_pace`: leve | preparado)**, lido pelo código (`pace_in_text`, como os
+    assuntos do D108): "mais leve", "vai criança", "idosa", "sem esforço" → leve; "mais puxado",
+    "desafio", "temos preparo" → preparado. Não filtra: `search_tours` ordena por compatibilidade
+    de nível (compatível, neutro = moderado ou sem nível, oposto) e só depois por preço. A ficha
+    ganha uma linha fixa dizendo por que a lista começa assim.
+  - **Grupo fechado e lista de interesse** (`app/domain/tour_groups.py`, puro): pista no texto
+    abre a triagem (só em agência só de passeios; reclamação, pagamento etc. seguem o fluxo de
+    sempre). Grupo fechado pergunta nome da agência ou do grupo, passeio, data e pessoas; lista
+    de interesse pergunta passeio ("qualquer um"), data ("flexível") e pessoas. O que a primeira
+    mensagem já disse não é perguntado. Toda resposta avança (o não reconhecido vira anotação),
+    então não há laço. Ao fim, passagem com os motivos novos `grupo_fechado` e
+    `lista_interesse`, resumo ao viajante e observação ao consultor. Sem cotação de grupo.
+  - O **nome do grupo** é lido antes da IA e não vai ao modelo. Resposta que não parece nome
+    (pergunta, pedido de atendente) passa ao consultor com o que já foi anotado.
+  - Data só entra como dia quando o texto diz o dia ("10/01", "dia 10"); "em janeiro, qualquer
+    fim de semana" fica como anotação (a IA não escolhe um dia).
+  - **Lista de interesse sem tabela nova:** o pedido vai como passagem, na mesma fila, com
+    desfecho e RLS de sempre. O assistente não promete aviso futuro (mensagem ativa exige
+    consentimento).
+  - **Destaques da Kaya** (Cachoeiras do Elefante e canoagem) só repetem o que já está no título e
+    no percurso transcritos; nenhum atrativo novo.
+  - **Ajuda, privacidade e termos** reescritos para agência de turismo; um teste impede que
+    imóvel, hóspede, corretor ou imobiliária voltem a esses textos.
+  - **`/fluxo` fora do ar por padrão** (`FLUXO_PUBLICO=false`, 404) até os BPMN serem refeitos;
+    nenhuma página linkava para ela.
+  - Correção: "quero reservar a canoagem" com a canoagem já na lista não marcava o passeio
+    escolhido (o nome só virava código quando o passeio não estava na conversa).
+- **Alternativas descartadas:**
+  - Filtrar os passeios difíceis para quem pede "leve": esconderia opções que a agência quer
+    mostrar; ordenar resolve sem perder nada.
+  - Tabela `interest_list` com painel próprio: migração, RLS e tela nova para um uso que a
+    passagem já cobre na validação; fica para quando houver volume.
+  - Deixar a IA extrair o nome da agência: mandaria um nome ao modelo sem necessidade.
