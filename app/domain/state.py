@@ -101,6 +101,14 @@ class ConversationState(BaseModel):
         return data
 
 
+def fresh_after_human(state: ConversationState) -> ConversationState:
+    """Atendimento humano encerrado (devolvido, desfecho marcado ou prazo vencido; PR 4): a
+    próxima mensagem começa sem os filtros, o foco e as opções de antes, que o consultor já
+    tratou. Só o idioma da conversa fica; o aviso de privacidade não se repete (ele depende da
+    primeira resposta da conversa, não do estado)."""
+    return ConversationState(language=state.language)
+
+
 def load_state(raw: dict[str, Any] | None) -> ConversationState:
     """Estado salvo → objeto; ausente ou corrompido vira o estado inicial."""
     if not raw:

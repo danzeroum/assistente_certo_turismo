@@ -82,3 +82,21 @@ def test_search_excludes_codes_and_filters_easy_levels() -> None:
     levels = {o.property.tour_level for o in easy.offers}
     assert levels <= EASY_LEVELS and TourLevel.INTERMEDIARIO_DIFICIL not in levels
     assert {o.property.code for o in easy.offers} == {"KAYA01", "KAYA02", "KAYA03", "KAYA05"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["outros passeios facil", "outros passeios fácil", "outros leves", "passeios tranquilos",
+     "outras opções mais suaves", "trilha facil"],
+)  # fmt: skip
+def test_easy_words_without_so_ask_for_easy_tours(text: str) -> None:
+    """PR 4 (test-drive da Kaya): "fácil", "leves", "tranquilo" sem "só" e sem acento."""
+    found = refinement_in_text(text, [])
+    assert found is not None and found.easy_only
+
+
+@pytest.mark.parametrize(
+    "text", ["a trilha é fácil?", "a trilha é tranquila?", "é tranquilo para criança?"]
+)
+def test_easy_questions_are_not_a_refinement(text: str) -> None:
+    assert refinement_in_text(text, []) is None

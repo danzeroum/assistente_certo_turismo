@@ -498,6 +498,14 @@ class HandoffService:
                 handoff.notes = notes
             if outcome in {HandoffOutcome.WON, HandoffOutcome.LOST}:
                 handoff.status = HandoffStatus.CLOSED
+                # PR 4 (opção B): encerrada, o silêncio acaba; a próxima mensagem do cliente
+                # volta ao assistente com estado limpo (pipeline, `_after_human`).
+                await session.execute(
+                    update(Conversation)
+                    .where(Conversation.id == handoff.conversation_id,
+                           Conversation.muted_until > now)
+                    .values(muted_until=now)
+                )  # fmt: skip
             await append_audit(
                 session, tenant_id=tenant_id, conversation_id=handoff.conversation_id,
                 event_type="handoff_outcome",

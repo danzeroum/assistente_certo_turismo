@@ -33,9 +33,14 @@ _OTHERS: Final = re.compile(
 _EASY: Final = re.compile(
     r"\b(?:so|somente|apenas)\b(?: (?:os|as|o|a|uns|umas|passeios?|trilhas?|opcoes|mais))*"
     r" (?:leves?|faceis|facil|tranquil\w*|suaves?)\b"
-    r"|\b(?:passeios?|trilhas?|opcoes|outr[oa]s) (?:mais )?(?:leves|faceis)\b"
+    r"|\b(?:passeios|trilhas|opcoes|outr[oa]s) (?:mais )?(?:leves|faceis|facil|tranquil[oa]s"
+    r"|suaves)\b"
+    r"|\b(?:passeio|trilha|opcao) (?:leve|facil|tranquil[oa]|suave)\b"
     r"|\b(?:os|as) (?:leves|faceis)\b"
 )  # fmt: skip
+_EASY_WORD: Final = re.compile(r"\b(?:leves?|faceis|facil|tranquil\w*|suaves?)\b")
+"""Com pedido de outros passeios, a palavra sozinha basta (PR 4: "outros passeios facil", sem
+"só" e sem acento, no test-drive da Kaya)."""
 _EXCEPT: Final = re.compile(r"\b(?:alem d(?:e|a|o|as|os)|fora|menos) (.{1,40})")
 
 
@@ -53,7 +58,7 @@ def refinement_in_text(text: str, tours: Sequence[PropertyData]) -> Refinement |
     inclui?" são perguntas, não pedido de outros passeios."""
     folded = fold(text)
     others = bool(_OTHERS.search(folded) or excluded_by_name(text, tours))
-    easy = bool(_EASY.search(folded))
+    easy = bool(_EASY.search(folded) or (others and _EASY_WORD.search(folded)))
     return Refinement(others, easy) if others or easy else None
 
 

@@ -1271,6 +1271,12 @@ def tour_refine_intro(others: bool, easy_only: bool) -> str:
 
 CONSULTANT_OFFER: Final = "Quer que eu chame um consultor?"
 """D116: resposta que termina com esta pergunta deixa o "sim" seguinte abrir a passagem."""
+TEST_DRIVE_HANDOFF_NOTE: Final = (
+    "(Teste: num atendimento real, a conversa iria agora para um consultor da agência, com o "
+    "resumo do pedido. Aqui a passagem é só simulada: ninguém foi avisado e ninguém assumiu. "
+    "Pode continuar explorando os passeios.)"
+)
+"""Test-drive `/demo/<token>` (PR 4): a passagem não finge que um consultor assumiu."""
 # As mesmas situações das respostas da imobiliária, no vocabulário de turismo: o motor escolhe a
 # variante quando a agência só tem modalidades de passeio. Nenhuma traz valor, data ou código.
 

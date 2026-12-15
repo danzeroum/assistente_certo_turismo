@@ -292,6 +292,9 @@ class TurnContext:
     agenda: VisitAgenda | None = None
     """Agenda de visitas (D085) ligada na imobiliária; `None` = pedido de visita vira passagem
     como antes (também no simulador, que não cria pré-agendamento de verdade)."""
+    test_drive: bool = False
+    """Visitante do test-drive `/demo/<token>` (D112): a passagem é simulada; a resposta diz
+    isso e a conversa segue explorando o catálogo (PR 4)."""
 
 
 INTENT_CATEGORIES: Final = {
@@ -414,8 +417,9 @@ def _tour_topic_reply(
     catalog = ctx.catalog.properties if ctx.catalog else []
     tours = [p for p in catalog if p.offers(Modality.PASSEIO)]
     focused = _topic_focus(state, extraction, text, tours)
-    trip_known = state.slots.check_in is not None and state.slots.guests is not None
-    reply = answer(topic, tours, focused, trip_known=trip_known)
+    people_now = extraction.slots_update.guests
+    trip_known = state.slots.check_in is not None and (state.slots.guests or people_now)
+    reply = answer(topic, tours, focused, trip_known=bool(trip_known))
     single = focused[0].code if len(focused) == 1 else None
     updated = state.model_copy(update={"clarification_attempts": 0})
     people = extraction.slots_update.guests
@@ -664,6 +668,8 @@ class ConversationEngine:
         calls: list[dict[str, Any]] = []
         result = self._callback_note(ctx, await self._body(ctx, calls))
         result.state = _with_offer_flag(ctx, result)
+        if ctx.test_drive and result.handoff is not None:
+            result.text = f"{result.text}\n\n{render.TEST_DRIVE_HANDOFF_NOTE}"
         if result.state.offered_slots and not result.agenda_step:
             # Mensagem que não era sobre os horários: "a segunda" volta a ser a 2ª casa.
             result.state = result.state.model_copy(
