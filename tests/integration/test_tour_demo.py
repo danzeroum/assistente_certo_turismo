@@ -93,11 +93,20 @@ async def test_try_page_chat_card_and_consultant_handoff(
     assert "Opções para 20/12/2026:" in answer and "(PTY0" in answer
     assert render.TOUR_CONDITIONS in answer and "por pessoa" in answer
     assert "corretor" not in answer.lower() and "imóvel" not in answer.lower()
+    # PR 4: a lista da busca vira botões (o texto numerado continua na mensagem).
+    assert got["opcoes"] and got["opcoes"][0]["enviar"] == "1"
+    assert got["opcoes"][0]["rotulo"].startswith("1. ")
 
     _send_site(panel, key, token, "Quero reservar o primeiro")
     await worker.drain()
-    booked = _poll_site(panel, key, token, got["cursor"])["mensagens"][-1]["texto"]
+    after = _poll_site(panel, key, token, got["cursor"])
+    booked = after["mensagens"][-1]["texto"]
     assert "consultor" in booked and "corretor" not in booked
+    assert after["opcoes"] == [{"rotulo": "Menu", "enviar": "menu"}]  # a passagem apaga as opções
+    _send_site(panel, key, token, "menu")  # o mesmo que tocar no botão "Menu"
+    await worker.drain()
+    menu = _poll_site(panel, key, token, after["cursor"])
+    assert [o["enviar"] for o in menu["opcoes"]] == ["1", "2", "3", "4"]
     async with tenant_session(app_sessions, demo.demo.tenant_id) as session:
         handoff = await session.scalar(select(Handoff).order_by(Handoff.created_at.desc()))
     assert handoff is not None and handoff.summary["casa_escolhida"].startswith("PTY")

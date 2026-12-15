@@ -280,9 +280,12 @@ async def test_presentation_mode_shows_tour_notes_and_handoff(
     worker = Worker(app_sessions, redis, keyring)
     await drive.say(visit, "Oi, quero um passeio em Paraty dia 20/12 para 2 pessoas")
     await worker.drain()
+    listed = await drive.view(visit)
+    assert listed.options and listed.options[0].send == "1"  # PR 4: a lista vira botões
     await drive.say(visit, "Quero reservar o primeiro")
     await worker.drain()
     view = await drive.view(visit)
+    assert [c.send for c in view.options] == ["menu"]  # passagem simulada: só o chip do menu
     facts = {f.label: f.value for f in view.facts}
     assert view.mode is td.Mode.APRESENTACAO
     assert facts["Data"] == "20/12/2026" and facts["Pessoas"] == "2"

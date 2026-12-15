@@ -49,6 +49,10 @@
     "textarea{flex:1;resize:none;height:44px;max-height:120px;padding:10px;border:1px solid #9fb2b8;border-radius:10px;font:inherit}",
     ".enviar{border:0;border-radius:10px;padding:0 16px;min-height:44px;background:#0b6e72;color:#fff;font:inherit;font-weight:600;cursor:pointer}",
     ".enviar:disabled{opacity:.5;cursor:default}",
+    ".opcoes{display:flex;flex-wrap:wrap;gap:6px;padding:6px 10px;background:#f4f7f8}",
+    ".opcoes[hidden]{display:none}",
+    ".opcao{border:1px solid #9fb2b8;border-radius:16px;background:#fff;color:#0b5f63;padding:6px 12px;min-height:32px;font:inherit;font-size:14px;cursor:pointer}",
+    ".opcao:disabled{opacity:.5;cursor:default}",
     "@media (prefers-reduced-motion:no-preference){.janela{transition:opacity .15s}}"
   ].join("");
 
@@ -87,12 +91,14 @@
   var lista = el("div", { "class": "lista", role: "log", "aria-live": "polite" });
   var digitando = el("div", { "class": "digitando", hidden: "" }, "Digitando…");
   var erro = el("div", { "class": "erro", role: "alert", hidden: "" });
+  // Botões do menu de turismo (PR 4): atalho para digitar o número; o texto numerado continua.
+  var opcoes = el("div", { "class": "opcoes", role: "group", "aria-label": "Opções", hidden: "" });
   var form = el("form", {});
   var campo = el("textarea", { "aria-label": "Sua mensagem", placeholder: "Escreva sua mensagem", maxlength: String(MAX_TEXTO) });
   var enviar = el("button", { "class": "enviar", type: "submit" }, "Enviar");
   form.appendChild(campo); form.appendChild(enviar);
   janela.appendChild(topo); janela.appendChild(lista); janela.appendChild(digitando);
-  janela.appendChild(erro); janela.appendChild(form);
+  janela.appendChild(erro); janela.appendChild(opcoes); janela.appendChild(form);
   raiz.appendChild(janela); raiz.appendChild(botao);
 
   function mostrarErro(texto) { erro.textContent = texto || ""; erro.hidden = !texto; }
@@ -173,6 +179,7 @@
       if (r.status !== 200) { mostrarErro(r.dados.erro || "Sem conexão com o chat."); return; }
       mostrarErro("");
       (r.dados.mensagens || []).forEach(acrescentar);
+      mostrarOpcoes(r.dados.opcoes || []);
       if (r.dados.cursor) estado.cursor = r.dados.cursor;
       digitando.hidden = !(r.dados.aguardando && Date.now() < estado.rapidoAte);
     }).catch(function () { mostrarErro("Sem conexão com o chat. Tentando de novo…"); })
@@ -192,25 +199,43 @@
     }).catch(function (e) { mostrarErro(e.message); });
   }
 
+  function mostrarOpcoes(itens) {
+    var chave = JSON.stringify(itens);
+    if (chave === estado.opcoes) return;
+    estado.opcoes = chave;
+    while (opcoes.firstChild) opcoes.removeChild(opcoes.firstChild);
+    itens.forEach(function (o) {
+      var b = el("button", { "class": "opcao", type: "button" }, String(o.rotulo || "").slice(0, 80));
+      b.addEventListener("click", function () { mandar(String(o.enviar || "")); });
+      opcoes.appendChild(b);
+    });
+    opcoes.hidden = itens.length === 0;
+  }
+
   function idCliente() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
   }
 
-  form.addEventListener("submit", function (ev) {
-    ev.preventDefault();
-    var texto = campo.value.trim().slice(0, MAX_TEXTO);
-    if (!texto || !estado.sessao) return;
+  function mandar(texto, doCampo) {
+    texto = texto.trim().slice(0, MAX_TEXTO);
+    if (!texto || !estado.sessao || enviar.disabled) return;
     enviar.disabled = true;
     pedir("POST", "/mensagens", { texto: texto, id: idCliente() }).then(function (r) {
       if (r.status === 401) { return abrirSessao().then(function () { mostrarErro("A conversa expirou. Envie de novo, por favor."); }); }
       if (r.status !== 202) { mostrarErro(r.dados.erro || "Não consegui enviar. Tente de novo."); return; }
-      campo.value = ""; mostrarErro("");
+      if (doCampo) campo.value = "";
+      mostrarErro("");
       estado.rapidoAte = Date.now() + JANELA_RAPIDA;
       digitando.hidden = false;
       return buscar();
     }).catch(function () { mostrarErro("Não consegui enviar. Verifique a conexão."); })
       .then(function () { enviar.disabled = false; campo.focus(); });
+  }
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    mandar(campo.value, true);
   });
 
   campo.addEventListener("keydown", function (ev) {

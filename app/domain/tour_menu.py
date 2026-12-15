@@ -25,7 +25,7 @@ from zoneinfo import ZoneInfo
 
 from app.domain.catalog import EASY_LEVELS, TOUR_LEVEL_LABELS, TOUR_LEVEL_ORDER, PropertyData
 from app.domain.cues import fold
-from app.domain.state import OfferedOption, OptionKind
+from app.domain.state import ConversationState, ExpectedInput, OfferedOption, OptionKind
 from app.domain.tour_topics import ASK_DATE, ASK_DATE_TOTAL, NO_LEVEL, catalog_line
 
 
@@ -303,3 +303,11 @@ MENU_HINT: Final = "Se preferir, digite *menu* para ver as opções."
 
 def chips(options: Sequence[OfferedOption]) -> tuple[Chip, ...]:
     return tuple(Chip(f"{o.number}. {o.label}", str(o.number)) for o in options)
+
+
+def state_chips(state: ConversationState) -> tuple[Chip, ...]:
+    """Botões da conversa agora (`/demo/` e webchat leem do estado salvo, sem coluna nova):
+    as opções abertas da última resposta; sem opções, só o chip discreto do menu."""
+    if state.expected_input is ExpectedInput.MENU_CHOICE and state.last_offered_options:
+        return chips(state.last_offered_options)
+    return (MENU_CHIP,)

@@ -34,9 +34,11 @@ from app.adapters.whatsapp_webhook import InboundMessage
 from app.api.media_http import image_response
 from app.core.logging import bind_context, get_logger
 from app.core.rls import tenant_session
-from app.domain import webchat
+from app.domain import tour_menu, webchat
 from app.domain.lifecycle import OUT_OF_SERVICE
 from app.domain.media import PURGED_NOTICE
+from app.domain.modality import TOUR_MODALITIES, normalize
+from app.domain.state import load_state
 from app.models import (
     Contact,
     Conversation,
@@ -299,8 +301,11 @@ async def list_messages(request: Request, key: str, depois: str | None = None) -
     if depois and after is None:
         return _error(status.HTTP_400_BAD_REQUEST, "cursor inválido", resolved.origin)
     async with tenant_session(request.app.state.sessions, resolved.tenant_id) as session:
-        rows, waiting = await _conversation(session, resolved.channel.id, visitor, after)
+        rows, waiting, conversation = await _conversation(
+            session, resolved.channel.id, visitor, after
+        )
         images = await _images(session, [m.id for m in rows])
+        options = await _options(session, resolved.tenant_id, conversation)
     items = [
         {
             "id": str(m.id),
@@ -313,24 +318,42 @@ async def list_messages(request: Request, key: str, depois: str | None = None) -
     ]
     cursor = items[-1]["em"] if items else (after.isoformat() if after else None)
     return _json(
-        {"mensagens": items, "cursor": cursor, "aguardando": waiting}, origin=resolved.origin
+        {"mensagens": items, "cursor": cursor, "aguardando": waiting, "opcoes": options},
+        origin=resolved.origin,
     )
+
+
+async def _options(
+    session: AsyncSession, tenant_id: uuid.UUID, conversation: Conversation | None
+) -> list[dict[str, str]]:
+    """Botões da navegação de turismo (PR 4), lidos do estado da conversa: só agência de
+    passeios, só com o assistente atendendo (consultor no comando: nenhum botão)."""
+    if conversation is None:
+        return []
+    muted = conversation.muted_until is not None and conversation.muted_until > datetime.now(UTC)
+    tenant = await session.get(Tenant, tenant_id)
+    modalities = set(normalize(tenant.modalities or ())) if tenant else set()
+    if muted or not modalities or not modalities <= TOUR_MODALITIES:
+        return []
+    chips = tour_menu.state_chips(load_state(conversation.state_json))
+    return [{"rotulo": c.label, "enviar": c.send} for c in chips]
 
 
 async def _conversation(
     session: AsyncSession, channel_id: uuid.UUID, visitor: str, after: datetime | None
-) -> tuple[list[Message], bool]:
+) -> tuple[list[Message], bool, Conversation | None]:
     """Mensagens da conversa mais recente do visitante (as duas direções, em ordem) e se há
     mensagem dele ainda sem resposta (o widget mostra "digitando…")."""
-    conversation_id = await session.scalar(
-        select(Conversation.id)
+    conversation = await session.scalar(
+        select(Conversation)
         .join(Contact, Contact.id == Conversation.contact_id)
         .where(Contact.channel_id == channel_id, Contact.external_user_id == visitor)
         .order_by(Conversation.created_at.desc())
         .limit(1)
     )
-    if conversation_id is None:
-        return [], False
+    if conversation is None:
+        return [], False, None
+    conversation_id = conversation.id
     query = (
         select(Message)
         .where(
@@ -353,7 +376,7 @@ async def _conversation(
         )
         .limit(1)
     )
-    return rows, waiting is not None
+    return rows, waiting is not None, conversation
 
 
 # --- Imagens da equipe (D101) --------------------------------------------------------------------

@@ -42,3 +42,14 @@
 {% macro error_box(error, oob) %}
 <div id="demo-erro"{% if oob %} hx-swap-oob="true"{% endif %}>{% if error %}<p class="erro" role="alert">{{ error }}</p>{% endif %}</div>
 {% endmacro %}
+
+{% macro options(view, oob) %}
+<div id="demo-opcoes" class="sugestoes opcoes" role="group" aria-label="Opções"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% for c in view.options %}
+  <form method="post" action="/demo/enviar" hx-post="/demo/enviar" hx-swap="none">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button name="text" value="{{ c.send }}" class="chip">{{ c.label }}</button>
+  </form>
+  {% endfor %}
+</div>
+{% endmacro %}
