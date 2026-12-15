@@ -38,7 +38,16 @@ from app.core.crypto import Keyring
 from app.core.logging import get_logger
 from app.core.rls import tenant_session
 from app.domain.agenda import CONFIRMED
-from app.models import AppDevice, Booking, Handoff, Resource, TenantMember
+from app.domain.test_drive import is_test_drive_phone
+from app.models import (
+    AppDevice,
+    Booking,
+    Contact,
+    Conversation,
+    Handoff,
+    Resource,
+    TenantMember,
+)
 from app.models.enums import DutyStatus, MemberRole
 
 log = get_logger(__name__)
@@ -83,6 +92,21 @@ def push_message(event: AppEvent) -> PushMessage | None:
         return None
 
 
+async def _from_test_drive(session: AsyncSession, event: AppEvent) -> bool:
+    """Conversa de test-drive (D112): sem push no celular da equipe, para alerta de teste não
+    se misturar com viajante real; segue visível no painel (tempo real) e no modo
+    Apresentação."""
+    conversation_id = event.data.get("conversation_id")
+    if not conversation_id:
+        return False
+    phone = await session.scalar(
+        select(Contact.phone_e164)
+        .join(Conversation, Conversation.contact_id == Contact.id)
+        .where(Conversation.id == uuid.UUID(str(conversation_id)))
+    )
+    return is_test_drive_phone(phone)
+
+
 @dataclass(frozen=True)
 class Audience:
     """Quem recebe: `owners` mesmo em pausa; `gestores` e `everyone` só no plantão."""
@@ -104,6 +128,9 @@ class PushDispatcher:
         if message is None:
             return
         async with tenant_session(self.sessions, event.tenant_id) as session:
+            if await _from_test_drive(session, event):
+                log.info("push_ignorado_test_drive", tipo=event.type)
+                return
             audience = await self._audience(session, event)
             devices = await self._devices(session, audience) if audience else []
         stale: list[uuid.UUID] = []

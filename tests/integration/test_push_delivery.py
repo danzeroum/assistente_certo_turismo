@@ -283,3 +283,19 @@ async def test_logout_removes_the_device_by_body_and_audits(
     assert len(removed) == 2
     assert all(set(p) == {"user_id", "platform"} for p in removed)
     assert await _devices(app_sessions, team.tenant_id) == {team.gestor.user_id}
+
+
+async def test_test_drive_conversation_never_pushes(
+    client: AppClient, team: Team, app_sessions: Sessions, fcm: Fcm, sender: FcmPushSender
+) -> None:
+    """D112: passagem e mensagem de um visitante do test-drive não tocam o celular da equipe
+    (alerta de teste não se mistura com viajante real); conversa real da mesma agência sim."""
+    _register(client, team)
+    trial = await create_chat(app_sessions, team.tenant_id, phone="+550099999091234")
+    dispatcher = _dispatcher(app_sessions, sender)
+    await dispatcher.dispatch(_handoff_created(team, trial.conversation_id, trial.handoff_id))
+    await dispatcher.dispatch(_lead_message(team, trial.conversation_id))
+    assert fcm.delivered == []
+    real = await create_chat(app_sessions, team.tenant_id)
+    await dispatcher.dispatch(_handoff_created(team, real.conversation_id, real.handoff_id))
+    assert fcm.delivered

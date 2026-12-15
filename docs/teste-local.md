@@ -51,9 +51,8 @@ Opções:
    (`alembic upgrade head`, 9 migrações), depois todo o resto. Espera o `/health` responder pelo Caddy
    em HTTPS.
 5. **Cria o operador** (você) e imprime o **convite**: o link onde você cria a senha. Cria as
-   **imobiliárias de demonstração**: Demo Riviera (10 casas, para o painel), Maré Alta (8 casas) e
-   Pousada Recanto da Enseada (6 quartos), as duas últimas para o kit de vendas.
-6. **Cria um link do kit de demonstração** para vendas.
+   **agências de demonstração**: Agência Demo Litoral & Trilhas e Kaya Ecoturismo (piloto).
+6. **Cria um link de test-drive** da Agência Demo Litoral & Trilhas.
 7. **Testes**, se você pediu `--testes`.
 8. **Grava `ACESSO-LOCAL.md`** (fora do git) com o painel, o convite, o link da demo e os próximos
    passos. A saída detalhada de cada comando fica em `teste-local.log`.
@@ -95,21 +94,22 @@ make reset-totp EMAIL=operador@rentaldesk.local
 - **Saúde:** uma linha por imobiliária, com situação (ok/alerta/erro e o motivo), última mensagem,
   datas em dia, passagens abertas, qualidade do número e passo da implantação. Os erros aparecem
   primeiro.
-- **Demonstração** (`/operador/demo`): crie um link com um rótulo, copie (ele aparece uma vez só) e
-  revogue. Depois de revogado, o link e as visitas abertas param na hora.
-- **Minhas imobiliárias** → **Entrar como suporte** na *Imobiliária Demo Riviera*: você entra no painel
-  da imobiliária com o papel de operador, e isso fica registrado no `audit_log`.
+- **Links de test-drive** (`/operador/demo`): escolha a agência, a validade, o limite de mensagens e o
+  modo; copie o link (ele aparece uma vez só) e revogue. Depois de revogado, o link para na hora e as
+  conversas dele são apagadas (4.4).
+- **Saúde** (início do operador) → **Entrar como suporte** na *Agência Demo Litoral & Trilhas*: você entra no
+  painel da agência com o papel de operador, e isso fica registrado no `audit_log`.
 
 Código: `app/web/routes_operator.py`, `app/workers/health.py`, `app/domain/health.py`.
 
-### 4.2 Painel da imobiliária (como suporte na Demo Riviera)
+### 4.2 Painel da agência (como suporte na Agência Demo Litoral & Trilhas)
 
 Os itens do menu, na ordem:
 
 | Menu | O que testar | Requisitos / código |
 |---|---|---|
 | **Início** | Resumo: assistente ligado ou pausado, datas em dia, passagens aguardando, versão da planilha. | `routes_panel.py` |
-| **Passagens** | Conversas que o assistente passou a um corretor: motivo, resumo do pedido, assumir pelo painel, registrar o desfecho (fechou/perdeu e por quê). Faça antes o kit (4.4) na Maré Alta e veja a passagem aparecer aqui, como suporte da Maré Alta. | RF12–RF17 · `app/workers/handoffs.py` |
+| **Passagens** | Conversas que o assistente passou a um corretor: motivo, resumo do pedido, assumir pelo painel, registrar o desfecho (fechou/perdeu e por quê). Faça antes o test-drive (4.4) e veja a passagem aparecer aqui, como suporte da agência do link. | RF12–RF17 · `app/workers/handoffs.py` |
 | **Datas** | Bloqueios de casas: criar, ver origem (planilha, painel, calendário, WhatsApp do corretor), confirmar as datas do dia. A noite da saída fica livre. | RF10, RF20 · `routes_panel.py` |
 | **Meus avisos** | Aceite dos avisos por WhatsApp (passagem, lembrete das 9h, resumo semanal) e o botão para desligar o resumo semanal por e-mail. Sem aceite, nada sai. | SPEC 9, RF18, RF32 |
 | **Resultados** | Hoje, 7 e 30 dias: contatos, passagens, fechamentos, valor das opções enviadas e gráfico de contatos por dia. Só números agregados. | RF30 · `routes_results.py` |
@@ -122,17 +122,16 @@ Os itens do menu, na ordem:
 
 ### 4.3 Simulador: o "cérebro" do produto
 
-No **Simulador**, escreva como um hóspede. Sugestões para a Demo Riviera:
+No **Simulador**, escreva como um viajante. Sugestões para a Agência Demo Litoral & Trilhas:
 
-1. `Casa para 10 pessoas de 28/12 a 02/01 com piscina`: cartões com o **pacote Réveillon**, valores
-   em reais, datas e, sempre, o aviso "Valores estimados e disponibilidade sujeitos à confirmação do
-   corretor".
-2. `a segunda tem churrasqueira?`: resposta direta da planilha. Se o dado não existe, "vou confirmar
-   com o corretor"; o assistente nunca inventa.
-3. `para 6 pessoas de 10/01 a 12/01`: mínimo de noites e período que cruza tarifas.
-4. `quero a primeira` ou `quero falar com um corretor`: passagem.
-5. `consegue um desconto?`: negociação vai para o corretor, a IA não negocia.
-6. `PARAR` (no kit, 4.4): a confirmação combinada e silêncio total. `VOLTAR` reativa.
+1. `Quais passeios vocês têm para sábado, 2 pessoas?`: fichas dos passeios com valor por pessoa,
+   data e, sempre, o aviso de confirmação com a equipe da agência.
+2. `o segundo é tranquilo para criança?`: resposta direta do catálogo. Se o dado não existe, "vou
+   confirmar com a equipe"; o assistente nunca inventa.
+3. `quais são os mais fáceis?`: agrupa e prioriza pelo nível de dificuldade do catálogo.
+4. `quero reservar o primeiro` ou `quero falar com um consultor`: passagem.
+5. `consegue um desconto?`: negociação vai para o consultor, a IA não negocia.
+6. `PARAR` (no test-drive, 4.4): a confirmação combinada e silêncio total. `VOLTAR` reativa.
 
 **Regras que estão sendo testadas** (CLAUDE.md, regras inegociáveis):
 
@@ -147,28 +146,32 @@ No **Simulador**, escreva como um hóspede. Sugestões para a Demo Riviera:
 - **Toda resposta grava `audit_log`** encadeado por hash, que não pode ser alterado nem apagado
   (trigger no Postgres).
 
-### 4.4 Kit de demonstração para vendas · `/demo`
+### 4.4 Test-drive de uma agência · `/demo`
 
-Abra o link de demonstração do `ACESSO-LOCAL.md`, de preferência no celular. Na mesma rede Wi-Fi,
+Abra o link de test-drive do `ACESSO-LOCAL.md`, de preferência no celular. Na mesma rede Wi-Fi,
 troque `localhost` pelo IP do computador; o celular também vai avisar do certificado.
 
-1. Escolha a **Imobiliária Maré Alta**.
-2. Toque em "Casa para 8 pessoas de 28/12 a 02/01 com piscina": aparece "digitando…" (o debounce
-   espera o hóspede terminar de escrever), depois os cartões.
-3. "Quero a primeira": a tela ao lado (no celular, mais abaixo) mostra o **WhatsApp do corretor**
-   recebendo o aviso "Nova passagem… Responda 1".
-4. Toque em **Responder 1**: o corretor assume, e o assistente fica em silêncio nessa conversa por 24 h.
-5. "Recomeçar" gera um hóspede novo. Repita com a **Pousada Recanto da Enseada** (6 quartos).
-6. Como operador, entre como suporte na Maré Alta → **Passagens**: a passagem está lá, assumida
-   "pelo WhatsApp".
-7. Em `/operador/demo`, revogue o link: a tela da demo passa a dizer "link expirado ou revogado".
+1. A conversa abre com a agência do link (padrão: Agência Demo Litoral & Trilhas), a faixa
+   "Ambiente de teste" no topo e sugestões de perguntas de viajante.
+2. Toque numa sugestão ou escreva: aparece "digitando…" (o debounce espera o viajante terminar de
+   escrever), depois as fichas dos passeios, montadas pelo catálogo da agência.
+3. "Quero reservar o primeiro": o assistente passa a conversa a um consultor. Nada sai pelo
+   WhatsApp; a passagem aparece só no painel da agência.
+4. "Recomeçar" gera um viajante novo (outro telefone fictício). Outro aparelho com o mesmo link
+   também é outro viajante; só a cota de mensagens do link é somada.
+5. Em `/operador/demo`, crie um link para outra agência de passeios (por exemplo a Kaya), com
+   validade de 4 h, 3 ou 7 dias, limite de mensagens (padrão 200) e o modo: **Cliente** (só a
+   conversa) ou **Apresentação** (conversa + painel "O que o assistente anotou").
+6. Revogue o link: a tela passa a dizer que o link venceu ou foi encerrado, e as conversas, contatos e
+   passagens daquele link são apagados na hora (os de outros links seguem). Link vencido é apagado
+   pelo scheduler em até 5 minutos.
 
-Por baixo, a mensagem do visitante segue exatamente o caminho de uma mensagem do webhook do WhatsApp
-(fila → worker → motor → envio). Só o envio é desviado: os números `demo-…` gravam no Redis em vez de
-chamar a Meta. Todo dia às 3h as conversas das imobiliárias de demonstração são apagadas.
+Por baixo, a mensagem do visitante segue o caminho de uma mensagem do WhatsApp (fila → worker →
+motor → resposta), num telefone fictício da faixa reservada de testes: a resposta é gravada como
+simulada, sem chamar a Meta.
 
-Detalhes: `docs/DECISIONS.md` D045 e D046; código em `app/web/routes_demo.py`,
-`app/workers/sales_demo_chat.py`, `app/adapters/demo_gateway.py`.
+Detalhes: `docs/DECISIONS.md` D112; código em `app/web/routes_demo.py`,
+`app/workers/test_drive.py`, `app/domain/test_drive.py`.
 
 ### 4.5 Páginas públicas
 

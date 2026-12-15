@@ -158,3 +158,32 @@ async def test_media_and_address_migration_goes_down_and_up_with_data(
     with psycopg.connect(TEST_DATABASE_URL) as app, app.transaction():
         app.execute("SELECT set_config('app.current_tenant_id', %s, true)", (str(uuid.uuid4()),))
         assert app.execute("SELECT count(*) FROM conversation_media").fetchone() == (0,)
+
+
+def test_demo_link_migration_handles_legacy_links(alembic_config: Config) -> None:
+    """D112: a 0027 sobe com links antigos do kit (sem agência): ganham os padrões, vencem e
+    ficam marcados como expurgados antes do NOT NULL; as duas tabelas saem com RLS forçado e
+    a ida e volta funciona."""
+    command.downgrade(alembic_config, "0026")
+    link_id = uuid.uuid4()
+    with psycopg.connect(TEST_DATABASE_OPS_URL, autocommit=True) as ops:
+        ops.execute(
+            "INSERT INTO demo_link (id, token_hash, label, visits) "
+            "VALUES (%s, %s, 'kit antigo', 3)",
+            (link_id, uuid.uuid4().hex + uuid.uuid4().hex),
+        )
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(TEST_DATABASE_OPS_URL) as ops:
+        legacy = ops.execute(
+            "SELECT tenant_id, max_messages, messages_used, mode, visits, "
+            "expires_at <= now(), purged_at IS NOT NULL FROM demo_link WHERE id = %s",
+            (link_id,),
+        ).fetchone()
+        forced = ops.execute(
+            "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class "
+            "WHERE relname IN ('demo_link', 'demo_visitor') ORDER BY relname"
+        ).fetchall()
+        ops.execute("DELETE FROM demo_link WHERE id = %s", (link_id,))
+        ops.commit()
+    assert legacy == (None, 200, 0, "cliente", 3, True, True)
+    assert forced == [("demo_link", True, True), ("demo_visitor", True, True)]

@@ -45,11 +45,14 @@ from app.workers.reminders import ReminderService, reminder_due
 from app.workers.reports import ReportService, report_due
 from app.workers.retention import RETENTION_CHECK_SECONDS, run_retention
 from app.workers.sheets import SheetSyncService
+from app.workers.test_drive import TestDriveService
 
 ESCALATION_EVERY_SECONDS = 60
 REMINDER_CHECK_SECONDS = 300
 REMINDER_KEY_SECONDS = 2 * 24 * 3600
 DEMO_PURGE_CHECK_SECONDS = 900
+TEST_DRIVE_PURGE_SECONDS = 300
+"""D112: link de test-drive vencido tem as conversas apagadas em até 5 minutos."""
 HOLD_EXPIRY_EVERY_SECONDS = 300
 
 
@@ -168,6 +171,10 @@ async def run_scheduler(stop: asyncio.Event, settings: Settings | None = None) -
             redis, ops_engine, sessions, now=datetime.now(UTC), storage=media_storage
         )
 
+    test_drive = TestDriveService(
+        sessions=sessions, redis=redis, queue=queue, storage=media_storage
+    )
+
     async def expire_holds() -> int:
         """D085: pré-agendamento vencido sem confirmação do corretor vira `expired`."""
         now = datetime.now(UTC)
@@ -198,6 +205,7 @@ async def run_scheduler(stop: asyncio.Event, settings: Settings | None = None) -
         Job("calendarios", SYNC_EVERY_SECONDS, sync_calendars),
         Job("planilha_google", SYNC_EVERY_SECONDS, sync_sheets),
         Job("limpeza_demo", DEMO_PURGE_CHECK_SECONDS, purge_demos),
+        Job("expurgo_test_drive", TEST_DRIVE_PURGE_SECONDS, test_drive.purge_finished),
         Job("retencao", RETENTION_CHECK_SECONDS, retain),
         Job("expurgo_midias", PURGE_EVERY_SECONDS, purge_media),
         Job("pre_agendamentos", HOLD_EXPIRY_EVERY_SECONDS, expire_holds),

@@ -92,7 +92,7 @@
 
 | Arquivo | O que é (docstring) |
 |---|---|
-| `app/demo.py` | Modo demonstração (RF25): "Imobiliária Demo Riviera" com 10 casas fictícias. |
+| `app/demo.py` | Agências e imobiliárias de demonstração (`is_demo`). |
 
 ### `app/domain/`
 
@@ -143,6 +143,7 @@
 | `app/domain/simulation.py` | Simulador comercial do operador (`/operador/simulador`): regras puras, sem I/O. |
 | `app/domain/state.py` | Estado da conversa (`conversation.state_json`, SPEC seção 6) e mescla da extração. |
 | `app/domain/tenant_admin.py` | Gestão de imobiliárias pelo operador (D084): regras puras, sem I/O. |
+| `app/domain/test_drive.py` | Test-drive da agência de turismo pelo link do operador (D112). Puro, sem I/O. |
 | `app/domain/tour_groups.py` | Grupos fechados e lista de interesse (D109). Puro, sem I/O. |
 | `app/domain/tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108). Puro, sem I/O. |
 | `app/domain/tours.py` | Busca de passeios, pacotes e roteiros (D106). Puro, sem I/O. |
@@ -162,7 +163,6 @@
 | `app/importer/listing_sample.py` | Catálogo fictício de venda e locação anual: "Imobiliária Demo Litoral" (D052). |
 | `app/importer/model.py` | Resultado da leitura da planilha: dados normalizados e apontamentos por aba/linha. |
 | `app/importer/pilot_kaya.py` | Catálogo piloto: Kaya Ecoturismo, Bertioga/SP (D107). |
-| `app/importer/sales_demo.py` | Catálogos fictícios do kit de demonstração para vendas (RF25). |
 | `app/importer/sample.py` | Dados fictícios da "Imobiliária Demo Riviera" (RF25): 10 casas para demonstração e testes. |
 | `app/importer/schema.py` | Planilha modelo (SPEC, seção 8): abas, colunas e tipos. |
 | `app/importer/service.py` | Importação e aprovação da planilha (RF14, RF15). |
@@ -187,7 +187,7 @@
 | `app/models/catalog.py` | Dados aprovados pela imobiliária: snapshots, imóveis, tarifas e bloqueios. |
 | `app/models/compliance.py` | Auditoria, aviso de privacidade, consentimentos e relatórios semanais. |
 | `app/models/conversation.py` | Hóspedes, conversas, mensagens, extrações, buscas e passagens ao corretor. |
-| `app/models/demo.py` | Links de acesso ao kit de demonstração para vendas (sem login de painel). |
+| `app/models/demo.py` | Links de test-drive (D112): o operador manda um link para uma agência de turismo conversar |
 | `app/models/enums.py` | Valores fechados guardados como texto com CHECK (ver DECISIONS, D012). |
 | `app/models/tenant.py` | Imobiliária (tenant), identidade de usuários e roteamento de canais. |
 
@@ -199,7 +199,7 @@
 | `app/piloto.py` | Conferência antes do piloto (D090): configuração, banco, marca e prontidão da imobiliária. |
 | `app/piloto_app.py` | Conferência da camada do app móvel (D098, D099) no `make check-piloto`. |
 | `app/piloto_base.py` | Tipos das conferências do piloto (`app.piloto` e `app.piloto_app`). |
-| `app/sales_demo.py` | Kit de demonstração para vendas: "Imobiliária Maré Alta" e "Pousada Recanto da Enseada". |
+| `app/sales_demo.py` | Limpeza diária das agências de demonstração (`is_demo`). |
 
 ### `app/scheduler/`
 
@@ -228,7 +228,7 @@
 | `app/web/routes_channels.py` | Painel: canais de atendimento da imobiliária (D061) — WhatsApp, Telegram e chat do site (D082). |
 | `app/web/routes_conversa.py` | Chat embutido do painel (D100): ler e responder o cliente pelo navegador, em tempo real. |
 | `app/web/routes_data.py` | Planilha (RF14, RF15) e datas das casas (RF13, RF16) no painel. |
-| `app/web/routes_demo.py` | Kit de demonstração para vendas: conversa com aparência de WhatsApp + celular do corretor. |
+| `app/web/routes_demo.py` | Test-drive da agência de turismo (D112): conversa estilo WhatsApp sem login de painel. |
 | `app/web/routes_onboarding.py` | Assistente de implantação (RF28) e simulador de conversa no painel. |
 | `app/web/routes_operator.py` | Painel do operador (RF23): saúde de cada imobiliária. |
 | `app/web/routes_panel.py` | Painel do gestor: escolher imobiliária, início, pausa (RF19) e passagens (RF11, RF17). |
@@ -273,13 +273,13 @@
 | `app/workers/responder.py` | Envio de uma resposta ao hóspede: gateway → mensagem de saída → audit_log (regra 8). |
 | `app/workers/retention.py` | Retenção diária: nome e telefone saem das conversas paradas (SPEC, seção 9). |
 | `app/workers/runner.py` | Laço do worker: move o debounce vencido para a fila, consome e confirma trabalhos. |
-| `app/workers/sales_demo_chat.py` | Conversa do kit de demonstração para vendas: link com token, visita e as duas telas. |
 | `app/workers/sheets.py` | Planilha Google sincronizada (RF27). |
 | `app/workers/simulator.py` | Simulador do painel (RF28, passo 4): o gestor conversa com o assistente como se fosse um |
 | `app/workers/subject_rights.py` | Direitos do titular por telefone (RF21): consultar, exportar e apagar. |
 | `app/workers/takeover.py` | Conversas em atendimento humano (D087): quem está com o assistente em silêncio e devolver ao |
 | `app/workers/team.py` | Equipe da imobiliária: convidar e remover pessoas (painel e app móvel, D098). |
 | `app/workers/tenant_admin.py` | Gestão de imobiliárias pelo operador no painel (D084). |
+| `app/workers/test_drive.py` | Test-drive da agência de turismo pelo link do operador (D112). |
 | `app/workers/visits.py` | Visita: confirmação e recusa pelo corretor, nova oferta ao cliente (D085 etapa 4, D089). |
 
 ## Rotas HTTP
@@ -295,13 +295,11 @@
 | POST | `/api/webchat/{key}/sessao` | `app/api/webchat.py:open_session` |
 | GET | `/convite/{token}` | `app/web/routes_auth.py:invite_page` |
 | POST | `/convite/{token}` | `app/web/routes_auth.py:accept_invite` |
-| GET | `/demo` | `app/web/routes_demo.py:choose` |
+| GET | `/demo` | `app/web/routes_demo.py:conversation` |
 | GET | `/demo/entrar/{token}` | `app/web/routes_demo.py:enter` |
-| GET | `/demo/{pnid}` | `app/web/routes_demo.py:conversation` |
-| POST | `/demo/{pnid}/assumir` | `app/web/routes_demo.py:assume` |
-| POST | `/demo/{pnid}/enviar` | `app/web/routes_demo.py:send` |
-| POST | `/demo/{pnid}/recomecar` | `app/web/routes_demo.py:restart` |
-| GET | `/demo/{pnid}/telas` | `app/web/routes_demo.py:panes` |
+| POST | `/demo/enviar` | `app/web/routes_demo.py:send` |
+| POST | `/demo/recomecar` | `app/web/routes_demo.py:restart` |
+| GET | `/demo/telas` | `app/web/routes_demo.py:panes` |
 | GET | `/experimente/{key}` | `app/web/routes_public.py:try_chat` |
 | GET | `/fluxo` | `app/web/routes_public.py:flow_page` |
 | GET | `/health` | `app/api/health.py:ready` |
@@ -461,6 +459,7 @@
 | `migrations/versions/20261212_0024_app_sessions.py` | sessões e aparelhos do app móvel (D098) |
 | `migrations/versions/20261212_0025_media_and_address.py` | imagens no chat e endereço opcional do imóvel (D101) |
 | `migrations/versions/20261214_0026_passeios_de_turismo.py` | passeios, pacotes e roteiros de turismo (D106) |
+| `migrations/versions/20261215_0027_demo_link_test_drive.py` | demo_link test drive |
 
 ## Testes
 
@@ -639,7 +638,6 @@
 | `tests/integration/test_retention.py` | Retenção diária: conversa parada há mais de 180 dias perde nome e telefone do hóspede. |
 | `tests/integration/test_retomada_humana.py` | Operação real (D087): resposta pelo app do WhatsApp silencia só aquela conversa pelo tempo |
 | `tests/integration/test_revogacao_aparelhos.py` | Revogação de sessões leva junto os aparelhos de push (D098, adendo D103), sob FORCE RLS. |
-| `tests/integration/test_sales_demo.py` | Kit de demonstração para vendas: link com token, conversa pelo pipeline real, aviso ao |
 | `tests/integration/test_scheduler.py` | Scheduler: trava por tarefa, intervalo e consulta global com o papel de operação. |
 | `tests/integration/test_shadow.py` | Modo sombra (SPEC seção 11): registrar sem enviar, sem passagem real, conferir e ativar. |
 | `tests/integration/test_sheet_sync.py` | Planilha Google (RF27): bloqueios entram direto; mudança de preço pede aprovação. |
@@ -647,6 +645,7 @@
 | `tests/integration/test_suite_validacao.py` | Suíte de validação na trilha FakeLLM (D078): o motor, o banco e a fila de verdade, sem IA. |
 | `tests/integration/test_telegram_channel.py` | Canal Telegram ponta a ponta (D061): painel de canais → webhook com segredo → mesmo worker, |
 | `tests/integration/test_tenant_isolation.py` | Isolamento entre imobiliárias (M1): RLS no banco + filtro na aplicação. |
+| `tests/integration/test_test_drive.py` | Test-drive pelo link do operador (D112): agência de turismo real ou fictícia, um telefone |
 | `tests/integration/test_tour_demo.py` | Demonstração de turismo (D106/D107) ponta a ponta: seed das agências, página |
 | `tests/integration/test_tour_telegram.py` | Turismo pelo Telegram, ponta a ponta (D109): agência só de passeios (piloto Kaya) com bot |
 | `tests/integration/test_trace.py` | Rastreio do operador: trilha por imobiliária, cadeia de hash conferida, CSV e linha do tempo. |
@@ -695,8 +694,8 @@
 | `make operator` | Cria o operador e imprime o convite (EMAIL=voce@exemplo.com) |
 | `make tenant` | Cria imobiliária e convida o gestor (NAME="Imobiliária Sol" EMAIL=gestor@...) |
 | `make reset-totp` | Apaga o autenticador de quem perdeu o celular (EMAIL=...) |
-| `make seed-demo` | Cria/renova a Imobiliária Demo Riviera (RF25); PNID=<número de teste> e DEMO_WHATSAPP_TOKEN no shell |
-| `make demo-link` | Cria um link do kit de demonstração (LABEL="visita à Imobiliária X") |
+| `make seed-demo` | Cria/renova as agências de turismo de demonstração (Litoral & Trilhas e Kaya); PNID=<número de teste, vai para a Litoral> e DEMO_WHATSAPP_TOKEN no shell |
+| `make demo-link` | Cria um link de test-drive (LABEL="test-drive da Agência X" [SLUG=...]) |
 | `make template` | Gera a planilha modelo (planilha-modelo.xlsx) e o exemplo Demo Riviera |
 | `make restore` | Restaura um backup e troca o banco (FILE=/backups/... \| latest \| remote); para app, worker e scheduler antes |
 | `make check-isolation` | Auditoria de isolamento entre imobiliárias (RLS) com o papel da aplicação |

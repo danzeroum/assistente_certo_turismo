@@ -7,8 +7,8 @@
 #   3. Gera o .env com segredos aleatórios (deploy/gen-env.sh) e ajusta portas e endereço.
 #   4. Constrói a imagem, aplica as migrações e sobe tudo (Caddy, app, worker, scheduler,
 #      Postgres, Redis, backup).
-#   5. Cria o operador e imprime o convite; cria as imobiliárias de demonstração.
-#   6. Cria um link do kit de demonstração para vendas.
+#   5. Cria o operador e imprime o convite; cria as agências de turismo de demonstração.
+#   6. Cria um link de test-drive (Agência Demo Litoral & Trilhas).
 #   7. Com --testes, roda lint e a suíte de testes (precisa de uv).
 #   8. Grava ACESSO-LOCAL.md (fora do git) com os endereços e os próximos passos.
 #
@@ -116,7 +116,7 @@ curl -skf "${BASE_URL}/health" > /dev/null 2>&1 || fail "o /health não responde
 info "/health respondeu pelo Caddy em HTTPS"
 
 # --- 5. Operador e demonstração ----------------------------------------------------
-step "5/8 Criando o operador e as imobiliárias de demonstração"
+step "5/8 Criando o operador e as agências de turismo de demonstração"
 INVITE="$("${COMPOSE[@]}" exec -T app python -m app.cli create-operator --email "${OPERATOR_EMAIL}" 2>> "${LOG}" | tail -n 1)" \
   || fail "não consegui criar o operador (detalhes em teste-local.log)"
 info "operador: ${OPERATOR_EMAIL}"
@@ -124,8 +124,8 @@ SEED="$("${COMPOSE[@]}" exec -T scheduler python -m app.cli seed-demo 2>> "${LOG
   || fail "não consegui criar a demonstração (detalhes em teste-local.log)"
 while IFS= read -r line; do info "${line}"; done <<< "${SEED}"
 
-# --- 6. Link do kit de vendas -------------------------------------------------------
-step "6/8 Criando um link do kit de demonstração"
+# --- 6. Link de test-drive ---------------------------------------------------------
+step "6/8 Criando um link de test-drive"
 DEMO_LINK="$("${COMPOSE[@]}" exec -T app python -m app.cli create-demo-link --label "teste local $(date +%d/%m)" 2>> "${LOG}" | tail -n 1)" \
   || fail "não consegui criar o link da demo (detalhes em teste-local.log)"
 info "link criado (revogável em ${BASE_URL}/operador/demo)"
@@ -173,8 +173,8 @@ O navegador vai avisar que o certificado não é confiável: é o certificado lo
    caracteres) e cadastre o autenticador (Google Authenticator, Authy, 1Password). Nos próximos
    acessos, entre em ${BASE_URL}/login com ${OPERATOR_EMAIL}, a senha e o código do app.
    Convite vencido ou já usado: make operator EMAIL=${OPERATOR_EMAIL}
-2. Você cai na área do operador: saúde das imobiliárias e "Demonstração" (links do kit).
-3. "Minhas imobiliárias" → "Entrar como suporte" na Demo Riviera para ver o painel do gestor.
+2. Você cai na área do operador: saúde das agências e "Links de test-drive".
+3. "Entrar como suporte" na Agência Demo Litoral & Trilhas para ver o painel do gestor.
 
 Testes: ${TESTS}
 IA: $( [[ -n "${LLM_API_KEY:-}" ]] && echo "real (anthropic)" || echo "FakeLLM (sem chave)" )

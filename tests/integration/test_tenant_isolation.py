@@ -8,6 +8,7 @@ faz estes testes falharem.
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select, text
@@ -15,7 +16,7 @@ from sqlalchemy.exc import DBAPIError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.rls import TENANT_KEY, global_session, tenant_session
-from app.models import GLOBAL_TABLES, Base, Contact, Property, Tenant
+from app.models import GLOBAL_TABLES, Base, Contact, DemoLink, Property, Tenant
 from tests.factories import create_tenant, create_user, seed_tenant_data
 
 pytestmark = pytest.mark.integration
@@ -23,7 +24,7 @@ pytestmark = pytest.mark.integration
 TENANT_TABLES = sorted(
     name for name, table in Base.metadata.tables.items() if "tenant_id" in table.columns
 )
-SHARED_READ_TABLES = {"tenant_route"}  # leitura global, escrita restrita (D011)
+SHARED_READ_TABLES = {"tenant_route", "demo_link"}  # leitura global, escrita restrita (D011, D112)
 ISOLATED_READ_TABLES = [t for t in TENANT_TABLES if t not in SHARED_READ_TABLES]
 
 
@@ -234,3 +235,36 @@ async def test_route_lookup_is_global_but_writes_are_scoped(
             text("DELETE FROM tenant_route WHERE tenant_id = :b"), {"b": str(tenant_b)}
         )
         assert result.rowcount == 0
+
+
+async def test_demo_link_lookup_is_global_but_writes_are_scoped(
+    app_sessions: async_sessionmaker[AsyncSession], two_tenants: tuple[uuid.UUID, uuid.UUID]
+) -> None:
+    """O visitante do test-drive chega só com o token: a leitura é global (como a rota), mas
+    uma agência não altera, não cria nem apaga link de outra (D112)."""
+    tenant_a, tenant_b = two_tenants
+    async with global_session(app_sessions) as session:
+        linked = (
+            (await session.execute(text("SELECT DISTINCT tenant_id FROM demo_link")))
+            .scalars()
+            .all()
+        )
+    assert {tenant_a, tenant_b} <= set(linked)
+    async with tenant_session(app_sessions, tenant_a) as session:
+        conn = await session.connection()
+        result = await conn.execute(
+            text("UPDATE demo_link SET messages_used = 0 WHERE tenant_id = :b"),
+            {"b": str(tenant_b)},
+        )
+        assert result.rowcount == 0
+    with pytest.raises(ProgrammingError, match="row-level security"):
+        async with tenant_session(app_sessions, tenant_a) as session:
+            session.add(
+                DemoLink(token_hash=uuid.uuid4().hex, label="x", tenant_id=tenant_b,
+                         expires_at=datetime.now(UTC))
+            )  # fmt: skip
+    with pytest.raises(ProgrammingError, match="permission denied"):
+        async with tenant_session(app_sessions, tenant_a) as session:
+            await session.execute(
+                text("DELETE FROM demo_link WHERE tenant_id = :a"), {"a": str(tenant_a)}
+            )

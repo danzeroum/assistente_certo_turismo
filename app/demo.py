@@ -1,10 +1,14 @@
-"""Modo demonstração (RF25): "Imobiliária Demo Riviera" com 10 casas fictícias.
+"""Agências e imobiliárias de demonstração (`is_demo`).
 
-`make seed-demo` cria (ou renova) a imobiliária de demonstração: dados da temporada
-corrente aprovados, imobiliária ativa e marcada `is_demo` (não recebe lembrete nem
-relatório, e o painel avisa que os dados são fictícios). Com o número de teste da Meta,
-o assistente atende de verdade: `make seed-demo PNID=<phone_number_id>` com o token na
-variável `DEMO_WHATSAPP_TOKEN` do shell (nunca em argumento nem no código).
+`make seed-demo` cria (ou renova) só as agências de turismo (D112): a Agência Demo Litoral &
+Trilhas (fictícia) e o piloto da Kaya Ecoturismo (`seed_tour_demo`), com catálogo aprovado,
+ativas e com o chat de demonstração ligado. Com o número de teste da Meta
+(`make seed-demo PNID=<phone_number_id>`, token em `DEMO_WHATSAPP_TOKEN` no shell, nunca em
+argumento nem no código), o número vai para a agência fictícia, nunca para a Kaya.
+
+`seed_demo` (Imobiliária Demo Riviera) e `seed_listing_demo` (venda e locação anual) ficam
+como base dos testes de integração dos canais, do perfil institucional e das modalidades;
+o comando não os chama mais.
 """
 
 from __future__ import annotations
@@ -132,7 +136,8 @@ async def seed_listing_demo(
     *,
     now: datetime,
 ) -> DemoResult:
-    """ "Imobiliária Demo Litoral": só venda e locação anual, catálogo fictício (D052)."""
+    """ "Imobiliária Demo Litoral": só venda e locação anual, catálogo fictício (D052). Base dos
+    testes de integração; fora do `seed-demo` desde o D112."""
     slug = slugify(LISTING_TENANT_NAME)
     tenant_id, created = await existing_tenant(app, slug), False
     if tenant_id is None:

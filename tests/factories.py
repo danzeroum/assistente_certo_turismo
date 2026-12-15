@@ -25,6 +25,8 @@ from app.models import (
     Conversation,
     ConversationMedia,
     DataSnapshot,
+    DemoLink,
+    DemoVisitor,
     Handoff,
     Intent,
     Message,
@@ -121,6 +123,13 @@ async def seed_tenant_data(
             tenant_id=tenant_id, contact_id=contact.id, privacy_notice_id=notice.id
         )
         s.add(conversation)
+        demo_link = DemoLink(
+            token_hash=_sha(f"demo-{tenant_id}"),
+            label="test-drive de teste",
+            tenant_id=tenant_id,
+            expires_at=now + timedelta(days=3),
+        )
+        s.add(demo_link)
         await s.flush()
         s.add_all(
             [
@@ -130,6 +139,9 @@ async def seed_tenant_data(
                     tenant_id=tenant_id, phone_number_id=uuid.uuid4().hex, display_phone="+5511"
                 ),
                 TenantChannel(tenant_id=tenant_id, channel="telegram", enabled=False),
+                DemoVisitor(
+                    link_id=demo_link.id, tenant_id=tenant_id, phone_e164="+550099999090001"
+                ),
                 Property(
                     tenant_id=tenant_id,
                     snapshot_id=snapshot.id,

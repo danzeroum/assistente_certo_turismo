@@ -4,7 +4,8 @@
     python -m app.cli reset-totp --email ana@exemplo.com
     python -m app.cli create-tenant --name "Imobiliária Sol" --gestor-email gestor@sol.com
     python -m app.cli seed-demo [--phone-number-id 1234]   # token em DEMO_WHATSAPP_TOKEN
-    python -m app.cli create-demo-link --label "visita à Imobiliária X"
+    python -m app.cli create-demo-link --label "test-drive da Agência X" \
+        [--slug agencia-demo-litoral-trilhas] [--validade 3d] [--limite 200] [--modo cliente]
     python -m app.cli set-modalities --slug demo-rodrigues --modalities locacao_anual,venda
     python -m app.cli convert-demo-listings --slug demo-rodrigues [--mode hybrid] [--dry-run]
     python -m app.cli set-institutional-profile --slug demo-rodrigues \
@@ -46,12 +47,12 @@ from app.core.rls import global_session, scoped_session_factory, tenant_session
 from app.demo import (
     TOUR_DEMOS,
     DemoError,
+    connect_number,
     convert_demo_listings,
     existing_tenant,
-    seed_demo,
-    seed_listing_demo,
     seed_tour_demo,
 )
+from app.domain import test_drive as td
 from app.domain.institutional import (
     INFO_TOPICS,
     MAX_FIELD,
@@ -63,11 +64,10 @@ from app.domain.render import brl
 from app.importer.convert import Mode
 from app.main import build_queue
 from app.models import AppUser, Tenant
-from app.onboarding import OnboardingError, create_tenant
-from app.sales_demo import seed_sales_demos
+from app.onboarding import OnboardingError, create_tenant, slugify
 from app.web.auth import AuthService
-from app.workers.sales_demo_chat import DemoAccessError, SalesDemoChat
 from app.workers.subject_rights import replay_erasures
+from app.workers.test_drive import TestDriveError, TestDriveService
 
 
 class CliError(Exception):
@@ -111,19 +111,30 @@ async def create_operator(service: AuthService, email: str, name: str) -> str:
     return await service.send_invite(user, None)
 
 
-async def create_demo_link(service: AuthService, label: str, settings: Settings) -> str:
-    """Link do kit de vendas sem passar pelo painel (revogável em /operador/demo)."""
+async def create_demo_link(
+    service: AuthService, args: argparse.Namespace, settings: Settings
+) -> str:
+    """Link de test-drive sem passar pelo painel (revogável em /operador/demo)."""
+    try:
+        wanted = td.parse_link_form(args.label, args.validade, str(args.limite), args.modo)
+    except td.LinkFormError as exc:
+        raise CliError(str(exc)) from exc
+    tenant_id = await existing_tenant(service.db, args.slug)
+    if tenant_id is None:
+        raise CliError(f"agência {args.slug!r} não encontrada (rode make seed-demo)")
     redis = create_redis(settings)
     try:
-        chat = SalesDemoChat(sessions=service.db, redis=redis, queue=build_queue(redis, settings))
-        token, _ = await chat.create_link(label, None)
-    except DemoAccessError as exc:
+        drive = TestDriveService(sessions=service.db, redis=redis,
+                                 queue=build_queue(redis, settings))  # fmt: skip
+        token, link = await drive.create_link(None, tenant_id, wanted)
+    except TestDriveError as exc:
         raise CliError(str(exc)) from exc
     finally:
         await redis.aclose()
     base = settings.public_base_url.rstrip("/")
     return (
-        "Link da demonstração (aparece só agora; revogue em /operador/demo):\n"
+        f"Link de test-drive ({args.slug}, vence em {link.expires_at:%d/%m %H:%M} UTC, "
+        f"{link.max_messages} mensagens; aparece só agora; revogue em /operador/demo):\n"
         f"{base}/demo/entrar/{token}"
     )
 
@@ -148,10 +159,19 @@ def _parser() -> argparse.ArgumentParser:
     tenant.add_argument("--name", required=True)
     tenant.add_argument("--gestor-email", required=True)
     tenant.add_argument("--gestor-name", default="Gestor")
-    demo = commands.add_parser("seed-demo", help="cria ou renova a Imobiliária Demo Riviera")
-    demo.add_argument("--phone-number-id", default=None, help="número de teste da Meta (opcional)")
-    link = commands.add_parser("create-demo-link", help="cria um link do kit de demonstração")
+    demo = commands.add_parser(
+        "seed-demo", help="cria ou renova as agências de turismo de demonstração (Litoral e Kaya)"
+    )
+    demo.add_argument(
+        "--phone-number-id", default=None,
+        help="número de teste da Meta (opcional), ligado à Agência Demo Litoral & Trilhas",
+    )  # fmt: skip
+    link = commands.add_parser("create-demo-link", help="cria um link de test-drive (D112)")
     link.add_argument("--label", required=True, help="para quem é o link (sem telefone/e-mail)")
+    link.add_argument("--slug", default=slugify(TOUR_DEMOS[0].name), help="agência do test-drive")
+    link.add_argument("--validade", default=td.DEFAULT_VALIDITY, choices=list(td.VALIDITY))
+    link.add_argument("--limite", type=int, default=td.DEFAULT_MAX_MESSAGES)
+    link.add_argument("--modo", default=td.Mode.CLIENTE.value, choices=[m.value for m in td.Mode])
     replay = commands.add_parser(
         "replay-erasures", help="depois de restaurar um backup: reaplica o livro de eliminações"
     )
@@ -211,20 +231,20 @@ async def provision_tenant(
 
 
 async def _seed_demo(service: AuthService, phone_number_id: str | None) -> str:
-    ops_url = get_settings().database_ops_url
+    """Só as agências de turismo (D112): Agência Demo Litoral & Trilhas e o piloto da Kaya. O
+    número de teste da Meta, quando informado, vai para a agência fictícia (nunca para a Kaya).
+    """
+    settings = get_settings()
+    ops_url = settings.database_ops_url
     if ops_url is None:
         raise CliError("rode no contêiner do scheduler (precisa de DATABASE_OPS_URL)")
+    token = os.environ.get("DEMO_WHATSAPP_TOKEN") or None
+    if phone_number_id and not token:
+        raise CliError("defina DEMO_WHATSAPP_TOKEN no shell para ligar o número de teste")
     engine = create_async_engine(async_url(str(ops_url)), poolclass=NullPool)
     ops = async_sessionmaker(engine, expire_on_commit=False)
+    base = settings.public_base_url.rstrip("/")
     try:
-        result = await seed_demo(
-            ops, service.db, service.keyring,
-            now=datetime.now(UTC), phone_number_id=phone_number_id,
-            access_token=os.environ.get("DEMO_WHATSAPP_TOKEN") or None,
-        )  # fmt: skip
-        sales = await seed_sales_demos(ops, service.db, service.keyring, now=datetime.now(UTC))
-        listing = await seed_listing_demo(ops, service.db, now=datetime.now(UTC))
-        base = get_settings().public_base_url.rstrip("/")
         tours = [
             await seed_tour_demo(ops, service.db, demo, now=datetime.now(UTC), public_base_url=base)
             for demo in TOUR_DEMOS
@@ -233,19 +253,25 @@ async def _seed_demo(service: AuthService, phone_number_id: str | None) -> str:
         raise CliError(str(exc)) from exc
     finally:
         await engine.dispose()
-    verb = "criada" if result.created else "renovada"
-    phone = " com o número de teste" if result.phone_connected else " (sem número: só pelo painel)"
+    litoral = tours[0].demo
+    if phone_number_id and token:
+        async with tenant_session(service.db, litoral.tenant_id) as session:
+            await connect_number(
+                session, service.keyring, litoral.tenant_id, phone_number_id, token
+            )
+    phone = (
+        f"Número de teste da Meta ligado a {tours[0].name}."
+        if phone_number_id
+        else "Sem número de teste: converse pelo chat de demonstração ou por um link de test-drive."
+    )
     lines = [
-        f"Demo {verb}{phone}: planilha versão {result.snapshot_version} aprovada ({result.slug}).",
-        *(f"Kit de vendas: {s.name} pronta (planilha versão {s.snapshot_version})." for s in sales),
-        f"Venda e locação anual: {listing.slug} pronta "
-        f"(planilha versão {listing.snapshot_version}).",
-        "Links do kit de vendas: crie e revogue em /operador/demo.",
         *(
-            f"Turismo: {t.name} pronta (planilha versão {t.demo.snapshot_version}); chat de "
-            f"demonstração em {base}/experimente/{t.web_key}"
+            f"Turismo: {t.name} {'criada' if t.demo.created else 'renovada'} (planilha versão "
+            f"{t.demo.snapshot_version}); chat de demonstração em {base}/experimente/{t.web_key}"
             for t in tours
         ),
+        phone,
+        "Links de test-drive: crie e revogue em /operador/demo.",
     ]
     return "\n".join(lines)
 
@@ -359,7 +385,7 @@ async def _run(args: argparse.Namespace) -> str:
         if args.command == "seed-demo":
             return await _seed_demo(service, args.phone_number_id)
         if args.command == "create-demo-link":
-            return await create_demo_link(service, args.label, get_settings())
+            return await create_demo_link(service, args, get_settings())
         if args.command == "replay-erasures":
             ledger = ErasureLedger(get_settings().erasure_ledger_path)
             if ledger.path is None:

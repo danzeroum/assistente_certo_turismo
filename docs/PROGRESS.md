@@ -41,7 +41,34 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 | Turismo fase 2: perfil, grupos, lista de interesse e textos públicos (D109) | ✅ concluído | PR próprio | entra na próxima versão |
 | Kaya: destaques e cuidados das descrições originais (D110) | ✅ concluído | PR próprio | entra na próxima versão |
 | Chat do site na mesma origem e resumo de passeio no simulador (D111) | ✅ concluído | PR próprio | entra na próxima versão |
+| `seed-demo` só de turismo e test-drive de agência (D112) | ✅ concluído | PR próprio | entra na próxima versão |
 | M12 · Tenant próprio e demos por segmento | ⏸ só depois da `v1.0.0` | — | — |
+
+---
+
+## `seed-demo` só de turismo e test-drive de agência (D112) — 15/12/2026
+
+### Entregue
+- `seed-demo` cria só a Agência Demo Litoral & Trilhas e a Kaya; o número de teste da Meta
+  liga na Litoral.
+- `/operador/demo`: link de test-drive para qualquer agência de passeios ativa, com validade
+  (4 h, 3 ou 7 dias), limite de mensagens (padrão 200) e modo Cliente ou Apresentação.
+- `/demo`: motor e catálogo reais, faixa "Ambiente de teste", sugestões de viajante, telefone
+  fictício por visitante, cota atômica do link com aviso a partir de 80%.
+- Revogar ou vencer apaga só as conversas, contatos e passagens daquele link (`audit_log`
+  registra); `demo_link`/`demo_visitor` com RLS forçado. Migração 0027 com links antigos.
+- Conversa de test-drive não dispara push no celular da equipe (só painel e Apresentação).
+- Removido o kit de vendas das imobiliárias (Maré Alta, Recanto da Enseada).
+
+### Testes
+- `test_test_drive.py` (isolamento por visitante, cota concorrente, aviso de 80%, revogação e
+  vencimento só do link, modos, limpeza diária, agência suspensa, tela do operador),
+  `test_tenant_isolation.py` (`demo_link` lida globalmente, escrita escopada),
+  `test_migrations.py` (0027 com link antigo), `test_push_delivery.py` (sem push de
+  test-drive), `test_cli.py` (`make demo-link`).
+
+### Fora deste PR
+- Números do painel (Resultados) contam conversas de test-drive até o expurgo (em aberto, D112).
 
 ---
 
