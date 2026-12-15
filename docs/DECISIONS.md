@@ -3365,3 +3365,39 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
 - **Alternativas descartadas:** estender `mais_leve` para listar todos (muda a resposta de
   "qual o mais leve?", que deve ser curta); pôr preço na lista (com data e pessoas, a ficha
   da busca já traz o valor de cada um, e a lista ficaria longa demais para o WhatsApp).
+
+## D116 · Perguntas sem dado no cadastro respondem "a equipe da agência confirma" (R2)
+
+- **Contexto:** perguntas sobre transporte, ponto de encontro, estacionamento,
+  acessibilidade, saúde (gestante, cardíaco), animais, chuva e hospedagem não tinham resposta
+  no catálogo e caíam na busca, no pedido de data ou numa resposta genérica (F1a, F2a, F2b,
+  F2d, F3a, F3b, F3d, F4a, F8b). Além disso, "Quer que eu chame um consultor?" seguido de "sim"
+  não chamava ninguém. Dois casos extras da rodada do PR 3c: o comparativo "Elefante 3 km ×
+  10 km" (F6a) e "quem é você? é robô?" (F8e). Mais "me guarda duas vagas" (F7b).
+- **Escolha:**
+  - Novo módulo puro `app/domain/tour_policies.py`: o código reconhece o assunto e monta a
+    resposta. Ordem: (1) regra aprovada da agência sobre o assunto (ex.: `clima` da Litoral),
+    citada como está; (2) dado do catálogo, quando existe (ponto de encontro do passeio em
+    foco, aceita animais); (3) resposta segura, igual em qualquer agência: "Sobre <assunto>,
+    essa informação não consta no cadastro do passeio; a equipe da agência confirma com você.
+    Quer que eu chame um consultor?". Saúde nunca diz que pode ou não pode: mostra nível e
+    requisitos cadastrados e passa a avaliação à equipe. Chuva diz que todo passeio depende do
+    tempo e que a decisão é da agência, sem prometer remarcação que não esteja cadastrada.
+  - Engine: a pergunta de política mantém data e pessoas ditas na mesma frase e anota o
+    assunto nas pendências da passagem. Depois de oferecer o consultor, um "sim" curto na
+    mensagem seguinte faz a passagem (motivo HUMAN). Só em agência de passeios; imobiliária
+    sem mudança. Qualquer outra mensagem esquece a oferta.
+  - Comparativo (`comparacao` em `tour_topics.py`): com dois ou mais passeios citados, mostra
+    nível, duração e requisitos de cada um, por template e sem veredito; com menos de dois,
+    cai na visão geral.
+  - Cues compartilhadas: "quem é você", "é robô/bot/humano" e "estou falando com um robô"
+    respondem "quem sou eu"; "guarda/segura/bloqueia (duas) vagas" é pedido de reserva.
+  - Com data e pessoas já ditas, as respostas de assunto fecham pedindo qual passeio cotar
+    em vez de pedir a data de novo.
+- **Alternativas descartadas:** deixar a LLM responder essas perguntas (inventaria regra);
+  cadastrar campos novos no catálogo para cada assunto (mudança de esquema e de planilha;
+  fica para quando uma agência pedir); aceitar "sim" também na imobiliária (mudaria o fluxo
+  do corretor sem pedido).
+- **Lacunas restantes da Camada A:** F7c e F7d são limites do FakeLLM (ele não extrai data e
+  pessoas de texto com ruído); com a Maritaca os dois passam. F6c ("algo na água", sinônimos)
+  segue para o PR 3e.

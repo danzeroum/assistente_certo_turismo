@@ -5,6 +5,13 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Corrigido (D116)
+- Agência de passeios: perguntas sobre transporte, ponto de encontro, estacionamento,
+  acessibilidade, saúde, animais, chuva e hospedagem respondem com a regra ou o dado cadastrado
+  ou dizem que a equipe da agência confirma, oferecendo um consultor; "sim" à oferta chama o
+  consultor.
+- Comparativo entre passeios, "quem é você? é robô?" e "guarda duas vagas" respondidos.
+
 ### Adicionado (D115)
 - Agência de passeios: "todos os passeios por nível" e "do mais fácil ao mais difícil" listam
   o catálogo inteiro agrupado pelo nível cadastrado, sem preço.
