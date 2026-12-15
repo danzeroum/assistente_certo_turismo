@@ -3537,3 +3537,18 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
     avisado e ninguém assumiu", e a conversa segue explorando os passeios.
 - **Alternativa descartada:** opção A, que continuava do estado antigo (o cliente recebia
   respostas sobre um pedido que já tinha sido atendido).
+
+## D121 · Massa de testes de turismo: diagnóstico à parte, travas no CI
+
+- **Contexto (PR 5, fase 1):** a massa da Kaya tem 177 frases de cliente em 15 blocos. Muitas
+  dependem do LLM de verdade e não são estáveis o bastante para portão de CI.
+- **Decisão:**
+  - A massa roda em `scripts/diagnostico_massa_turismo.py`, fora do `verificar.sh`: todos os
+    casos com o FakeLLM e uma amostra de ~24% com a Maritaca.
+  - O resultado é um relatório por bloco em `docs/golden/`, com classificação A (lacuna real),
+    B (limite do FakeLLM) e C (ponto de desenho).
+  - No CI ficam só travas determinísticas (`tests/golden/test_massa_turismo.py`): integridade
+    dos casos, tamanho da amostra, conta exata e padrão da resposta-coringa.
+  - Cada correção da fase 2 ganha seu próprio teste de regressão determinístico.
+- **Alternativa descartada:** marcar dezenas de casos como `xfail` no `verificar.sh`, o que
+  esconderia regressões reais sob falhas esperadas.

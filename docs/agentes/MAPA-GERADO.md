@@ -682,9 +682,12 @@
 |---|---|
 | `tests/golden/bateria_turismo.py` | Bateria de conversas de turismo (Kaya Ecoturismo, piloto): cenários e conferências. |
 | `tests/golden/compare.py` | Comparação de modelos no conjunto de ouro (`make golden-live`). |
+| `tests/golden/massa_conferencias.py` | Conferências da massa de turismo (PR 5, fase 1): roda um caso no mesmo |
+| `tests/golden/massa_turismo.py` | Massa de testes de turismo (Kaya, v1.0 de 15/12/2026): formas de perguntar, por bloco. |
 | `tests/golden/runner.py` | Executor do conjunto de ouro (SPEC, seção 11). |
 | `tests/golden/test_compare.py` | Comparador de modelos: escolha, percentil e tabela (sem rede). |
 | `tests/golden/test_golden.py` | Conjunto de ouro: FakeLLM determinístico (`make golden`) ou LLM real (`make golden-live`). |
+| `tests/golden/test_massa_turismo.py` | Travas permanentes da massa de turismo (Kaya). |
 | `tests/golden/test_turismo_bateria_conversas.py` | Bateria de conversas de turismo, Camada A (FakeLLM, determinística, roda no verificar.sh). |
 | `tests/golden/test_turismo_lacunas.py` | Lacunas de catálogo no motor (D116, R2), em duas agências: a Kaya (sem ponto de encontro |
 | `tests/golden/test_turismo_refinamento.py` | 'Outros passeios' até o catálogo acabar (D114, R3), no motor com o catálogo da Kaya. |
