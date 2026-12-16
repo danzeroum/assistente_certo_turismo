@@ -670,6 +670,7 @@
 | `tests/integration/test_tenant_isolation.py` | Isolamento entre imobiliárias (M1): RLS no banco + filtro na aplicação. |
 | `tests/integration/test_test_drive.py` | Test-drive pelo link do operador (D112): agência de turismo real ou fictícia, um telefone |
 | `tests/integration/test_tour_demo.py` | Demonstração de turismo (D106/D107) ponta a ponta: seed das agências, página |
+| `tests/integration/test_tour_profile_panel.py` | PR 6b (D126): Instagram, e-mail e apresentação no Perfil da agência de passeios. |
 | `tests/integration/test_tour_telegram.py` | Turismo pelo Telegram, ponta a ponta (D109): agência só de passeios (piloto Kaya) com bot |
 | `tests/integration/test_trace.py` | Rastreio do operador: trilha por imobiliária, cadeia de hash conferida, CSV e linha do tempo. |
 | `tests/integration/test_turismo_testdrive_borda.py` | Bordas do test-drive de turismo (D112), pelo caminho real: link → visita → ingest → fila → |

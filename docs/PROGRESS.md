@@ -988,7 +988,7 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 - **Guardas e perfil institucional (D058):** código citado extraído do texto (referência
   desconhecida não chama corretor), comercial só com imóvel/captação, observação de indicação de
   terceiro, perfil institucional (Configurações e CLI `set-institutional-profile`). Testes em
-  `tests/unit/domain/test_guardrails.py` e `tests/integration/test_institutional_profile.py`.
+  `tests/unit/domain/test_guardrails.py` e `tests/integration/test_tour_profile_panel.py`.
   Requer `make migrate` (0014).
 - **Busca x institucional (D059):** "Quero comprar um apartamento em Bertioga" lido como `info`
   pelo qwen agora busca; perguntas de endereço/CRECI/horário/região seguem no perfil; cidades do
@@ -1605,4 +1605,4 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 - O telefone da agência dentro do link é mascarado (`[TELEFONE]`) antes de qualquer texto ir à
   IA; nenhum verificador bloqueia o link no texto enviado ao viajante.
 - Testes: `tests/unit/domain/test_tour_channels.py`, `tests/integration/test_pilot_sync.py`,
-  `tests/integration/test_institutional_profile.py`.
+  `tests/integration/test_tour_profile_panel.py`.
