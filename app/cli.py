@@ -57,8 +57,8 @@ from app.demo import (
 from app.domain import test_drive as td
 from app.domain.institutional import (
     INFO_TOPICS,
-    MAX_FIELD,
     InstitutionalProfile,
+    profile_error,
     profile_from,
 )
 from app.domain.modality import InvalidModalityError, labels, parse_list
@@ -241,11 +241,14 @@ async def _sync_pilot(service: AuthService) -> str:
         result = await sync_pilot_catalog(service.db, now=datetime.now(UTC))
     except DemoError as exc:
         raise CliError(str(exc)) from exc
+    profile = "perfil da agência atualizado" if result.profile_changed else "perfil sem mudança"
     if not result.changed:
-        return f"{result.slug}: catálogo já atualizado (versão {result.snapshot_version})."
+        return (
+            f"{result.slug}: catálogo já atualizado (versão {result.snapshot_version}); {profile}."
+        )
     return (
-        f"{result.slug}: catálogo atualizado para a versão {result.snapshot_version}; conversas "
-        "e links de test-drive continuam como estavam."
+        f"{result.slug}: catálogo atualizado para a versão {result.snapshot_version}; {profile}; "
+        "conversas e links de test-drive continuam como estavam."
     )
 
 
@@ -335,7 +338,7 @@ async def set_institutional_profile(
         try:
             profile = InstitutionalProfile.model_validate({**current, **given})
         except ValidationError as exc:
-            raise CliError(f"cada campo aceita até {MAX_FIELD} caracteres") from exc
+            raise CliError(profile_error(exc.errors())) from exc
         stored = profile.stored()
         if stored != current:
             await session.execute(

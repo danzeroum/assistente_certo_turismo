@@ -46,6 +46,7 @@ a { color: var(--acento); }
 .balao.meu { align-self: flex-end; background: var(--meu); }
 .balao p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .balao em { font-style: italic; }
+.balao a { color: #0b5f63; text-decoration: underline; overflow-wrap: anywhere; }
 .balao time { display: block; text-align: right; font-size: .68rem; color: var(--suave); }
 .rotulo { display: block; font-size: .7rem; color: var(--suave); margin-bottom: .15rem; }
 .sistema { align-self: center; max-width: 92%; text-align: center; font-size: .8rem; color: var(--suave);

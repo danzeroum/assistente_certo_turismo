@@ -504,6 +504,7 @@
 | `tests/unit/domain/test_state.py` | Estado da conversa (`conversation.state_json`) e mescla da extração (RF04). |
 | `tests/unit/domain/test_telegram_polish.py` | D062: fotos/link do imóvel em foco sem IA, `/start` do Telegram sem IA e sem mexer no |
 | `tests/unit/domain/test_tenant_admin.py` | Regras puras da gestão de imobiliárias pelo operador (D084). |
+| `tests/unit/domain/test_tour_channels.py` | PR 6b (D126): link de fotos do passeio e canais oficiais da agência, sempre do cadastro. |
 | `tests/unit/domain/test_tour_chat.py` | Conversa de turismo no motor real (FakeLLM), sem banco (D106). |
 | `tests/unit/domain/test_tour_groups.py` | Grupo fechado e lista de interesse (D109): reconhecimento, etapas e resumo, tudo em código. |
 | `tests/unit/domain/test_tour_humanized.py` | PR 6 (D125): textos de turismo humanizados, ícones funcionais e nota única. |
@@ -669,6 +670,7 @@
 | `tests/integration/test_tenant_isolation.py` | Isolamento entre imobiliárias (M1): RLS no banco + filtro na aplicação. |
 | `tests/integration/test_test_drive.py` | Test-drive pelo link do operador (D112): agência de turismo real ou fictícia, um telefone |
 | `tests/integration/test_tour_demo.py` | Demonstração de turismo (D106/D107) ponta a ponta: seed das agências, página |
+| `tests/integration/test_tour_profile_panel.py` | PR 6b (D126): Instagram, e-mail e apresentação no Perfil da agência de passeios. |
 | `tests/integration/test_tour_telegram.py` | Turismo pelo Telegram, ponta a ponta (D109): agência só de passeios (piloto Kaya) com bot |
 | `tests/integration/test_trace.py` | Rastreio do operador: trilha por imobiliária, cadeia de hash conferida, CSV e linha do tempo. |
 | `tests/integration/test_turismo_testdrive_borda.py` | Bordas do test-drive de turismo (D112), pelo caminho real: link → visita → ingest → fila → |

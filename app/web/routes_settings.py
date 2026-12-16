@@ -23,6 +23,7 @@ from app.domain.institutional import (
     INFO_TOPICS,
     MAX_FIELD,
     InstitutionalProfile,
+    profile_error,
     profile_from,
 )
 from app.domain.menu import MENU_ITEMS
@@ -138,6 +139,7 @@ async def _settings(
         "profile_fields": [
             (t.field, t.label, profile_from(tenant.institutional_profile).get(t.field, ""))
             for t in INFO_TOPICS
+            if not t.optional or TOUR_MODALITIES & set(active_modalities)
         ],
         "profile_max": MAX_FIELD, "hours": _hours_rows(hours_of(tenant)),
         "menu_options": _menu_options(tenant), "takeover_choices": TAKEOVER_LABELS,
@@ -285,14 +287,17 @@ async def save_profile(request: Request, ctx: ManagerCtx) -> Response:
     região com estes textos, sem passar ao corretor. Vale na próxima mensagem. Não mexe no
     nome nem no tom do assistente."""
     form = await verify_csrf(request)
+    # Campo fora do formulário (os canais oficiais só aparecem para agência de passeios, D126)
+    # fica como está.
+    current = profile_from((await _tenant(ctx)).institutional_profile)
+    kept = {t.field: current.get(t.field, "") for t in INFO_TOPICS if t.optional}
     try:
         profile = InstitutionalProfile.model_validate(
-            {field: str(form.get(field, "")) for field in FIELDS}
+            {field: str(form.get(field, kept.get(field, ""))) for field in FIELDS}
         )
-    except ValidationError:
+    except ValidationError as exc:
         return await _settings(
-            request, ctx, "perfil",
-            error=f"Não salvei: cada campo do perfil aceita até {MAX_FIELD} caracteres.",
+            request, ctx, "perfil", error=profile_error(exc.errors())
         )  # fmt: skip
     stored = profile.stored()
     await _save_tenant(
