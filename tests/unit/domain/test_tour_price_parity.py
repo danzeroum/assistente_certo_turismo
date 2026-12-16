@@ -44,11 +44,13 @@ def test_unit_price_is_identical_in_every_route(tour: PropertyData) -> None:
     outcome = search_tours(TourQuery(people=2), [tour])
     card = render_tours(outcome, date(2026, 12, 20))
     menu = catalog_screen(TOURS, only_easy=False, prices=True).text  # rota do menu
+    # PR 6c: "é minha primeira vez fazendo trilha" (mais leves; aqui com o passeio citado)
+    lightest = answer(TourTopic.MAIS_LEVE, TOURS, [tour], prices=True).text
     detail = render_tour_detail(tour, prices=True)  # ficha do menu, sem data
     offer = quote_tour(tour, 2)
     assert offer is not None
     quoted = render_tour_quote(offer, date(2026, 12, 20))  # ficha do menu, com data e pessoas
-    routes = (by_level, overview, listed, card, menu, detail, quoted)
+    routes = (by_level, overview, listed, card, menu, lightest, detail, quoted)
     assert {_price_in(t, tour) for t in routes} == {expected}
 
 
@@ -56,6 +58,7 @@ def test_lists_never_show_a_group_total() -> None:
     for text in (
         answer(TourTopic.POR_NIVEL, TOURS, prices=True).text,
         answer(TourTopic.TIPOS, TOURS, prices=True).text,
+        answer(TourTopic.MAIS_LEVE, TOURS, prices=True).text,
         tour_list(TOURS, "Passeios:", prices=True).text,
         catalog_screen(TOURS, only_easy=False, prices=True).text,
         catalog_screen(TOURS, only_easy=True, prices=True).text,
@@ -76,6 +79,8 @@ def test_agency_can_turn_the_unit_price_off() -> None:
     assert not unit_price_enabled({"unit_price": False})
     off = answer(TourTopic.POR_NIVEL, TOURS, prices=False).text
     assert "R$" not in off and "Para ver valores" in off
+    lightest = answer(TourTopic.MAIS_LEVE, TOURS, prices=False).text  # PR 6c
+    assert "R$" not in lightest and "Para ver valores" in lightest
     menu = catalog_screen(TOURS, only_easy=False, prices=False).text
     assert "R$" not in menu and "Para ver valores" in menu
     assert "Valor:" not in render_tour_detail(TOURS[0], prices=False)

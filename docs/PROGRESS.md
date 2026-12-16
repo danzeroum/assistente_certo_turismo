@@ -1606,3 +1606,20 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
   IA; nenhum verificador bloqueia o link no texto enviado ao viajante.
 - Testes: `tests/unit/domain/test_tour_channels.py`, `tests/integration/test_pilot_sync.py`,
   `tests/integration/test_tour_profile_panel.py`.
+
+## PR 6c · Correções do teste ao vivo no `/demo/` (D127)
+
+- Os três casos foram reproduzidos com a Maritaca. Na ficha, a IA devolve a posição "2" (que ali
+  é a opção "Quero reservar") mesmo com o nome do passeio no texto.
+- Ficha de outro passeio pelo nome:
+  - o nome no texto vale mais que a posição que não aponta para ele, para "escolher" e para
+    perguntas;
+  - nome de dois passeios: só esses dois, numerados;
+  - "refaça a busca" (sem data nem pessoas) mostra a lista e tira o foco.
+- Cotação antes da passagem: com passeio, data e pessoas, a ficha que abre a passagem é a ficha
+  cotada (data + total). Vale para o passeio citado do catálogo e para o passeio em foco quando
+  a mensagem traz data ou pessoas. A estimativa da A10 continua no resumo, e fora do horário a
+  mensagem diz quando a equipe volta.
+- Mais leves com o valor por pessoa (paridade D118, respeitando `unit_price`).
+- Testes: `tests/unit/domain/test_tour_live_fixes.py` (as extrações gravadas da Maritaca),
+  rota dos mais leves em `tests/unit/domain/test_tour_price_parity.py`.

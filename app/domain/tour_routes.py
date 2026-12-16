@@ -29,6 +29,14 @@ _CATALOG: Final = re.compile(
     r"|\bso (?:fazem )?trilha ou (?:tem|fazem)\b|\btem outras coisas\b"
 )  # fmt: skip
 
+_NEW_SEARCH: Final = re.compile(
+    r"\b(?:refa(?:ca|z|zer|ze)|refazer|refaz) (?:a |uma )?(?:busca|pesquisa|procura|lista)\b"
+    r"|\b(?:nova|outra) (?:busca|pesquisa)\b"
+    r"|\b(?:busca|buscar|procura|procurar|pesquisa|pesquisar) (?:de novo|novamente)\b"
+    r"|\b(?:recomec\w*|comecar de novo) (?:a |da )?(?:busca|pesquisa)\b"
+)
+"""PR 6c: "refaça a busca" depois de uma referência não encontrada (sem data nem pessoas)."""
+
 _AGE_50_PLUS: Final = r"\b(?:[5-9]\d|1[01]\d) anos\b"
 _RELATIVE: Final = r"\b(?:mae|pai|avo|avos|sogr[oa]s?|tia|tio|marido|esposa|idos[oa]s?)\b"
 _CAN_DO: Final = (
@@ -121,6 +129,13 @@ def agency_topics(text: str) -> list[str]:
 
 def asks_catalog(text: str) -> bool:
     return bool(_CATALOG.search(fold(text)))
+
+
+def asks_new_search(text: str) -> bool:
+    """ "Refaça a busca", "nova busca", "procura de novo", sem número (com data ou pessoas na
+    mesma frase, é um pedido de busca normal)."""
+    folded = fold(text)
+    return bool(_NEW_SEARCH.search(folded)) and not re.search(r"\d", folded)
 
 
 def physical_profile(text: str) -> bool:

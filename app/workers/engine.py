@@ -136,6 +136,7 @@ from app.domain.tour_routes import (
     agency_topics,
     asks_catalog,
     asks_identity,
+    asks_new_search,
     fraud_doubt,
     injection_attempt,
     physical_profile,
@@ -709,6 +710,45 @@ def _with_tour_estimate(ctx: TurnContext, plan: HandoffPlan | None) -> None:
         summary["total_estimado"] = render.tour_handoff_estimate(offer)
 
 
+def _brief_before_handoff(
+    ctx: TurnContext, decision: Decision, extraction: Extraction | None, cited: str | None
+) -> str | None:
+    """Item cuja ficha abre a passagem: o citado do catálogo (D060) ou, no turismo, o passeio
+    escolhido quando a mensagem traz a data ou as pessoas (PR 6c: "quero fazer a torre 47 dia
+    22/12 pra 2 pessoas" estando na ficha dela mostra o total antes de passar)."""
+    code = decision.property_code
+    if code is None:
+        return None
+    if cited is not None:
+        return code if code == cited else None
+    update = extraction.slots_update if extraction else None
+    trip_now = bool(update and (update.check_in or update.guests))
+    slots = decision.state.slots
+    return code if _tours(ctx) and trip_now and slots.check_in and slots.guests else None
+
+
+def _with_cited_brief(
+    ctx: TurnContext, decision: Decision, code: str, result: TurnResult
+) -> TurnResult:
+    """Ficha do item citado antes da passagem (D060). Passeio com data e pessoas (PR 6c): a
+    ficha mostra a data e o total do grupo calculado pelo código, igual à ficha do menu, e o
+    resumo do consultor leva a mesma estimativa (A10), dentro ou fora do horário."""
+    prop = cited_property(ctx, code)
+    slots = decision.state.slots
+    offer = (
+        quote_tour(prop, slots.guests)
+        if _tours(ctx) and slots.check_in and slots.guests else None
+    )  # fmt: skip
+    if offer is None or slots.check_in is None:
+        brief = render.render_brief(prop, ctx.modalities)
+    else:
+        brief = render.render_tour_quote(offer, slots.check_in)
+        result.tours = TourOutcome((offer,), over_budget=False)
+        result.tour_codes = (code,)
+    result.text = f"{brief}\n\n{result.text}"
+    return result
+
+
 def _trip_question(slots: Slots, text: str) -> str | None:
     """PR 5c (A8): valor ou vaga perguntados junto com a política dependem da data e das
     pessoas; a resposta termina pedindo o que falta, em vez da oferta do consultor."""
@@ -790,10 +830,14 @@ def _wider_tours(
     return wider, state.model_copy(update={"slots": slots}), kind
 
 
+_NAMED_TOUR_INTENTS: Final = frozenset({IntentKind.CHOOSE, IntentKind.ASK_ATTRIBUTE})
+
+
 def _tour_named_in_booking(ctx: TurnContext, extraction: Extraction) -> str | None:
-    """ "Quero reservar a canoagem" (D108): o passeio citado pelo nome, quando é um só, vira a
-    escolha, como se o viajante tivesse dito o código."""
-    if extraction.intent is not IntentKind.CHOOSE or ctx.catalog is None:
+    """ "Quero reservar a canoagem" (D108) e "dê detalhes da aldeia indígena" (PR 6c): o passeio
+    citado pelo nome, quando é um só no catálogo da agência, vira a escolha, como se o viajante
+    tivesse dito o código."""
+    if extraction.intent not in _NAMED_TOUR_INTENTS or ctx.catalog is None:
         return None
     if not set(ctx.modalities) <= TOUR_MODALITIES:
         return None
@@ -1034,15 +1078,17 @@ class ConversationEngine:
         if ambiguous and decision.action in {Action.SEARCH, Action.ASK}:
             decision = Decision(Action.ASK, decision.state, missing=("budget_scale",))
         decision = self._outside_region(ctx, state, decision)
-        rerouted = self._tour_reroute(ctx, state, extraction, decision, text)
+        rerouted = self._same_name_screen(ctx, state, decision, text) or self._tour_reroute(
+            ctx, state, extraction, decision, text
+        )
         decision = rerouted.decision or decision if rerouted else decision
         result = rerouted or await self._decided(ctx, decision, extraction, calls)
         result = await self._visit_offer(ctx, decision, result)
         result = self._capacity_note(ctx, decision, extraction, result)
         result = _holiday_notice(ctx, decision, result)
-        if cited is not None and result.handoff is not None and decision.property_code == cited:
-            brief = render.render_brief(cited_property(ctx, cited), ctx.modalities)
-            result.text = f"{brief}\n\n{result.text}"
+        brief_code = _brief_before_handoff(ctx, decision, extraction, cited)
+        if brief_code is not None and result.handoff is not None:
+            result = _with_cited_brief(ctx, decision, brief_code, result)
         result.text = self._welcome(ctx, decision, result.text)
         result.decision = decision
         result.extraction = extraction.model_dump(mode="json") if extraction else None
@@ -1434,7 +1480,32 @@ class ConversationEngine:
             return TurnResult(reply, ctx.state, telemetry_intent="agency_info")
         if asks_catalog(text):
             return self._catalog_screen(ctx, ctx.state, only_easy=False)
+        if asks_new_search(text):
+            # PR 6c: recomeça pela lista, sem o passeio que estava em foco (nunca a ficha antiga).
+            fresh = ctx.state.model_copy(update={"active_listing_code": None})
+            result = self._catalog_screen(ctx, fresh, only_easy=False)
+            result.telemetry_intent = "new_search"
+            return result
         return None
+
+    def _same_name_screen(
+        self, ctx: TurnContext, state: ConversationState, decision: Decision, text: str
+    ) -> TurnResult | None:
+        """Referência não encontrada cujo nome casa com mais de um passeio ("a cachoeira do
+        elefante", PR 6c): só esses passeios, numerados, para o viajante escolher."""
+        if not _tours(ctx) or decision.action is not Action.UNKNOWN_REFERENCE:
+            return None
+        tours = tours_named(text, _catalog_tours(ctx))
+        if len(tours) < 2:  # noqa: PLR2004 - um só já virou a ficha (_cite_from_catalog)
+            return None
+        trip = bool(state.slots.check_in and state.slots.guests)
+        menu = tour_menu.catalog_screen(
+            tours, only_easy=False, prices=unit_price_enabled(ctx.menu_config),
+            trip_known=trip, intro=tour_menu.SAME_NAME_INTRO,
+        )  # fmt: skip
+        result = self._show_menu(ctx, state, menu)
+        result.telemetry_intent = "same_name_tours"
+        return result
 
     def _catalog_screen(
         self, ctx: TurnContext, state: ConversationState, *, only_easy: bool
@@ -1660,8 +1731,11 @@ class ConversationEngine:
         imobiliária (D060): passa a contar como apresentado. Só o catálogo do próprio tenant é
         consultado; código de outra imobiliária ou inexistente segue `unknown_reference`."""
         code = extraction.refers_to if extraction else None
-        if code is None and extraction is not None:
-            code = _tour_named_in_booking(ctx, extraction)
+        named = _tour_named_in_booking(ctx, extraction) if extraction is not None else None
+        if named is not None and resolve_reference(ctx.state, code) != named:
+            # PR 6c: o nome do passeio no texto vale mais que uma posição da IA que não aponta
+            # para ele (na ficha, "2" é a opção "Quero reservar", não o 2º passeio da lista).
+            code = named
         if extraction is None or code is None or code.isdigit() or ctx.catalog is None:
             return extraction, ctx.state, None
         if resolve_reference(ctx.state, code) is not None:

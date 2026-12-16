@@ -509,6 +509,7 @@
 | `tests/unit/domain/test_tour_groups.py` | Grupo fechado e lista de interesse (D109): reconhecimento, etapas e resumo, tudo em código. |
 | `tests/unit/domain/test_tour_humanized.py` | PR 6 (D125): textos de turismo humanizados, ícones funcionais e nota única. |
 | `tests/unit/domain/test_tour_levels.py` | Todos os passeios agrupados por nível (D115, R4): assunto pelo código, grupos pelo nível |
+| `tests/unit/domain/test_tour_live_fixes.py` | PR 6c: três falhas do teste ao vivo no `/demo/` depois do PR 6/6b. |
 | `tests/unit/domain/test_tour_menu.py` | Navegação híbrida de turismo (PR 4): telas fixas, leitura estrita de número e ordinal, |
 | `tests/unit/domain/test_tour_menu_flow.py` | Navegação híbrida no motor real (FakeLLM, sem banco; PR 4): a cascata humano → pergunta de |
 | `tests/unit/domain/test_tour_phase2a.py` | PR 5, fase 2a: achados determinísticos da massa Kaya. |

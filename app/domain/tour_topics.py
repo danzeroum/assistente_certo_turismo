@@ -180,7 +180,8 @@ def answer(
         return by_level(tours, trip_known=trip_known, prices=prices)
     scope = list(focus) or sorted(tours, key=_by_level)
     builders: dict[TourTopic, Callable[[list[PropertyData], bool], _Built]] = {
-        TourTopic.TIPOS: partial(_overview, prices=prices), TourTopic.MAIS_LEVE: _lightest,
+        TourTopic.TIPOS: partial(_overview, prices=prices),
+        TourTopic.MAIS_LEVE: partial(_lightest, prices=prices),
         TourTopic.CRIANCAS: _children, TourTopic.CUIDADOS: _care,
         TourTopic.DESTAQUES: _highlights, TourTopic.RECOMENDACAO: _recommend,
         TourTopic.COMPARACAO: _compare,
@@ -336,21 +337,28 @@ def _overview(scope: list[PropertyData], _focused: bool, *, prices: bool = False
     return _block(intro, lines, closing, _ask_date(prices)), scope
 
 
-def _lightest(scope: list[PropertyData], focused: bool) -> _Built:
+def _lightest(scope: list[PropertyData], focused: bool, *, prices: bool = False) -> _Built:
+    """Os de nível mais leve (ou os citados), com o terreno do cadastro e, com `prices` (PR 6c,
+    paridade da D118), o valor por pessoa pela mesma função das outras listas."""
     leveled = [t for t in scope if t.tour_level]
     if not leveled:
         return (
             "A agência ainda não informou o nível de esforço desses passeios, então prefiro não "
             f"arriscar. {CONSULTANT_GUIDES}"
         ), []
+    if not focused:
+        lightest = min(TOUR_LEVEL_ORDER[t.tour_level] for t in leveled if t.tour_level)
+        leveled = [
+            t for t in leveled if t.tour_level and TOUR_LEVEL_ORDER[t.tour_level] == lightest
+        ]
+    lines = [
+        _line(t, _level(t), t.requirements, unit_price_of(t) if prices else None) for t in leveled
+    ]
     if focused:
-        lines = [_line(t, _level(t), t.requirements) for t in leveled]
-        return _block(_about(leveled), lines, ASK_DATE), leveled
-    lightest = min(TOUR_LEVEL_ORDER[t.tour_level] for t in leveled if t.tour_level)
-    chosen = [t for t in leveled if t.tour_level and TOUR_LEVEL_ORDER[t.tour_level] == lightest]
-    lines = [_line(t, _level(t), t.requirements) for t in chosen]
-    intro = "Os de nível mais leve são:" if len(chosen) > 1 else "O de nível mais leve é:"
-    return _block(intro, lines, ASK_DATE), chosen
+        intro = _about(leveled)
+    else:
+        intro = "Os de nível mais leve são:" if len(leveled) > 1 else "O de nível mais leve é:"
+    return _block(intro, lines, _ask_date(prices)), leveled
 
 
 def _children(scope: list[PropertyData], focused: bool) -> _Built:

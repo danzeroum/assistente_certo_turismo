@@ -3783,3 +3783,33 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
   - `logo_url` no cabeçalho do `/demo/`: a CSP só aceita imagem da própria origem, e abrir para
     domínio externo é decisão à parte.
   - Rota por palavra solta ("instagram", "horário"): sequestraria pedidos de passeio.
+
+## D127 · Nome do passeio acima da posição da IA; ficha cotada antes da passagem (PR 6c)
+
+- **Contexto:** no teste ao vivo do `/demo/`, três falhas que os testes com o FakeLLM não pegavam:
+  - na ficha da Trilha d'Água, "dê detalhes do passeio da aldeia indígena" recebeu "Não
+    localizei essa referência", porque a Maritaca mandou `refers_to: "2"` e na ficha "2" é
+    "Quero reservar". Em seguida, "refaça a busca" repetiu a resposta;
+  - "quero fazer a trilha da torre 47 dia 22/12 pra 2 pessoas" passou ao consultor com a ficha
+    só com o valor por pessoa;
+  - a lista dos mais leves ("primeira vez fazendo trilha") ficou sem valor por pessoa.
+- **Decisão:**
+  - **Nome do passeio:**
+    - numa agência só de passeios, com intenção de escolher ou perguntar, o passeio citado pelo
+      nome (um só, do catálogo aprovado da própria agência) vale mais que uma posição da IA que
+      não aponta para ele;
+    - nome que casa com mais de um passeio mostra só esses, numerados (tela do catálogo).
+  - **"Refaça a busca"** (sem número na frase) é rota do código: tira o foco e mostra a lista do
+    catálogo. Com data ou pessoas na frase, segue como pedido de busca.
+  - **Ficha antes da passagem:**
+    - com data e pessoas, é a ficha cotada (`render_tour_quote`, a mesma do menu), tanto para o
+      passeio citado do catálogo quanto para o passeio em foco quando a mensagem traz data ou
+      pessoas;
+    - a resposta registra a cotação (`tours`) para as conferências de fatos, e a A10 continua no
+      resumo;
+    - o texto de fora do horário não muda.
+  - **Mais leves:** o valor por pessoa entra no fim da linha (mesma função da D118), e o
+    fechamento muda para o total do grupo. Com `unit_price` desligado, nada muda.
+- **Alternativas descartadas:**
+  - Pedir à IA que não devolva posição na ficha: a correção ficaria dependendo do modelo.
+  - Mostrar a ficha do primeiro "Elefante": seria adivinhar.
