@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
@@ -14,6 +15,7 @@ from app.domain.modality import Modality
 from app.importer.analyze import analyze_workbook
 from app.importer.pilot_kaya import build_pilot_catalog
 from app.importer.sample import build_sample
+from app.importer.schema import PASSEIOS
 from app.importer.tour_sample import build_tour_sample
 from app.importer.workbook import build_workbook
 
@@ -88,6 +90,32 @@ def test_kaya_pilot_details_come_from_the_original_texts() -> None:
     assert "paredão de mais de 70 m" in (tours["KAYA07"].highlights or "")
     assert "pintura corporal" in (tours["KAYA03"].highlights or "")
     assert "restinga" in (tours["KAYA02"].highlights or "")
+
+
+_EMOJI = re.compile("[\U0001f300-\U0001faff\u2600-\u27bf]")
+
+
+def test_kaya_descriptions_keep_the_facts_and_only_fix_the_writing() -> None:
+    """D125: "Sobre a experiência" de todos os passeios, sem emoji decorativo, dentro do limite
+    da coluna, com os fatos do original e os erros conhecidos corrigidos."""
+    tours = {t.code: t for t in build_pilot_catalog().properties}
+    texts = {code: t.public_notes or "" for code, t in tours.items()}
+    assert all(texts.values())
+    assert all(len(t) <= PASSEIOS.column("descricao").max_length for t in texts.values())
+    assert not any(_EMOJI.search(t) for t in texts.values())
+    assert "aldeia indígena" in texts["KAYA03"] and "aos nossos ancestrais" in texts["KAYA03"]
+    assert "monumento bissecular" in texts["KAYA06"] and "Casa de Pedra" in texts["KAYA06"]
+    assert '"lugar onde a onça bebe água"' in texts["KAYA05"]
+    assert "Perequê-Mirim" in texts["KAYA01"] and "70 metros" in texts["KAYA07"]
+    assert texts["KAYA06"].startswith(texts["KAYA04"])
+    for wrong in ("indigena ", "ao nossos", "bisecular", "parada história"):
+        assert not any(wrong in t for t in texts.values()), wrong
+
+
+def test_description_column_round_trips_through_the_sheet() -> None:
+    report = analyze_workbook(build_workbook(build_pilot_catalog()), today=TODAY)
+    imported = {t.code: t.public_notes for t in report.data.properties}
+    assert imported == {t.code: t.public_notes for t in build_pilot_catalog().properties}
 
 
 def test_tours_only_sheet_imports_without_property_sheets_or_warnings() -> None:

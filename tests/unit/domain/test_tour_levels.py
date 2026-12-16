@@ -53,7 +53,8 @@ def test_other_level_questions_keep_their_topic(text: str, topic: TourTopic | No
 
 
 def _groups(text: str) -> list[str]:
-    return [line.strip("*") for line in text.splitlines() if line.startswith("*")]
+    """Cabeçalhos dos grupos ("🟢 *Fácil*", D125): só o nome do nível."""
+    return [line.split("*")[1] for line in text.splitlines() if line.endswith("*") and "*" in line]
 
 
 def test_every_tour_is_listed_from_easiest_to_hardest() -> None:

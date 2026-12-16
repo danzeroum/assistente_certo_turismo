@@ -65,13 +65,14 @@ async def test_asks_date_and_people_then_shows_tour_cards() -> None:
     assert second.decision is not None and second.decision.action is Action.SEARCH
     assert second.tours is not None
     assert [o.property.code for o in second.tours.offers] == ["ILHA01"]
-    assert "*Escuna Volta à Ilha* (ILHA01)" in second.text
+    assert "*Escuna Volta à Ilha*" in second.text and "(ILHA01)" not in second.text
     assert "Opções para 20/01/2027:" in second.text
-    assert "Valor: R$ 180,00 por pessoa · 3 pessoas: R$ 540,00" in second.text
-    assert "Ponto de encontro: Píer da Vila, Ilhabela" in second.text
-    assert render.TOUR_CONDITIONS in second.text
-    assert render.TOUR_LEGAL_NOTICE in second.text
+    assert "💰 Valor: R$ 180,00 por pessoa · 3 pessoas: R$ 540,00" in second.text
+    assert second.text.count(render.TOUR_LEGAL_NOTICE) == 1  # D125: nota única
     assert second.state.last_offered == ["ILHA01"]
+    detail = await chat.say("1")  # a ficha completa traz o ponto de encontro e o código
+    assert "📍 Ponto de encontro: Píer da Vila, Ilhabela" in detail.text
+    assert "Ref.: ILHA01" in detail.text
 
 
 async def test_booking_request_goes_to_consultant_not_visit_agenda() -> None:
@@ -81,7 +82,7 @@ async def test_booking_request_goes_to_consultant_not_visit_agenda() -> None:
     assert booked.handoff is not None and booked.decision is not None
     assert booked.decision.reason is HandoffReason.CHOOSE
     assert booked.decision.property_code == "PTY02"  # o mais barato vem primeiro
-    assert "consultor" in booked.text and "corretor" not in booked.text
+    assert "equipe da Agência Demo" in booked.text and "corretor" not in booked.text
 
 
 async def test_group_bigger_than_seats_is_not_offered() -> None:
@@ -141,7 +142,12 @@ async def test_search_after_questions_keeps_people_but_not_the_asked_type() -> N
     result = await chat.say("Somos 4, dia 10/01")
     assert result.tours is not None and len(result.tours.offers) == 3
     assert {o.property.tour_category for o in result.tours.offers} != {TourCategory.TRILHA}
-    assert "Crianças: A partir de 10 anos" in result.text  # a ficha mostra o dado da agência
+    assert "Crianças:" not in result.text  # D125: lista enxuta; o dado fica na ficha
+    number, shown = next(
+        (n, o.property) for n, o in enumerate(result.tours.offers, 1) if o.property.children_info
+    )
+    detail = await chat.say(str(number))
+    assert f"Crianças: {shown.children_info}" in detail.text
 
 
 async def test_booking_by_name_marks_the_chosen_tour() -> None:

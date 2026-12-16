@@ -16,7 +16,7 @@
 </head>
 <body class="demo" hx-headers='{"x-csrf-token": "{{ csrf }}"}'>
   <header class="demo-topo">
-    <strong class="demo-marca">{{ marca(30) }} Assistente Certo</strong>
+    <strong class="demo-marca">{{ marca(30) }} <span class="demo-marca-nome">Assistente Certo</span></strong>
     <span class="selo-demo">Ambiente de teste · nada vai para o WhatsApp · nenhuma reserva é feita</span>
   </header>
   {% block content %}{% endblock %}

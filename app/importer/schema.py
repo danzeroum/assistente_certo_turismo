@@ -256,6 +256,15 @@ PASSEIOS: Final = Sheet(
             aliases=("atrativos", "o_que_vai_encontrar"),
         ),
         Column(
+            "descricao",
+            Kind.TEXT,
+            False,
+            "Texto de apresentação do passeio, como a agência divulga (vai na ficha completa, "
+            'em "Sobre a experiência"). O assistente mostra como está, sem inventar nada.',
+            max_length=1500,
+            aliases=("sobre", "sobre_a_experiencia", "apresentacao"),
+        ),
+        Column(
             "criancas",
             Kind.TEXT,
             False,

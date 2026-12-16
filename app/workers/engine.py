@@ -18,7 +18,16 @@ from typing import Any, Final
 
 from app.adapters.llm import LLMClient, LLMUnavailableError, loads_object
 from app.core.logging import get_logger
-from app.domain import callback, notices, render, season, tour_groups, tour_menu, visit_chat
+from app.domain import (
+    callback,
+    notices,
+    render,
+    season,
+    tour_groups,
+    tour_menu,
+    tour_style,
+    visit_chat,
+)
 from app.domain.budget import (
     asks_condition,
     completes_thousands,
@@ -116,6 +125,7 @@ from app.domain.tour_policies import (
     answer_policy,
     asks_trip,
     combine_policy,
+    emoji_forbidden,
     policy_in_text,
     policy_question,
     policy_topics_in_text,
@@ -200,6 +210,23 @@ def _tours(ctx: TurnContext) -> bool:
 
 def _for(ctx: TurnContext, plain: str, tour: str) -> str:
     return tour if _tours(ctx) else plain
+
+
+def _default_handoff(ctx: TurnContext, *, chosen: bool) -> str:
+    """Passagem padrão; na agência de turismo, a acolhedora (D125), sem a comemoração em
+    assunto sensível."""
+    if not _tours(ctx):
+        return render.HANDOFF
+    return render.tour_handoff(ctx.tenant_name, chosen=chosen and not emoji_forbidden(ctx.new_text))
+
+
+def _intro(ctx: TurnContext, body: str) -> str:
+    """Primeira resposta (RF02). Na agência de turismo, a saudação acolhedora leva o emoji só
+    se o assunto não é sensível e a resposta ainda não tem um (no máximo um por mensagem)."""
+    if not _tours(ctx):
+        return render.intro(ctx.assistant_name, ctx.tenant_name, ctx.privacy_url)
+    warm = not emoji_forbidden(ctx.new_text) and not tour_style.has_relational(body)
+    return render.tour_intro(ctx.assistant_name, ctx.tenant_name, ctx.privacy_url, warm=warm)
 
 
 # Pistas determinísticas de pedido de preço/cotação (D068): "quantos quartos" etc. ficam fora.
@@ -935,12 +962,14 @@ class ConversationEngine:
         result.llm_calls = calls
         log.info("turno_processado", **turn_telemetry(ctx.state, result))
         if ctx.first_response:
-            intro = render.intro(ctx.assistant_name, ctx.tenant_name, ctx.privacy_url)
+            intro = _intro(ctx, result.text)
             if _tours(ctx) and not result.options and result.handoff is None:
                 # Entrada morna: a IA responde direto; o menu fica num chip discreto, uma vez.
                 intro = f"{intro}\n{tour_menu.MENU_HINT}"
                 result.options = (tour_menu.MENU_CHIP,)
             result.text = f"{intro}\n\n{result.text}"
+        if _tours(ctx) and emoji_forbidden(ctx.new_text):  # D125: nada de emoji relacional
+            result.text = tour_style.without_relational(result.text)
         return result
 
     async def _body(self, ctx: TurnContext, calls: list[dict[str, Any]]) -> TurnResult:
@@ -1488,7 +1517,7 @@ class ConversationEngine:
             state = with_focus(cite_from_catalog(state, code), code)
         plan = self._handoff_plan(state, HandoffReason.HUMAN, code)
         decision = Decision(Action.HANDOFF, state, reason=HandoffReason.HUMAN)
-        text = self._handoff_text(ctx, HandoffReason.HUMAN)
+        text = self._handoff_text(ctx, HandoffReason.HUMAN, chosen=code is not None)
         return TurnResult(text, _without_options(state), handoff=plan, decision=decision)
 
     def _tour_detail(self, ctx: TurnContext, state: ConversationState, code: str) -> TurnResult:
@@ -1959,9 +1988,10 @@ class ConversationEngine:
         return await self._search(ctx, state, calls)
 
     @staticmethod
-    def _handoff_text(ctx: TurnContext, reason: HandoffReason) -> str:
+    def _handoff_text(ctx: TurnContext, reason: HandoffReason, *, chosen: bool = False) -> str:
         """Texto da passagem: outro idioma; acompanhamento se já há passagem aberta (D080);
-        motivo dito nas tentativas sem avanço (D080); fora do horário; comercial; padrão."""
+        motivo dito nas tentativas sem avanço (D080); fora do horário; comercial; padrão (na
+        agência de turismo, com o nome dela e, com passeio escolhido, a comemoração; D125)."""
         if reason is HandoffReason.OTHER_LANGUAGE:
             return render.OTHER_LANGUAGE
         if ctx.handoff_open:
@@ -1972,7 +2002,7 @@ class ConversationEngine:
             return notices.HANDOFF_OUT_OF_HOURS.format(when=ctx.brokers_back)
         if reason is HandoffReason.COMMERCIAL:
             return render.COMMERCIAL_HANDOFF
-        return render.HANDOFF
+        return _default_handoff(ctx, chosen=chosen or reason is HandoffReason.CHOOSE)
 
     @classmethod
     def _fixed_text(cls, ctx: TurnContext, decision: Decision) -> str:
@@ -2107,7 +2137,7 @@ class ConversationEngine:
         refined = refined or _Refined(Refinement(others=False, easy_only=False), frozenset())
         if slots.guests is None:
             plan = self._handoff_plan(state, HandoffReason.HUMAN, None)
-            return TurnResult(render.HANDOFF, state, handoff=plan)
+            return TurnResult(self._handoff_text(ctx, HandoffReason.HUMAN), state, handoff=plan)
         query = TourQuery(
             people=slots.guests, destination=slots.neighborhood, category=slots.tour_category,
             budget_max_cents=slots.budget_max_cents, sort_order=slots.sort_order,

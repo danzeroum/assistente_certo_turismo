@@ -31,7 +31,7 @@ MAX_LABEL: Final = 120
 
 class Mode(StrEnum):
     CLIENTE = "cliente"
-    """Chat limpo estilo WhatsApp, sugestões e "recomeçar"."""
+    """Chat limpo estilo WhatsApp, só a conversa e o campo de digitação (D125)."""
     APRESENTACAO = "apresentacao"
     """Chat e, ao lado, o que o assistente anotou, decidiu e protegeu."""
 
@@ -116,6 +116,12 @@ def next_saturday(today: date) -> date:
     """Sábado seguinte (nunca hoje): a sugestão de data nunca fica no passado."""
     days = (5 - today.weekday()) % 7 or 7
     return today + timedelta(days=days)
+
+
+INTERACTIVE_BUTTONS: Final = False
+"""D125: no Modo Cliente o visitante navega só digitando (número, ordinal ou texto), como no
+celular. Botões dentro do balão ficam para uma fase futura, sempre com equivalente digitado; as
+opções continuam no estado da conversa e na API, só não são desenhadas."""
 
 
 def suggestions(today: date) -> tuple[str, ...]:

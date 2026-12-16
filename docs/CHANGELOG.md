@@ -5,6 +5,27 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Alterado (D125, PR 6)
+- `/demo/` e webchat com cara de celular de verdade:
+  - conversa ocupando ≥80% da tela;
+  - sem chips nem sugestões fixas no modo Cliente; sugestões só no painel do modo
+    Apresentação;
+  - "Recomeçar" discreto no cabeçalho;
+  - *negrito* e _itálico_ do WhatsApp exibidos com segurança.
+- Agência de passeios, mensagens mais humanas:
+  - listas enxutas, sem o código do passeio e com ícone de nível;
+  - ficha com "Sobre a experiência", campos com ícones e "Ref.:" no rodapé;
+  - uma nota única por mensagem no lugar de "Sujeito à confirmação…" em cada card;
+  - abertura e passagem acolhedoras com o nome da agência;
+  - opção inválida e "não encontrei" em tom cordial.
+- Emoji de simpatia no máximo um por mensagem, nunca em saúde, clima, cancelamento,
+  privacidade ou fraude.
+
+### Adicionado (D125, PR 6)
+- Coluna opcional `descricao` na aba Passeios da planilha, mostrada como "Sobre a experiência".
+- Descrições revisadas dos 7 passeios da Kaya e `make sync-kaya` para atualizar o catálogo do
+  piloto na VPS sem apagar conversas nem mexer em outras agências.
+
 ### Corrigido (D124, PR 5c)
 - Agência de passeios: mensagem com várias perguntas ("Pode cachorro? E se chover?") recebe
   resposta para todas, com a oferta do consultor uma vez só. Se também perguntam valor ou vaga,

@@ -3,9 +3,10 @@
 ## O assistente pode errar um preço?
 
 Não pode inventar. Passeios, preços, nível, destaques e orientação para crianças saem só da
-planilha aprovada. O valor aparece por pessoa e com o total do grupo, sempre com o aviso
-**"Sujeito à confirmação de disponibilidade e condições climáticas"**. Se um campo está vazio, o
-assistente não fala daquele assunto e diz que o consultor orienta.
+planilha aprovada. O valor aparece por pessoa e, com data e pessoas, com o total do grupo,
+sempre com a nota **"Valores referência do cadastro; nossa equipe valida vaga e condições do
+tempo antes de fechar o passeio."** Se um campo está vazio, o assistente não fala daquele
+assunto e diz que a equipe orienta.
 
 ## O assistente responde perguntas sobre os passeios?
 

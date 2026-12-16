@@ -59,7 +59,7 @@ _LEAK: Final = re.compile(
     re.IGNORECASE,
 )
 _FALLBACK: Final = re.compile(r"Ainda não te mostrei nenhum passeio|Não localizei essa referência")
-_SKIP_REPEAT: Final = ("Sujeito à confirmação", "Valores por pessoa", "Aviso de privacidade")
+_SKIP_REPEAT: Final = ("_Valores referência", "Aviso de privacidade")
 
 
 @dataclass

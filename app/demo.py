@@ -27,7 +27,7 @@ from app.core.rls import global_session, tenant_session
 from app.domain.modality import Modality
 from app.importer.convert import Conversion, Mode, convert_catalog
 from app.importer.listing_sample import LISTING_TENANT_NAME, build_listing_sample
-from app.importer.model import BlockData, RateData, WorkbookData
+from app.importer.model import BlockData, PropertyData, RateData, WorkbookData
 from app.importer.pilot_kaya import PILOT_TENANT_NAME, build_pilot_catalog
 from app.importer.sample import DEMO_TENANT_NAME, build_sample
 from app.importer.service import approve_snapshot, prepare_import, save_draft
@@ -260,6 +260,53 @@ async def load_catalog(
                 update(Tenant).where(Tenant.id == tenant_id).values(status=TenantStatus.ACTIVE)
             )
     return snapshot.version
+
+
+@dataclass(frozen=True)
+class PilotSync:
+    slug: str
+    changed: bool
+    snapshot_version: int
+    """Versão aprovada em uso depois da sincronização (nova só quando algo mudou)."""
+
+
+async def sync_pilot_catalog(app: async_sessionmaker[AsyncSession], *, now: datetime) -> PilotSync:
+    """D125: leva o catálogo revisado do piloto (descrições da Kaya) à conta que já existe na
+    VPS, como uma planilha nova aprovada pelo gestor da demonstração. Idempotente: com o
+    catálogo em uso igual ao do código, nada muda. Não toca em conversas, passagens, links de
+    test-drive nem em outras agências, e se recusa a rodar se a conta deixou de ser
+    demonstração (a agência já aprovou a própria planilha)."""
+    pilot = next(d for d in TOUR_DEMOS if d.name == PILOT_TENANT_NAME)
+    slug = slugify(pilot.name)
+    tenant_id = await existing_tenant(app, slug)
+    if tenant_id is None:
+        raise DemoError(f"{slug} não existe: rode `make seed-demo` antes")
+    async with tenant_session(app, tenant_id) as session:
+        tenant = await session.get(Tenant, tenant_id)
+        if tenant is None or not tenant.is_demo:
+            raise DemoError(
+                f"{slug} não é conta de demonstração: o catálogo é da agência e só muda pela "
+                "planilha dela"
+            )
+        snapshot = (
+            await session.get(DataSnapshot, tenant.active_snapshot_id)
+            if tenant.active_snapshot_id
+            else None
+        )
+        current: list[PropertyData] = []
+        if snapshot is not None:
+            rows = await session.scalars(
+                select(Property).where(Property.snapshot_id == snapshot.id)
+            )
+            current = sorted((p.to_data() for p in rows), key=lambda p: p.code)
+    wanted = sorted(pilot.catalog.properties, key=lambda p: p.code)
+    if snapshot is not None and current == wanted:
+        return PilotSync(slug, changed=False, snapshot_version=snapshot.version)
+    version = await load_catalog(
+        app, tenant_id, pilot.gestor_email, pilot.catalog, now=now, file_name=pilot.file_name,
+        activate=False,
+    )  # fmt: skip
+    return PilotSync(slug, changed=True, snapshot_version=version)
 
 
 async def connect_number(

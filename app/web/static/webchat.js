@@ -4,6 +4,9 @@
  *
  * Script único, sem dependências e isolado em Shadow DOM (não herda nem altera o CSS do site).
  * Todo texto vindo do servidor entra por textContent (nunca innerHTML). Links só https.
+ * *negrito* e _itálico_ do WhatsApp viram <strong>/<em> montados nó a nó (D125).
+ * Os botões de opção ficam desligados (o visitante digita, como no celular); data-botoes="sim"
+ * os liga para um teste futuro, sempre com o equivalente digitado.
  * A sessão do visitante fica no localStorage do site; no servidor fica só o hash dela.
  * As respostas chegam por consulta periódica: rápida logo depois de enviar, lenta com a janela
  * aberta e parada com a janela fechada ou a aba escondida.
@@ -17,6 +20,7 @@
   if (!/^wc_[A-Za-z0-9_-]{20,40}$/.test(canal)) return;
   var api = new URL(script.src).origin + "/api/webchat/" + canal;
   var guardado = "webchat:" + canal;
+  var BOTOES = script.getAttribute("data-botoes") === "sim";
   var RAPIDO = 2000, LENTO = 15000, JANELA_RAPIDA = 90000, MAX_TEXTO = 1000;
 
   var estado = { sessao: null, cursor: null, info: null, timer: null, rapidoAte: 0, vistos: {} };
@@ -53,7 +57,11 @@
     ".opcoes[hidden]{display:none}",
     ".opcao{border:1px solid #9fb2b8;border-radius:16px;background:#fff;color:#0b5f63;padding:6px 12px;min-height:32px;font:inherit;font-size:14px;cursor:pointer}",
     ".opcao:disabled{opacity:.5;cursor:default}",
-    "@media (prefers-reduced-motion:no-preference){.janela{transition:opacity .15s}}"
+    "@media (prefers-reduced-motion:no-preference){.janela{transition:opacity .15s}}",
+    // D125: no celular, a conversa ocupa a tela toda, como um app de mensagens.
+    "@media (max-width:600px){.janela{right:0;bottom:0;left:0;top:0;width:100vw;height:100vh;height:100dvh;border-radius:0;",
+    "padding-top:env(safe-area-inset-top)}form{padding-bottom:calc(10px + env(safe-area-inset-bottom))}",
+    ".abrir{right:12px;bottom:calc(12px + env(safe-area-inset-bottom))}.janela:not([hidden])~.abrir{display:none}}"
   ].join("");
 
   function el(tag, attrs, texto) {
@@ -61,6 +69,20 @@
     for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) n.setAttribute(k, attrs[k]);
     if (texto) n.textContent = texto;
     return n;
+  }
+
+  // *negrito* e _itálico_ (o itálico não pega o meio de palavras): cada trecho é um nó de texto.
+  var MARCAS = /\*([^*\n]+)\*|(^|[^\w])_([^_\n]+)_(?![\w])/g;
+  function marcar(destino, texto) {
+    var ultimo = 0, m;
+    MARCAS.lastIndex = 0;
+    while ((m = MARCAS.exec(texto)) !== null) {
+      var antes = m[2] || "";
+      destino.appendChild(document.createTextNode(texto.slice(ultimo, m.index) + antes));
+      destino.appendChild(m[1] !== undefined ? el("strong", {}, m[1]) : el("em", {}, m[3]));
+      ultimo = MARCAS.lastIndex;
+    }
+    if (ultimo < texto.length) destino.appendChild(document.createTextNode(texto.slice(ultimo)));
   }
 
   // Texto com links https clicáveis, sem HTML: cada pedaço é um nó de texto ou um <a>.
@@ -74,7 +96,7 @@
         destino.appendChild(a);
         if (resto) destino.appendChild(document.createTextNode(resto));
       } else if (partes[i]) {
-        destino.appendChild(document.createTextNode(partes[i].replace(/\*([^*\n]+)\*/g, "$1")));
+        marcar(destino, partes[i]);
       }
     }
   }
@@ -86,7 +108,7 @@
   var janela = el("section", { "class": "janela", id: "janela", role: "dialog", "aria-label": "Chat", hidden: "" });
   var topo = el("div", { "class": "topo" });
   var titulo = el("strong", {}, "Atendimento");
-  var fechar = el("button", { "class": "fechar", type: "button", "aria-label": "Fechar o chat" }, "×");
+  var fechar = el("button", { "class": "fechar", type: "button", "aria-label": "Fechar o chat" }, "\u00d7");
   topo.appendChild(titulo); topo.appendChild(fechar);
   var lista = el("div", { "class": "lista", role: "log", "aria-live": "polite" });
   var digitando = el("div", { "class": "digitando", hidden: "" }, "Digitando…");
@@ -200,6 +222,7 @@
   }
 
   function mostrarOpcoes(itens) {
+    if (!BOTOES) itens = [];
     var chave = JSON.stringify(itens);
     if (chave === estado.opcoes) return;
     estado.opcoes = chave;

@@ -18,7 +18,7 @@ help: ## Lista os comandos
 	@deploy/gen-env.sh .env
 
 # --- Sistema -----------------------------------------------------------------
-.PHONY: up down logs ps migrate operator tenant reset-totp seed-demo demo-link template backup restore restore-drill check-isolation check-piloto
+.PHONY: up down logs ps migrate operator tenant reset-totp seed-demo sync-kaya demo-link template backup restore restore-drill check-isolation check-piloto
 up: .env ## Sobe tudo (gera .env com segredos na primeira vez)
 	$(COMPOSE) up -d --build --wait
 
@@ -51,6 +51,9 @@ reset-totp: ## Apaga o autenticador de quem perdeu o celular (EMAIL=...)
 
 seed-demo: ## Cria/renova as agências de turismo de demonstração (Litoral & Trilhas e Kaya); PNID=<número de teste, vai para a Litoral> e DEMO_WHATSAPP_TOKEN no shell
 	$(COMPOSE) exec -T -e DEMO_WHATSAPP_TOKEN scheduler python -m app.cli seed-demo $(if $(PNID),--phone-number-id "$(PNID)")
+
+sync-kaya: ## Leva o catálogo revisado da Kaya (descrições, D125) à conta que já existe; idempotente, não apaga conversas
+	$(COMPOSE) exec -T app python -m app.cli sync-pilot-catalog
 
 demo-link: ## Cria um link de test-drive (LABEL="test-drive da Agência X" [SLUG=...])
 	@test -n "$(LABEL)" || { echo 'use: make demo-link LABEL="test-drive da Agência X" [SLUG=kaya-ecoturismo-piloto]' >&2; exit 2; }

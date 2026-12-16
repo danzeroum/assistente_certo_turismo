@@ -152,6 +152,7 @@
 | `app/domain/tour_price.py` | Preço de passeio em texto: uma função só para todas as rotas (PR 4, emenda à D108/D115). |
 | `app/domain/tour_refine.py` | Refinamento de uma lista de passeios já mostrada (D114, R3). Puro, sem I/O. |
 | `app/domain/tour_routes.py` | Roteamento determinístico de turismo (PR 5b). Puro, sem I/O. |
+| `app/domain/tour_style.py` | Estilo das mensagens de turismo (PR 6, D125). Puro, sem I/O nem LLM. |
 | `app/domain/tour_themes.py` | Sinônimos de turismo (D117, R5): "algo na água", "aquático", "remar" viram um tema lido pelo |
 | `app/domain/tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108). Puro, sem I/O. |
 | `app/domain/tours.py` | Busca de passeios, pacotes e roteiros (D106). Puro, sem I/O. |
@@ -505,6 +506,7 @@
 | `tests/unit/domain/test_tenant_admin.py` | Regras puras da gestão de imobiliárias pelo operador (D084). |
 | `tests/unit/domain/test_tour_chat.py` | Conversa de turismo no motor real (FakeLLM), sem banco (D106). |
 | `tests/unit/domain/test_tour_groups.py` | Grupo fechado e lista de interesse (D109): reconhecimento, etapas e resumo, tudo em código. |
+| `tests/unit/domain/test_tour_humanized.py` | PR 6 (D125): textos de turismo humanizados, ícones funcionais e nota única. |
 | `tests/unit/domain/test_tour_levels.py` | Todos os passeios agrupados por nível (D115, R4): assunto pelo código, grupos pelo nível |
 | `tests/unit/domain/test_tour_menu.py` | Navegação híbrida de turismo (PR 4): telas fixas, leitura estrita de número e ordinal, |
 | `tests/unit/domain/test_tour_menu_flow.py` | Navegação híbrida no motor real (FakeLLM, sem banco; PR 4): a cascata humano → pergunta de |
@@ -581,6 +583,7 @@
 | `tests/unit/test_visit_escalation.py` | Motivo dado ao corretor quando a equipe combina a visita (D089, ajustado na D090). |
 | `tests/unit/test_whatsapp_gateway.py` | — |
 | `tests/unit/test_whatsapp_webhook.py` | — |
+| `tests/unit/web/test_demo_mobile.py` | D125: test-drive com cara de celular de verdade e formatação do WhatsApp segura. |
 
 ### `tests/integration/`
 
@@ -641,6 +644,7 @@
 | `tests/integration/test_panel_results.py` | Painel de resultados (RF30) e escala de plantão (RF29) no painel. |
 | `tests/integration/test_panel_sync.py` | Painel: calendários iCal e ligação da planilha Google. |
 | `tests/integration/test_passagens_cartoes.py` | Fase 2 do redesenho (D071): passagens em cartões, assumir via HTMX, tempo de espera, wa.me e |
+| `tests/integration/test_pilot_sync.py` | D125: `sync-pilot-catalog` leva as descrições revisadas da Kaya à conta que já existe. |
 | `tests/integration/test_piloto_app.py` | `make check-piloto`, camada do app móvel com banco, Redis e API reais (D099): 0024 com FORCE |
 | `tests/integration/test_piloto_conferencia.py` | Conferência antes do piloto (D090), partes com banco: migrações (papel dono), Postgres e |
 | `tests/integration/test_piloto_numero.py` | Piloto com chip de teste (D090): o operador vincula o número de teste, troca pelo oficial e |
@@ -722,6 +726,7 @@
 | `make tenant` | Cria imobiliária e convida o gestor (NAME="Imobiliária Sol" EMAIL=gestor@...) |
 | `make reset-totp` | Apaga o autenticador de quem perdeu o celular (EMAIL=...) |
 | `make seed-demo` | Cria/renova as agências de turismo de demonstração (Litoral & Trilhas e Kaya); PNID=<número de teste, vai para a Litoral> e DEMO_WHATSAPP_TOKEN no shell |
+| `make sync-kaya` | Leva o catálogo revisado da Kaya (descrições, D125) à conta que já existe; idempotente, não apaga conversas |
 | `make demo-link` | Cria um link de test-drive (LABEL="test-drive da Agência X" [SLUG=...]) |
 | `make template` | Gera a planilha modelo (planilha-modelo.xlsx) e o exemplo Demo Riviera |
 | `make restore` | Restaura um backup e troca o banco (FILE=/backups/... \| latest \| remote); para app, worker e scheduler antes |

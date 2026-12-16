@@ -136,6 +136,8 @@ class TestDriveView:
     suggestions: tuple[str, ...] = ()
     options: tuple[tour_menu.Chip, ...] = ()
     """Botões do menu de turismo (PR 4), lidos do estado da conversa."""
+    interactive: bool = td.INTERACTIVE_BUTTONS
+    """D125: desenha `options` como botões; desligado (o visitante digita, como no celular)."""
 
 
 def _eligible(tenant: Tenant) -> bool:

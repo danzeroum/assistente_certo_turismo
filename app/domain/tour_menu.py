@@ -23,9 +23,10 @@ from enum import StrEnum
 from typing import Final
 from zoneinfo import ZoneInfo
 
-from app.domain.catalog import EASY_LEVELS, TOUR_LEVEL_LABELS, TOUR_LEVEL_ORDER, PropertyData
+from app.domain.catalog import EASY_LEVELS, TOUR_LEVEL_ORDER, PropertyData
 from app.domain.cues import fold
 from app.domain.state import ConversationState, ExpectedInput, OfferedOption, OptionKind
+from app.domain.tour_style import level_heading
 from app.domain.tour_topics import ASK_DATE, ASK_DATE_TOTAL, NO_LEVEL, catalog_line
 
 
@@ -65,9 +66,9 @@ PAGE_SIZE: Final = 8
 MAX_DIRECT: Final = 9
 _TZ: Final = ZoneInfo("America/Sao_Paulo")
 
-ROOT_WELCOME: Final = "Posso te mostrar os passeios por aqui. Escolha uma opção:"
-ROOT_AGAIN: Final = "Escolha uma opção:"
-FREE_TEXT_HINT: Final = "Ou escreva do seu jeito o que procura."
+ROOT_WELCOME: Final = "Posso te mostrar nossos passeios por aqui. É só responder com o número:"
+ROOT_AGAIN: Final = "É só responder com o número:"
+FREE_TEXT_HINT: Final = "Ou, se preferir, me conte do seu jeito o que você procura."
 ROOT_OPTIONS: Final = (
     (Act.ALL, "Ver todos os passeios"),
     (Act.EASY, "Ver só os passeios leves/fáceis"),
@@ -91,11 +92,20 @@ EXPIRED_NOTICE: Final = (
     "Faz um tempinho desde as últimas opções, então prefiro não adivinhar qual era o número. "
     "Aqui está o menu de novo:"
 )
-INVALID_CHOICE: Final = "Esse número não está entre as opções. As opções são: {options}."
-NO_TOURS: Final = "A agência ainda não cadastrou passeios por aqui. Quer que eu chame um consultor?"
+INVALID_CHOICE: Final = (
+    "Acho que não peguei sua escolha! Me manda o número da opção (ex.: 2) ou escreve do seu "
+    "jeito o que procura."
+)
+INVALID_TOUR_CHOICE: Final = (
+    "Acho que não peguei sua escolha! Me manda o número do passeio (ex.: 2) ou escreve o nome dele."
+)
+NO_TOURS: Final = (
+    "Ainda não temos passeios cadastrados por aqui, mas a equipe pode te ajudar. "
+    "Quer que eu chame um consultor?"
+)
 NO_EASY_TOURS: Final = (
-    "A agência não tem passeio cadastrado como fácil. Quer ver todos os passeios? "
-    "Digite 1 ou escreva o que procura."
+    "No momento não temos passeio de nível fácil. Quer ver todos os passeios? "
+    "Digite 1 ou me conte o que procura."
 )
 
 
@@ -156,7 +166,7 @@ def catalog_screen(
         options.append(
             OfferedOption(number=number, kind=OptionKind.TOUR, value=tour.code, label=tour.title)
         )
-        label = TOUR_LEVEL_LABELS[tour.tour_level] if tour.tour_level else NO_LEVEL
+        label = level_heading(tour.tour_level, NO_LEVEL)
         line = catalog_line(tour, prices=prices, level=False).removeprefix("• ")
         groups.setdefault(label, []).append(f"{number}. {line}")
     scope_name = "easy" if only_easy else "all"
@@ -168,7 +178,7 @@ def catalog_screen(
         if only_easy
         else "Estes são os nossos passeios, do mais fácil ao mais difícil:"
     )
-    blocks = [f"*{label}*\n" + "\n".join(lines) for label, lines in groups.items()]
+    blocks = [f"{label}\n" + "\n".join(lines) for label, lines in groups.items()]
     extra = [o for o in options if o.kind is OptionKind.ACTION]
     closing = CHOOSE_TOUR_TOTAL if trip_known else f"{CHOOSE_TOUR} {_ask_date(prices)}"
     text = "\n\n".join([intro, *blocks, option_lines(extra), closing])
@@ -271,8 +281,9 @@ def pick(options: Sequence[OfferedOption], number: int) -> OfferedOption | None:
 
 
 def invalid_text(options: Sequence[OfferedOption]) -> str:
-    listed = "; ".join(f"{o.number}. {o.label}" for o in options)
-    return INVALID_CHOICE.format(options=listed)
+    """Número fora das opções (PR 6, D125): tom cordial e as opções de novo, uma por linha."""
+    tours = any(o.kind is OptionKind.TOUR for o in options)
+    return "\n\n".join([INVALID_TOUR_CHOICE if tours else INVALID_CHOICE, option_lines(options)])
 
 
 def expired(offered_at: datetime | None, now: datetime | None) -> bool:

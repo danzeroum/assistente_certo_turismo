@@ -74,16 +74,16 @@ def test_tours_named_by_distinctive_title_words() -> None:
 def test_overview_lists_every_tour_lightest_first_without_prices() -> None:
     reply = answer(TourTopic.TIPOS, KAYA)
     assert reply.codes[:3] == ("KAYA02", "KAYA03", "KAYA05") and len(reply.codes) == 7
-    assert "• *Trilha d'Água* (KAYA02): Trilha · nível fácil · 4 a 5 horas" in reply.text
+    assert "• *Trilha d'Água*: Trilha · 🟢 nível fácil · 4 a 5 horas" in reply.text
     assert "R$" not in reply.text and "me diga a data e quantas pessoas" in reply.text
 
 
 def test_lightest_uses_only_the_informed_level() -> None:
     reply = answer(TourTopic.MAIS_LEVE, KAYA)
     assert reply.codes == ("KAYA02", "KAYA03", "KAYA05")
-    assert "os mais leves são" in reply.text and "nível fácil · 5,4 km" in reply.text
+    assert "Os de nível mais leve são:" in reply.text and "nível fácil · 5,4 km" in reply.text
     single = answer(TourTopic.MAIS_LEVE, LITORAL[:2])
-    assert "o mais leve é:" in single.text and single.codes == ("ILHA01",)
+    assert "O de nível mais leve é:" in single.text and single.codes == ("ILHA01",)
     unknown = answer(TourTopic.MAIS_LEVE, [replace(t, tour_level=None) for t in KAYA])
     assert unknown.codes == () and "prefiro não arriscar" in unknown.text
 
@@ -93,7 +93,7 @@ def test_children_never_invents_and_points_to_the_consultant() -> None:
     assert "ainda não informou a orientação para crianças" in kaya.text
     assert "anos" not in kaya.text and "os de nível mais leve são" in kaya.text
     litoral = answer(TourTopic.CRIANCAS, LITORAL)
-    assert "• *Trilha das 7 Praias* (UBA02): A partir de 14 anos" in litoral.text
+    assert "• *Trilha das 7 Praias*: A partir de 14 anos" in litoral.text
     assert "Nos demais, o consultor confirma" in litoral.text  # transfer e pacote sem dado
     focused = answer(TourTopic.CRIANCAS, KAYA, [KAYA[4]])
     assert "nesse passeio" in focused.text and "nível fácil" in focused.text
@@ -112,9 +112,9 @@ def test_care_highlights_and_recommendation_come_from_the_catalog() -> None:
     canoe = answer(TourTopic.DESTAQUES, KAYA, [KAYA[4]])
     assert "prainhas de água doce" in canoe.text and "inclui colete salva-vidas" in canoe.text
     advice = answer(TourTopic.RECOMENDACAO, KAYA)
-    assert "• Para ir com calma: *Trilha d'Água* (KAYA02)" in advice.text
-    assert "• Cultura e tradição: *Aldeia Indígena do Rio Silveira* (KAYA03)" in advice.text
-    assert "• Na água: *Canoagem no Rio Jaguareguava* (KAYA05)" in advice.text
+    assert "• Para ir com calma: *Trilha d'Água*, " in advice.text
+    assert "• Cultura e tradição: *Aldeia Indígena do Rio Silveira*" in advice.text
+    assert "• Na água: *Canoagem no Rio Jaguareguava*" in advice.text
     assert "Depende do que vocês procuram" in advice.text and "melhor" not in advice.text
 
 

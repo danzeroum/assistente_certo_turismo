@@ -184,7 +184,7 @@ def _fill(wb: Workbook, data: WorkbookData | None) -> None:
                 TOUR_CATEGORY_LABELS[p.tour_category] if p.tour_category else None,
                 p.duration, _reais(p.price_per_person_cents), p.max_guests, p.includes,
                 p.requirements, TOUR_LEVEL_LABELS[p.tour_level] if p.tour_level else None,
-                p.highlights, p.children_info, p.photos_url, "Sim",
+                p.highlights, p.public_notes, p.children_info, p.photos_url, "Sim",
             ]
             for p in tours
     ])  # fmt: skip

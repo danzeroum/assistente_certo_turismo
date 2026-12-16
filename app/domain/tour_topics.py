@@ -29,6 +29,7 @@ from app.domain.catalog import (
 )
 from app.domain.cues import fold
 from app.domain.tour_price import unit_price_of
+from app.domain.tour_style import LEVEL_ICONS, level_heading
 
 
 class TourTopic(StrEnum):
@@ -233,11 +234,16 @@ def _by_level(tour: PropertyData) -> tuple[int, str]:
 
 
 def _name(tour: PropertyData) -> str:
-    return f"*{tour.title}* ({tour.code})"
+    """Nome em negrito, sem o código (PR 6, D125): o código fica na ficha e na auditoria."""
+    return f"*{tour.title}*"
 
 
 def _level(tour: PropertyData) -> str | None:
-    return f"nível {TOUR_LEVEL_LABELS[tour.tour_level].lower()}" if tour.tour_level else None
+    if not tour.tour_level:
+        return None
+    named = f"nível {TOUR_LEVEL_LABELS[tour.tour_level].lower()}"
+    icon = LEVEL_ICONS.get(tour.tour_level)
+    return f"{icon} {named}" if icon else named
 
 
 def _lower_first(text: str) -> str:
@@ -254,6 +260,10 @@ def _block(intro: str, lines: Sequence[str], *closing: str) -> str:
 
 
 _Built = tuple[str, list[PropertyData]]
+
+
+def _about(scope: Sequence[PropertyData]) -> str:
+    return "Sobre esse passeio:" if len(scope) == 1 else "Sobre esses passeios:"
 
 
 PICK_TO_QUOTE: Final = (
@@ -274,10 +284,9 @@ def by_level(
         return TopicAnswer(f"A agência ainda não cadastrou passeios. {CONSULTANT_GUIDES}", ())
     groups: dict[str, list[PropertyData]] = {}
     for tour in ordered:
-        label = TOUR_LEVEL_LABELS[tour.tour_level] if tour.tour_level else NO_LEVEL
-        groups.setdefault(label, []).append(tour)
+        groups.setdefault(level_heading(tour.tour_level, NO_LEVEL), []).append(tour)
     blocks = [
-        f"*{label}*\n" + "\n".join(
+        f"{label}\n" + "\n".join(
             catalog_line(t, prices=prices, level=False)
             for t in group
         )
@@ -297,10 +306,13 @@ def tour_list(scope: Sequence[PropertyData], intro: str, *, prices: bool = False
 
 def catalog_line(tour: PropertyData, *, prices: bool, level: bool = True) -> str:
     """Uma linha de passeio nas listas do catálogo (conversa e menu, PR 4): tipo, nível,
-    duração e o valor por pessoa pela mesma função da ficha (`tour_price`)."""
-    category = TOUR_CATEGORY_LABELS[tour.tour_category] if tour.tour_category else None
+    duração e o valor por pessoa pela mesma função da ficha (`tour_price`). Agrupada por nível
+    (`level=False`, PR 6): só nome, duração e valor, que o grupo já diz o nível."""
     price = unit_price_of(tour) if prices else None
-    return _line(tour, category, _level(tour) if level else None, tour.duration, price)
+    if not level:
+        return " · ".join(d for d in (f"• {_name(tour)}", tour.duration, price) if d)
+    category = TOUR_CATEGORY_LABELS[tour.tour_category] if tour.tour_category else None
+    return _line(tour, category, _level(tour), tour.duration, price)
 
 
 def _ask_date(prices: bool) -> str:
@@ -314,7 +326,7 @@ def _compare(scope: list[PropertyData], focused: bool) -> _Built:
         return _overview(scope, focused)
     lines = [_line(t, _level(t), t.duration, t.requirements) for t in scope]
     closing = "Se quiser, conto o que vocês vão encontrar em cada um."
-    return _block("Comparando pelo que a agência informou:", lines, closing, ASK_DATE), scope
+    return _block("Lado a lado:", lines, closing, ASK_DATE), scope
 
 
 def _overview(scope: list[PropertyData], _focused: bool, *, prices: bool = False) -> _Built:
@@ -333,13 +345,11 @@ def _lightest(scope: list[PropertyData], focused: bool) -> _Built:
         ), []
     if focused:
         lines = [_line(t, _level(t), t.requirements) for t in leveled]
-        return _block("Pelo que a agência informou:", lines, ASK_DATE), leveled
+        return _block(_about(leveled), lines, ASK_DATE), leveled
     lightest = min(TOUR_LEVEL_ORDER[t.tour_level] for t in leveled if t.tour_level)
     chosen = [t for t in leveled if t.tour_level and TOUR_LEVEL_ORDER[t.tour_level] == lightest]
     lines = [_line(t, _level(t), t.requirements) for t in chosen]
-    intro = "Pelo nível informado pela agência, os mais leves são:"
-    if len(chosen) == 1:
-        intro = "Pelo nível informado pela agência, o mais leve é:"
+    intro = "Os de nível mais leve são:" if len(chosen) > 1 else "O de nível mais leve é:"
     return _block(intro, lines, ASK_DATE), chosen
 
 
@@ -367,7 +377,7 @@ def _children(scope: list[PropertyData], focused: bool) -> _Built:
     if missing:
         closing.append("Nos demais, o consultor confirma antes da reserva.")
     closing.append(ASK_DATE)
-    return _block("Sobre crianças, pelo que a agência informou:", lines, *closing), informed
+    return _block("Sobre crianças:", lines, *closing), informed
 
 
 def _care(scope: list[PropertyData], _focused: bool) -> _Built:
@@ -376,7 +386,7 @@ def _care(scope: list[PropertyData], _focused: bool) -> _Built:
         return f"A agência não cadastrou cuidados específicos. {CONSULTANT_GUIDES}", []
     lines = [_line(t, _level(t), t.requirements) for t in noted]
     closing = "Em todos, a saída depende das condições do tempo e da confirmação do consultor."
-    return _block("Pontos de atenção, pelo que a agência informou:", lines, closing), noted
+    return _block("Pontos de atenção de cada passeio:", lines, closing), noted
 
 
 def _highlights(scope: list[PropertyData], focused: bool) -> _Built:
@@ -386,7 +396,7 @@ def _highlights(scope: list[PropertyData], focused: bool) -> _Built:
                   f"inclui {_lower_first(t.includes)}" if t.includes else None)
             for t in scope
         ]  # fmt: skip
-        return _block("Pelo que a agência informou:", lines, ASK_DATE), scope
+        return _block(_about(scope), lines, ASK_DATE), scope
     described = [t for t in scope if t.highlights]
     if not described:
         return (
@@ -401,7 +411,7 @@ def _highlights(scope: list[PropertyData], focused: bool) -> _Built:
 def _recommend(scope: list[PropertyData], focused: bool) -> _Built:
     if focused:
         lines = [_line(t, _level(t), t.highlights, t.requirements) for t in scope]
-        return _block("Pelo que a agência informou:", lines, ASK_DATE), scope
+        return _block(_about(scope), lines, ASK_DATE), scope
     light = [t for t in scope if t.tour_level in {TourLevel.FACIL, TourLevel.FACIL_MODERADO}]
     hard = [
         t for t in scope if t.tour_level in {TourLevel.INTERMEDIARIO_DIFICIL, TourLevel.DIFICIL}

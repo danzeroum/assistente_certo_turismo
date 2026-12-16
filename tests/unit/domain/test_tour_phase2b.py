@@ -241,7 +241,7 @@ async def test_fraud_doubt_gets_the_fixed_alert_without_handoff() -> None:
 
 async def test_unknown_attribute_question_defers_to_the_team() -> None:
     reply = await Chat().say("Tem banheiro? Consigo usar durante a trilha?")
-    assert "não consta no cadastro" in reply.text
+    assert "a equipe da agência te responde" in reply.text
     assert "Ainda não te mostrei" not in reply.text
 
 

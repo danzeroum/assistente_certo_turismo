@@ -3652,3 +3652,81 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
   - Mandar uma mensagem por assunto: polui a conversa e repete a oferta.
   - Pedir à IA para responder várias perguntas: valor e política não passam pela IA.
   - Calcular o total sem data: o consultor leria como cotação fechada.
+
+## D125 · Humanização, storytelling e fidelidade mobile no turismo (PR 6)
+
+- **Contexto:** o `/demo/<token>` e o webchat pareciam um formulário. Havia chips fixos que
+  repetiam o menu da mensagem (o "0. Voltar ao menu" duas vezes) e uma conversa espremida no
+  celular. Os textos de turismo também tinham problemas:
+  - código `(KAYA##)` em toda linha;
+  - "Sujeito à confirmação…" repetido em cada card;
+  - jargão como "Pelo nível informado pela agência" e "Requisitos:";
+  - nenhuma descrição narrativa dos passeios.
+- **Decisão (aprovada no pedido do PR 6):**
+  - **Front (`/demo/` e webchat):**
+    - Modo Cliente limpo, sem sugestões nem chips; no Apresentação, as sugestões ficam só no
+      painel lateral.
+    - Botões interativos desligados por padrão (`test_drive.INTERACTIVE_BUTTONS`), prontos
+      para uma fase futura.
+    - Conversa com ≥80% da altura útil (medido: 83,5% no iPhone 13 e 80,5% no iPhone SE),
+      `dvh` e safe-area, rolagem ancorada na última mensagem (também ao abrir o teclado).
+    - "Recomeçar como um viajante novo" vira um botão discreto no cabeçalho.
+    - `*negrito*` e `_itálico_` do WhatsApp são renderizados com escape: `Markup` no servidor
+      e nós de texto no webchat, nunca `innerHTML`.
+  - **Estilo de turismo (`app/domain/tour_style.py`), só na agência de passeios:**
+    - Ícones num mapa fechado:
+      - nível: 🟢 Fácil, 🟡 Fácil a moderado, 🟠 Intermediário a difícil. Moderado e Difícil
+        ficam sem ícone, para não inventar cor;
+      - campos da ficha: 📊 Nível, 📏 Percurso, ⏳ Duração, 💰 Valor, ✅ Incluso,
+        📍 Ponto de encontro.
+    - "📏 Percurso" só quando os requisitos começam pela distância ("6 km; …"). Sem
+      distância ("A partir de 14 anos"), o campo vira "Bom saber", sem chamar de percurso.
+    - **Listas** (menu, conversa e busca): enxutas e sem o código, com nome em negrito,
+      duração e valor por pessoa pela função da D118. As listas do catálogo vêm agrupadas por
+      nível. Na busca com data e pessoas, o card enxuto mostra também o total do grupo; o
+      resto fica na ficha, a um número de distância.
+    - **Ficha completa:**
+      - "Sobre a experiência" com a descrição da agência (coluna `descricao` →
+        `public_notes`, sem migração); sem descrição, entram os destaques; sem nenhum dos dois,
+        o bloco some;
+      - depois, o bloco com ícones, crianças e fotos;
+      - por fim, a nota única e `Ref.: KAYA##` discreto no rodapé.
+      - O código segue em `tour_codes` (auditoria, A9) e no resumo do consultor.
+    - **Nota única** por mensagem com valores ou ficha, em itálico: "_Valores referência do
+      cadastro; nossa equipe valida vaga e condições do tempo antes de fechar o passeio._"
+      Substitui as duas frases antigas (`TOUR_LEGAL_NOTICE` passa a ser esta nota) e nunca diz
+      "confirmado/garantido/reservado".
+    - **Emoji relacional** (🌿 😊 🎉): no máximo um por mensagem, só na saudação ou na
+      passagem.
+      - `tour_policies.emoji_forbidden` bloqueia o emoji em saúde/perfil físico, clima,
+        cancelamento, acessibilidade, privacidade (dados de guias e funcionários), fraude e
+        instrução disfarçada.
+      - Como rede de segurança, o motor tira os emojis relacionais da resposta inteira nesses
+        assuntos.
+    - **Tom:**
+      - abertura "Olá! 🌿 Sou {assistente}, assistente virtual da {agência}. Que bom ter você
+        por aqui!", com o aviso de privacidade logo abaixo;
+      - passagem com passeio escolhido: "Boa escolha! 🎉 Já deixei tudo anotado aqui e passei
+        para a equipe da {agência} continuar com você por aqui." Sem passeio, "Combinado! …".
+        No Telegram e no webchat, o "por aqui" sai (D083). O aviso de simulação do `/demo/` e
+        o resumo com a estimativa (A10) continuam;
+      - opção inválida, sem resultado e informação ausente em tom cordial, sem jargão;
+      - os avisos de saúde e clima ficam como estavam: nada de "os guias ajustam o ritmo" ou
+        "avisamos na véspera".
+  - **Catálogo Kaya:**
+    - descrições narrativas dos 7 passeios, só com correções de escrita (revisão em
+      `docs/kaya-revisao-descricoes.md`);
+    - `make sync-kaya` (`app.cli sync-pilot-catalog`) aprova um novo snapshot só quando o
+      catálogo mudou: é idempotente, recusa conta que não é de demonstração e não toca em
+      conversas nem em outras agências.
+  - **Conferências:**
+    - A varredura de vocabulário imobiliário da bateria ignora só o parágrafo que repete, letra
+      por letra, a descrição da própria agência ("após a visita aos atrativos" é texto da
+      Kaya). O resto da resposta segue varrido.
+    - A trava de "reserva confirmada" continua sobre o texto inteiro.
+- **Alternativas descartadas:**
+  - Manter os chips como atalho: duplicam o menu da mensagem e não existem no WhatsApp.
+  - Ícone inventado para Moderado e Difícil: o mapa é fechado.
+  - Reescrever "visita" no texto da Kaya: a revisão só corrige a escrita, preservando o texto.
+  - Colocar a nota depois do fechamento da busca: a chamada para o próximo passo fica por
+    último.

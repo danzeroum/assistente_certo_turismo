@@ -4,6 +4,7 @@
     python -m app.cli reset-totp --email ana@exemplo.com
     python -m app.cli create-tenant --name "Imobiliária Sol" --gestor-email gestor@sol.com
     python -m app.cli seed-demo [--phone-number-id 1234]   # token em DEMO_WHATSAPP_TOKEN
+    python -m app.cli sync-pilot-catalog   # leva o catálogo revisado da Kaya à conta existente
     python -m app.cli create-demo-link --label "test-drive da Agência X" \
         [--slug agencia-demo-litoral-trilhas] [--validade 3d] [--limite 200] [--modo cliente]
     python -m app.cli set-modalities --slug demo-rodrigues --modalities locacao_anual,venda
@@ -51,6 +52,7 @@ from app.demo import (
     convert_demo_listings,
     existing_tenant,
     seed_tour_demo,
+    sync_pilot_catalog,
 )
 from app.domain import test_drive as td
 from app.domain.institutional import (
@@ -166,6 +168,10 @@ def _parser() -> argparse.ArgumentParser:
         "--phone-number-id", default=None,
         help="número de teste da Meta (opcional), ligado à Agência Demo Litoral & Trilhas",
     )  # fmt: skip
+    commands.add_parser(
+        "sync-pilot-catalog",
+        help="atualiza o catálogo do piloto da Kaya na conta existente (idempotente, D125)",
+    )
     link = commands.add_parser("create-demo-link", help="cria um link de test-drive (D112)")
     link.add_argument("--label", required=True, help="para quem é o link (sem telefone/e-mail)")
     link.add_argument("--slug", default=slugify(TOUR_DEMOS[0].name), help="agência do test-drive")
@@ -228,6 +234,19 @@ async def provision_tenant(
         return f"Imobiliária {name} criada ({created.slug}); o gestor já tinha conta e foi avisado."
     link = await service.send_invite(user, name)
     return f"Imobiliária {name} criada ({created.slug}). Convite do gestor (vale 72 h):\n{link}"
+
+
+async def _sync_pilot(service: AuthService) -> str:
+    try:
+        result = await sync_pilot_catalog(service.db, now=datetime.now(UTC))
+    except DemoError as exc:
+        raise CliError(str(exc)) from exc
+    if not result.changed:
+        return f"{result.slug}: catálogo já atualizado (versão {result.snapshot_version})."
+    return (
+        f"{result.slug}: catálogo atualizado para a versão {result.snapshot_version}; conversas "
+        "e links de test-drive continuam como estavam."
+    )
 
 
 async def _seed_demo(service: AuthService, phone_number_id: str | None) -> str:
@@ -373,6 +392,14 @@ async def _admin(service: AuthService, args: argparse.Namespace) -> str:
     return f"Operador pronto. Convite (vale 72 h):\n{link}"
 
 
+async def _demo_command(service: AuthService, args: argparse.Namespace) -> str:
+    if args.command == "seed-demo":
+        return await _seed_demo(service, args.phone_number_id)
+    if args.command == "sync-pilot-catalog":
+        return await _sync_pilot(service)
+    return await create_demo_link(service, args, get_settings())
+
+
 async def _run(args: argparse.Namespace) -> str:
     async with auth_service() as service:
         if args.command == "create-tenant":
@@ -382,10 +409,8 @@ async def _run(args: argparse.Namespace) -> str:
             return await provision_tenant(
                 service, str(ops_url), args.name, args.gestor_email, args.gestor_name
             )
-        if args.command == "seed-demo":
-            return await _seed_demo(service, args.phone_number_id)
-        if args.command == "create-demo-link":
-            return await create_demo_link(service, args, get_settings())
+        if args.command in {"seed-demo", "sync-pilot-catalog", "create-demo-link"}:
+            return await _demo_command(service, args)
         if args.command == "replay-erasures":
             ledger = ErasureLedger(get_settings().erasure_ledger_path)
             if ledger.path is None:

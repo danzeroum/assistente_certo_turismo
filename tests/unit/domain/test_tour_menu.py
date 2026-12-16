@@ -41,7 +41,7 @@ def test_root_has_the_four_options_and_invites_free_text() -> None:
         "Ver passeios por data e pessoas", "Falar com um consultor",
     ]  # fmt: skip
     assert [action_of(o)[0] for o in menu.options] == [Act.ALL, Act.EASY, Act.TRIP, Act.HUMAN]
-    assert "1. Ver todos os passeios" in menu.text and "escreva" in menu.text
+    assert "1. Ver todos os passeios" in menu.text and "do seu jeito" in menu.text
     assert not root_screen(welcome=False).text.startswith("Posso")
 
 
@@ -51,9 +51,10 @@ def test_catalog_lists_every_tour_numbered_by_level_with_back_option() -> None:
     assert len(tours) == len(KAYA) <= MAX_DIRECT
     assert [o.number for o in tours] == list(range(1, len(KAYA) + 1))
     assert menu.options[-1].number == 0 and action_of(menu.options[-1])[0] is Act.ROOT
-    assert menu.text.index("*Fácil*") < menu.text.index("*Intermediário a difícil*")
-    for option in tours:
-        assert f"{option.number}. *{option.label}* ({option.value})" in menu.text
+    assert menu.text.index("🟢 *Fácil*") < menu.text.index("🟠 *Intermediário a difícil*")
+    for option in tours:  # D125: nome em negrito, sem o código (que segue na opção do estado)
+        assert f"{option.number}. *{option.label}* · " in menu.text
+        assert option.value not in menu.text
 
 
 def test_easy_catalog_keeps_only_easy_levels() -> None:
