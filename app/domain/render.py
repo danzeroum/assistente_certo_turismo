@@ -772,13 +772,62 @@ REMEMBERED_NONE: Final = (
 )
 
 
+_AGENCY_CUES: Final = {
+    "business_hours": "horario", "instagram": "instagram", "contact_email": "email",
+    "about": "sobre a agencia",
+}  # fmt: skip
+_AGENCY_LABELS: Final = {
+    "business_hours": "o horário de atendimento", "instagram": "o Instagram oficial",
+    "contact_email": "o e-mail oficial", "about": "a apresentação da agência",
+}  # fmt: skip
+TOUR_HOURS_NOTE: Final = (
+    "Fora desse horário, sua mensagem fica registrada e a equipe responde assim que voltar."
+)
+"""PR 6b (D126): o horário diz quando a equipe atende, sem prometer resposta imediata."""
+
+
+def tour_agency_answer(
+    profile: Mapping[str, str], rules: Mapping[str, str], fields: Sequence[str]
+) -> str:
+    """Horário, Instagram, e-mail e "quem são vocês" da agência (PR 6b, D126): só o texto do
+    perfil (Configurações) ou da aba Regras; o que não está cadastrado, a equipe passa."""
+    lines: list[str] = []
+    missing: list[str] = []
+    for field in fields:
+        found, _ = institutional_lines(profile, rules, _AGENCY_CUES[field])
+        if found:
+            lines.extend(found)
+            if field == "business_hours":
+                lines.append(TOUR_HOURS_NOTE)
+        else:
+            missing.append(_AGENCY_LABELS[field])
+    if missing:
+        lines.append(
+            f"Ainda não tenho anotado aqui {join_options(missing, 'e')}; a equipe da agência te "
+            "passa certinho."
+        )
+    return "\n".join(lines) + f"\n\n{_TOUR_BACK_TO_SEARCH}"
+
+
+def tour_fraud_alert(profile: Mapping[str, str]) -> str:
+    """Alerta antifraude (PR 5b) com o perfil oficial da agência no Instagram, quando cadastrado
+    (PR 6b): orientativo, sem dizer se a postagem é verdadeira."""
+    instagram = (profile.get("instagram") or "").strip()
+    if not instagram:
+        return TOUR_FRAUD_ALERT
+    return (
+        f"{TOUR_FRAUD_ALERT.removesuffix(CONSULTANT_OFFER).rstrip()} O perfil oficial da agência "
+        f"no Instagram é {instagram}. {CONSULTANT_OFFER}"
+    )
+
+
 def institutional_summary(
     profile: Mapping[str, str], rules: Mapping[str, str], *, tours: bool = False
 ) -> str:
     """Resumo institucional completo (D064, opção 9): endereço, horário, telefone, CRECI e região,
     um por linha — só o que existe no cadastro/regras; nada inventado."""
     # Pergunta canônica: traz uma cue de cada tópico para montar tudo o que existe no cadastro.
-    question = "endereço horário telefone creci região atendida"
+    question = "endereço horário telefone creci região atendida instagram e-mail sobre a agência"
     lines, _ = institutional_lines(profile, rules, question)
     if not lines:
         return TOUR_INFO_FALLBACK if tours else INFO_FALLBACK
@@ -1460,8 +1509,8 @@ Crianças: {{ p.children_info }}
 {% if over_budget %}
 Acima do valor informado.
 {% endif %}
-{% if p.photos_url %}
-Fotos: {{ p.photos_url }}
+{% if photos %}
+📸 *Ver fotos do passeio:* {{ photos }}
 {% endif %}
 
 {{ note }}
@@ -1478,6 +1527,7 @@ def _tour_detail_text(prop: PropertyData, price: str | None, *, over_budget: boo
     text = _TOUR_DETAIL.render(
         p=prop, details=_tour_details(prop, level=False), about=prop.public_notes or prop.highlights,
         level=level, route=route, price=price, over_budget=over_budget,
+        photos=tour_style.photos_link(prop.photos_url),
         note=tour_style.TOUR_NOTE, ref=tour_style.reference(prop.code),
     )  # fmt: skip
     return re.sub(r"\n{3,}", "\n\n", text).strip()

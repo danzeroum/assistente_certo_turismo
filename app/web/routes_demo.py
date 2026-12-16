@@ -30,12 +30,33 @@ COOKIE_MAX_AGE: Final = int(max(v[0] for v in td.VALIDITY.values()).total_second
 """O cookie dura o maior prazo de link; a visita no Redis vence com o link."""
 
 
-def whatsapp_text(text: str) -> Markup:
-    """Negrito (*texto*) e itálico (_texto_) do WhatsApp com escape de HTML; as quebras ficam
-    no CSS (D125).
+_URL: Final = re.compile(r"https://[^\s<>\"']+")
+_URL_TAIL: Final = ".,;:!?)"
+"""Pontuação colada no fim do link é do texto, não do endereço."""
 
-    Só literais viram HTML: cada trecho do texto passa por `escape` (dentro ou fora da marca).
+
+def whatsapp_text(text: str) -> Markup:
+    """Mensagem do WhatsApp em HTML seguro (D125, D126): links `https://` clicáveis em nova aba
+    (`rel="noopener noreferrer"`), *negrito* e _itálico_; as quebras ficam no CSS.
+
+    Só literais viram HTML: o endereço e cada trecho do texto passam por `escape`. Só `https://`
+    vira link (nada de `javascript:`, `data:` ou `http://`), e as marcas não entram no link.
     """
+    parts: list[Markup] = []
+    last = 0
+    for match in _URL.finditer(text):
+        url = match.group(0).rstrip(_URL_TAIL)
+        parts.append(_marked(text[last : match.start()]))
+        parts.append(
+            Markup('<a href="{0}" target="_blank" rel="noopener noreferrer">{0}</a>').format(url)
+        )
+        last = match.start() + len(url)
+    parts.append(_marked(text[last:]))
+    return Markup("").join(parts)
+
+
+def _marked(text: str) -> Markup:
+    """Negrito e itálico de um trecho sem link, com escape."""
     parts: list[Markup] = []
     last = 0
     for match in _MARKS.finditer(text):

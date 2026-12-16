@@ -75,3 +75,12 @@ def without_relational(text: str) -> str:
 
 def has_relational(text: str) -> bool:
     return any(emoji in text for emoji in RELATIONAL_EMOJIS)
+
+
+def photos_link(url: str | None) -> str | None:
+    """Link de fotos do passeio (PR 6b, D126): só na ficha completa e só `https://`; qualquer
+    outra coisa some em silêncio (a planilha já recusa, isto é a segunda trava)."""
+    cleaned = (url or "").strip()
+    if not cleaned.startswith("https://") or any(c.isspace() for c in cleaned):
+        return None
+    return cleaned

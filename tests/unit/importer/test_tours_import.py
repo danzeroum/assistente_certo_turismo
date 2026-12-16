@@ -13,7 +13,7 @@ from openpyxl import Workbook
 from app.domain.catalog import TourCategory, TourLevel
 from app.domain.modality import Modality
 from app.importer.analyze import analyze_workbook
-from app.importer.pilot_kaya import build_pilot_catalog
+from app.importer.pilot_kaya import PRODUCT_LINKS, build_pilot_catalog
 from app.importer.sample import build_sample
 from app.importer.schema import PASSEIOS
 from app.importer.tour_sample import build_tour_sample
@@ -66,8 +66,10 @@ def test_kaya_pilot_catalog_passes_validation_as_transcribed() -> None:
     assert [t.price_per_person_cents for t in tours] == [
         9000, 11000, 13500, 9000, 12000, 9000, 8000,
     ]  # fmt: skip
-    assert all(t.max_guests is None and t.meeting_point is None and t.photos_url is None
-               for t in tours)  # fmt: skip
+    assert all(t.max_guests is None and t.meeting_point is None for t in tours)
+    # PR 6b (D126): o link oficial de cada produto no catálogo do WhatsApp Business da Kaya
+    assert [t.photos_url for t in tours] == [PRODUCT_LINKS[t.code] for t in tours]
+    assert all(t.photos_url and t.photos_url.startswith("https://wa.me/p/") for t in tours)
     assert all(t.neighborhood == "Bertioga" for t in tours)
 
 

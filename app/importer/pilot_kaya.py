@@ -163,10 +163,25 @@ _ROWS: Final[tuple[tuple[object, ...], ...]] = (
 )  # fmt: skip
 
 
+_WA_CATALOG: Final = "https://wa.me/p/{product}/5511949673366"
+PRODUCT_LINKS: Final = {
+    "KAYA01": _WA_CATALOG.format(product="7659189087442201"),
+    "KAYA02": _WA_CATALOG.format(product="7913132682116055"),
+    "KAYA03": _WA_CATALOG.format(product="8460754943947104"),
+    "KAYA04": _WA_CATALOG.format(product="8321187667947352"),
+    "KAYA05": _WA_CATALOG.format(product="9060078707345267"),
+    "KAYA06": _WA_CATALOG.format(product="10057703410968930"),
+    "KAYA07": _WA_CATALOG.format(product="7214897155226853"),
+}
+"""PR 6b (D126): links oficiais de cada produto no catálogo do WhatsApp Business da Kaya (fotos
+do passeio). O número no fim é o telefone comercial da agência, não dado de cliente."""
+
+
 def _tour(row: tuple[object, ...]) -> PropertyData:
     code, title, category, duration, price, includes, requirements, level, highlights = row
     return PropertyData(
-        code=str(code), title=str(title), neighborhood=DESTINATION, photos_url=None,
+        code=str(code), title=str(title), neighborhood=DESTINATION,
+        photos_url=PRODUCT_LINKS.get(str(code)),
         max_guests=None, bedrooms=None, suites=None, bathrooms=None, parking_spots=None,
         has_pool=None, accepts_pets=None, allows_parties=None, ac_in_bedrooms=None,
         has_wifi=None, has_barbecue=None, beach_distance_m=None,
