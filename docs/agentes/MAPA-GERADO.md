@@ -642,6 +642,7 @@
 | `tests/integration/test_panel_results.py` | Painel de resultados (RF30) e escala de plantão (RF29) no painel. |
 | `tests/integration/test_panel_sync.py` | Painel: calendários iCal e ligação da planilha Google. |
 | `tests/integration/test_passagens_cartoes.py` | Fase 2 do redesenho (D071): passagens em cartões, assumir via HTMX, tempo de espera, wa.me e |
+| `tests/integration/test_pilot_sync.py` | D125: `sync-pilot-catalog` leva as descrições revisadas da Kaya à conta que já existe. |
 | `tests/integration/test_piloto_app.py` | `make check-piloto`, camada do app móvel com banco, Redis e API reais (D099): 0024 com FORCE |
 | `tests/integration/test_piloto_conferencia.py` | Conferência antes do piloto (D090), partes com banco: migrações (papel dono), Postgres e |
 | `tests/integration/test_piloto_numero.py` | Piloto com chip de teste (D090): o operador vincula o número de teste, troca pelo oficial e |
@@ -723,6 +724,7 @@
 | `make tenant` | Cria imobiliária e convida o gestor (NAME="Imobiliária Sol" EMAIL=gestor@...) |
 | `make reset-totp` | Apaga o autenticador de quem perdeu o celular (EMAIL=...) |
 | `make seed-demo` | Cria/renova as agências de turismo de demonstração (Litoral & Trilhas e Kaya); PNID=<número de teste, vai para a Litoral> e DEMO_WHATSAPP_TOKEN no shell |
+| `make sync-kaya` | Leva o catálogo revisado da Kaya (descrições, D125) à conta que já existe; idempotente, não apaga conversas |
 | `make demo-link` | Cria um link de test-drive (LABEL="test-drive da Agência X" [SLUG=...]) |
 | `make template` | Gera a planilha modelo (planilha-modelo.xlsx) e o exemplo Demo Riviera |
 | `make restore` | Restaura um backup e troca o banco (FILE=/backups/... \| latest \| remote); para app, worker e scheduler antes |

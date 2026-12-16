@@ -22,6 +22,7 @@ equipe citam o passeio e não pode se repetir.
 | requisitos | não | Percurso, cuidados e o que levar |
 | nivel | não | Fácil, Fácil a moderado, Moderado, Intermediário a difícil ou Difícil |
 | destaques | não | O que o viajante vai encontrar (cachoeira, mirante, aldeia…) |
+| descricao | não | Texto de apresentação do passeio, como vocês divulgam: vai na ficha completa, em "Sobre a experiência" |
 | criancas | não | Orientação para crianças (ex.: a partir de 7 anos) |
 | link_fotos | não | Link público das fotos (https://) |
 | ativo | não | Sim = oferecido; Não = fica fora; vazio = Sim |

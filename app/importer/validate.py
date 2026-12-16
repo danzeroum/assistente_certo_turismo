@@ -225,7 +225,7 @@ def _tour_data(
         photos_url=_opt_str(values["link_fotos"]), max_guests=_opt_int(values["vagas_maximas"]),
         bedrooms=None, suites=None, bathrooms=None, parking_spots=None, has_pool=None,
         accepts_pets=None, allows_parties=None, ac_in_bedrooms=None, has_wifi=None,
-        has_barbecue=None, beach_distance_m=None, public_notes=None,
+        has_barbecue=None, beach_distance_m=None, public_notes=_opt_str(values["descricao"]),
         modalities=(Modality.PASSEIO,), meeting_point=_opt_str(values["ponto_encontro"]),
         tour_category=parse_tour_category(category) if isinstance(category, str) else None,
         duration=_opt_str(values["duracao"]),

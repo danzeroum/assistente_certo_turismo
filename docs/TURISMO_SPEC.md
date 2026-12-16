@@ -50,6 +50,7 @@ Uma linha por passeio. Basta a aba `Passeios` (a aba `Imoveis` fica opcional).
 | `requisitos` | texto | não | ficha e "cuidados" (percurso, o que levar) |
 | `nivel` | Fácil, Fácil a moderado, Moderado, Intermediário a difícil, Difícil | não | ficha, "qual o mais leve" e recomendação por perfil (D108) |
 | `destaques` | texto (até 300) | não | ficha e "o que vou encontrar" (D108) |
+| `descricao` | texto (até 1500) | não | ficha completa, "Sobre a experiência" (D125); fica em `properties.public_notes`, sem migração |
 | `criancas` | texto (até 200) | não | ficha e "pode levar criança?" (D108); vazio = o consultor orienta |
 | `link_fotos` | https | não | ficha |
 | `ativo` | Sim/Não | não (vazio = Sim) | "Não" fica fora, com aviso |
