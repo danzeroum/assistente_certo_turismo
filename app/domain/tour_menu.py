@@ -144,6 +144,10 @@ def _ordered(tours: Sequence[PropertyData]) -> list[PropertyData]:
     return sorted(tours, key=rank)
 
 
+SAME_NAME_INTRO: Final = "Temos mais de um passeio com esse nome. De qual você quer saber?"
+"""PR 6c: o nome citado casa com mais de um passeio ("cachoeira do elefante")."""
+
+
 def catalog_screen(
     tours: Sequence[PropertyData],
     *,
@@ -151,9 +155,11 @@ def catalog_screen(
     page: int = 0,
     prices: bool,
     trip_known: bool = False,
+    intro: str | None = None,
 ) -> Menu:
     """Passeios numerados e agrupados por nível; o valor por pessoa pela mesma função das
-    listas da conversa. Nada de total do grupo aqui (D118)."""
+    listas da conversa. Nada de total do grupo aqui (D118). `intro` troca a frase de abertura
+    (PR 6c: só os passeios com o nome citado)."""
     scope = _ordered(easy(tours) if only_easy else tours)
     if not scope:
         return Menu(Screen.CATALOG, NO_EASY_TOURS if only_easy else NO_TOURS, ())
@@ -173,7 +179,7 @@ def catalog_screen(
     if paged and start + PAGE_SIZE < len(scope):
         options.append(_action(MAX_DIRECT, Act.MORE, MORE_LABEL, f"{scope_name}-{page + 1}"))
     options.append(_action(0, Act.ROOT, BACK_LABEL))
-    intro = (
+    intro = intro or (
         "Estes são os passeios leves/fáceis:"
         if only_easy
         else "Estes são os nossos passeios, do mais fácil ao mais difícil:"

@@ -5,6 +5,19 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Corrigido (D127, PR 6c)
+- Agência de passeios, na ficha de um passeio:
+  - "dê detalhes da aldeia indígena" abre a ficha da Aldeia, em vez de "Não localizei essa
+    referência";
+  - nome que casa com dois passeios ("cachoeira do elefante") mostra só esses dois para
+    escolher;
+  - "refaça a busca" mostra a lista de passeios, sem repetir a ficha anterior.
+- "Quero fazer a trilha da torre 47 dia 22/12 pra 2 pessoas" mostra a ficha com a data e o total
+  do grupo antes de passar ao consultor, dentro e fora do horário; o resumo do consultor leva a
+  mesma estimativa (A10).
+- "É minha primeira vez fazendo trilha": a lista dos mais leves mostra o valor por pessoa e
+  fecha com "Para ver o total do grupo, me diga a data e quantas pessoas vão." (D118).
+
 ### Adicionado (D126, PR 6b)
 - Ficha do passeio com `📸 *Ver fotos do passeio:* <link>` (coluna `link_fotos`); nunca nas
   listas, e a linha some quando o passeio não tem link.
