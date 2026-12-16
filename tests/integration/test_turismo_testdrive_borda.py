@@ -224,7 +224,8 @@ async def test_b6_same_engine_as_golden_and_modes_differ_only_in_panel(
         filled = [f for f in view.facts if f.value != "—" and f.label != "Modalidade"]
         assert bool(filled) is (mode == "apresentacao")
     assert texts["cliente"] == texts["apresentacao"]
-    assert "*Canoagem no Rio Jaguareguava* (KAYA05)" in texts["cliente"]
+    assert "*Canoagem no Rio Jaguareguava*" in texts["cliente"]
+    assert "(KAYA05)" not in texts["cliente"]  # D125: lista sem o código
     golden = await bt.run_scenario(bt.SCENARIOS[0], FakeLLM())
     card = golden[0].text.split("Opções para", 1)[1]
     assert card.split("\n\n")[0] in texts["cliente"]  # mesma ficha (template) do motor

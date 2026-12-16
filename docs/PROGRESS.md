@@ -1563,3 +1563,26 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
 - Massa: FakeLLM 133 → 138 casos sem falha (BLOQUEADOR 0). Amostra da Maritaca: 42/42 sem
   falha (b13-06 responde animais e chuva e pede data e pessoas; b03-10 termina com o próximo
   passo). Bateria principal da Maritaca: 40/40 sem falha.
+
+## PR 6 · Humanização, storytelling e fidelidade mobile (D125)
+
+- Front `/demo/` e webchat:
+  - modo Cliente sem chips nem sugestões fixas; sugestões só no painel do modo Apresentação;
+  - conversa com 83,5% (iPhone 13) e 80,5% (iPhone SE) do aparelho, com safe-area e `dvh`;
+  - "Recomeçar" no cabeçalho;
+  - *negrito*/_itálico_ seguros.
+- Turismo:
+  - listas enxutas sem código, agrupadas por nível com 🟢 🟡 🟠;
+  - ficha com "Sobre a experiência", bloco 📊 📏 ⏳ 💰 ✅ 📍, nota única e `Ref.:`;
+  - abertura, passagem e microcopy acolhedoras;
+  - emoji relacional limitado e proibido em assuntos sensíveis.
+- Kaya: descrições revisadas (`docs/kaya-revisao-descricoes.md`) e `make sync-kaya`.
+- Testes: `tests/unit/domain/test_tour_humanized.py`, `tests/unit/web/test_demo_mobile.py`,
+  `tests/integration/test_pilot_sync.py`.
+- Massa FakeLLM: 137/177 sem falha, BLOQUEADOR 0. A `main` dá 138: o caso `tur-b06-13`
+  (meia-entrada) só passava porque o jargão removido citava "agência"; o roteamento dele não
+  mudou.
+- Amostra da Maritaca: 41/42 na rodada cheia (1 MENOR de frase de abertura da IA repetida);
+  o caso repetido 3 vezes passou nas 3. Bateria principal da Maritaca: 40/40 sem falha.
+- `verificar.sh`: tudo verde, depois de atualizar uma asserção de integração que esperava o
+  código no título.
