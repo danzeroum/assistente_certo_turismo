@@ -201,3 +201,14 @@ async def test_emoji_alone_on_a_cold_start_opens_no_handoff(emoji: str) -> None:
     reply = await Chat().say(emoji)
     assert reply.handoff is None
     assert reply.state.slots.guests is None and reply.state.slots.check_in is None
+
+
+@pytest.mark.parametrize("emoji", ["👍", "🎉"])
+async def test_emoji_alone_after_the_catalog_screen_is_not_a_choice(emoji: str) -> None:
+    chat = Chat()
+    for text in ("Oi", "1"):
+        await chat.say(text)
+    before = chat.state
+    reply = await chat.say(emoji)
+    assert reply.handoff is None and reply.menu_choice is None
+    assert reply.state.slots == before.slots and reply.state.active_listing_code is None
