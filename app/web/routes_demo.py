@@ -24,21 +24,28 @@ from app.workers.test_drive import TestDriveError, TestDriveService, Visit
 router = APIRouter()
 DEMO_COOKIE: Final = "rd_demo"
 NOINDEX: Final = {"X-Robots-Tag": "noindex, nofollow"}
-_BOLD: Final = re.compile(r"\*([^*\n]+)\*")
+_MARKS: Final = re.compile(r"\*([^*\n]+)\*|(?<![\w])_([^_\n]+)_(?![\w])")
+"""*negrito* e _itálico_ do WhatsApp; o itálico não pega o meio de palavras (nome_de_arquivo)."""
 COOKIE_MAX_AGE: Final = int(max(v[0] for v in td.VALIDITY.values()).total_seconds())
 """O cookie dura o maior prazo de link; a visita no Redis vence com o link."""
 
 
 def whatsapp_text(text: str) -> Markup:
-    """Negrito do WhatsApp (*texto*) com escape de HTML; as quebras ficam no CSS.
+    """Negrito (*texto*) e itálico (_texto_) do WhatsApp com escape de HTML; as quebras ficam
+    no CSS (D125).
 
-    Só literais viram HTML: cada trecho do texto passa por `escape` (dentro ou fora do negrito).
+    Só literais viram HTML: cada trecho do texto passa por `escape` (dentro ou fora da marca).
     """
-    parts = _BOLD.split(text)  # pares = texto comum; ímpares = dentro de *...*
-    return Markup("").join(
-        Markup("<strong>{}</strong>").format(part) if index % 2 else escape(part)
-        for index, part in enumerate(parts)
-    )
+    parts: list[Markup] = []
+    last = 0
+    for match in _MARKS.finditer(text):
+        parts.append(escape(text[last : match.start()]))
+        bold, italic = match.group(1), match.group(2)
+        tag = Markup("<strong>{}</strong>") if bold is not None else Markup("<em>{}</em>")
+        parts.append(tag.format(bold if bold is not None else italic))
+        last = match.end()
+    parts.append(escape(text[last:]))
+    return Markup("").join(parts)
 
 
 templates.env.filters["whatsapp"] = whatsapp_text

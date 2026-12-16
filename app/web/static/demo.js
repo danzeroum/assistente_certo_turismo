@@ -1,4 +1,4 @@
-// Kit de demonstração: limpa o campo depois de enviar e rola as conversas até o fim.
+// Kit de demonstração: limpa o campo depois de enviar e mantém as conversas ancoradas no fim.
 (function () {
   "use strict";
   var vistos = {};
@@ -26,4 +26,15 @@
   document.addEventListener("htmx:oobAfterSwap", rolarTudo);
   document.addEventListener("htmx:afterSettle", rolarTudo);
   document.addEventListener("DOMContentLoaded", rolarTudo);
+  // D125: com o teclado do celular aberto, a última mensagem continua à vista.
+  function ancorar() {
+    document.querySelectorAll(".mensagens").forEach(function (lista) {
+      var caixa = lista.parentElement;
+      if (caixa) caixa.scrollTop = caixa.scrollHeight;
+    });
+  }
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", ancorar);
+  document.addEventListener("focusin", function (evento) {
+    if (evento.target && evento.target.id === "texto") setTimeout(ancorar, 250);
+  });
 })();

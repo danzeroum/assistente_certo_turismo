@@ -1,7 +1,7 @@
 {% macro guest(view, oob) %}
 <div id="msgs-viajante" class="mensagens"{% if oob %} hx-swap-oob="true"{% endif %} data-total="{{ view.messages | length }}{{ 't' if view.typing }}">
   {% if not view.messages %}
-  <p class="sistema">Escreva como um viajante escreveria ou toque numa sugestão. Os passeios, os valores e as datas vêm do catálogo da agência.</p>
+  <p class="sistema">Escreva como um viajante escreveria, do jeito que mandaria no WhatsApp. Os passeios, os valores e as datas vêm do catálogo da agência.</p>
   {% endif %}
   {% for m in view.messages %}
   <div class="balao {{ 'meu' if m.inbound else 'dele' }}"><p>{{ m.text | whatsapp }}</p><time>{{ m.time }}</time></div>
@@ -44,12 +44,15 @@
 {% endmacro %}
 
 {% macro options(view, oob) %}
-<div id="demo-opcoes" class="sugestoes opcoes" role="group" aria-label="Opções"{% if oob %} hx-swap-oob="true"{% endif %}>
+{# D125: desligado por padrão (view.interactive): o visitante digita o número, como no celular. #}
+<div id="demo-opcoes" class="sugestoes opcoes" role="group" aria-label="Opções"{% if oob %} hx-swap-oob="true"{% endif %}{% if not view.interactive or not view.options %} hidden{% endif %}>
+  {% if view.interactive %}
   {% for c in view.options %}
   <form method="post" action="/demo/enviar" hx-post="/demo/enviar" hx-swap="none">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button name="text" value="{{ c.send }}" class="chip">{{ c.label }}</button>
   </form>
   {% endfor %}
+  {% endif %}
 </div>
 {% endmacro %}

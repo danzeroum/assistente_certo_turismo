@@ -581,6 +581,7 @@
 | `tests/unit/test_visit_escalation.py` | Motivo dado ao corretor quando a equipe combina a visita (D089, ajustado na D090). |
 | `tests/unit/test_whatsapp_gateway.py` | — |
 | `tests/unit/test_whatsapp_webhook.py` | — |
+| `tests/unit/web/test_demo_mobile.py` | D125: test-drive com cara de celular de verdade e formatação do WhatsApp segura. |
 
 ### `tests/integration/`
 
