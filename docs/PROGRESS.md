@@ -1586,3 +1586,23 @@ Marcos do SPEC (seção 12). Atualizado ao fim de cada marco.
   o caso repetido 3 vezes passou nas 3. Bateria principal da Maritaca: 40/40 sem falha.
 - `verificar.sh`: tudo verde, depois de atualizar uma asserção de integração que esperava o
   código no título.
+
+## PR 6b · Canais oficiais e fotos da Kaya (D126)
+
+- Link de fotos: reaproveita `photos_url` (coluna `link_fotos`), sem migração. Só na ficha,
+  como `📸 *Ver fotos do passeio:* <link>`; nunca nas listas; some sem link ou sem `https://`.
+- `/demo/`: links `https://` viram `<a target="_blank" rel="noopener noreferrer">` com escape;
+  o webchat já montava links por nós DOM.
+- Perfil da agência: `instagram` (aceita `@perfil` ou o link; guarda o link), `contact_email` e
+  `about`, no JSONB `institutional_profile`, sem migração. No painel, só para agência de
+  passeios; a imobiliária não muda.
+- Conversa: horário de atendimento, "quando o consultor responde?", Instagram, e-mail e "quem
+  são vocês?" respondidos pelo perfil; alerta antifraude com o Instagram oficial.
+- Kaya: 7 links `wa.me/p/...` e perfil oficial no seed e no `make sync-kaya` (com auditoria
+  `settings_changed`, `via: sync-kaya`).
+- `logo_url` ficou de fora: a CSP do `/demo/` só aceita imagem da própria origem
+  (`img-src 'self'`); abrir para um domínio externo pede decisão própria.
+- O telefone da agência dentro do link é mascarado (`[TELEFONE]`) antes de qualquer texto ir à
+  IA; nenhum verificador bloqueia o link no texto enviado ao viajante.
+- Testes: `tests/unit/domain/test_tour_channels.py`, `tests/integration/test_pilot_sync.py`,
+  `tests/integration/test_institutional_profile.py`.

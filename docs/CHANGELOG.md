@@ -5,6 +5,16 @@ versionamento semântico (veja `DECISIONS.md`, D007).
 
 ## [Não lançado]
 
+### Adicionado (D126, PR 6b)
+- Ficha do passeio com `📸 *Ver fotos do passeio:* <link>` (coluna `link_fotos`); nunca nas
+  listas, e a linha some quando o passeio não tem link.
+- Links `https://` clicáveis no `/demo/` (nova aba, `rel="noopener noreferrer"`, com escape).
+- Perfil da agência de passeios com Instagram, e-mail e apresentação: o assistente responde
+  horário de atendimento (sem prometer resposta imediata), canais oficiais e "quem são vocês?"
+  com o texto cadastrado. O alerta de promoção/golpe cita o Instagram oficial.
+- Kaya: links do catálogo oficial do WhatsApp nos 7 passeios e perfil (horário, canais e
+  propósito) no `make seed-demo` e no `make sync-kaya`.
+
 ### Alterado (D125, PR 6)
 - `/demo/` e webchat com cara de celular de verdade:
   - conversa ocupando ≥80% da tela;

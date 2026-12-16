@@ -71,7 +71,9 @@ texto aprovado e nunca inventa regra.
    nível com ícone, duração, valor por pessoa e total do grupo), sem o código. A ficha completa
    (pelo número da opção) traz "Sobre a experiência" (coluna `descricao`; sem ela, os
    destaques), o bloco com ícones (📊 Nível, 📏 Percurso, ⏳ Duração, 💰 Valor, ✅ Incluso,
-   📍 Ponto de encontro), crianças, fotos e `Ref.: <código>` no rodapé. Toda mensagem com valores
+   📍 Ponto de encontro), crianças, `📸 *Ver fotos do passeio:* <link>` (coluna `link_fotos`, só
+   `https://`; sem link, a linha some) e `Ref.: <código>` no rodapé. O link de fotos nunca entra
+   nas listas (D126). Toda mensagem com valores
    ou ficha leva uma única nota em itálico: *"Valores referência do cadastro; nossa equipe valida
    vaga e condições do tempo antes de fechar o passeio."*
 4. **Passagem ao consultor** quando o viajante quer reservar/fechar, negociar ou pedir preço de
@@ -79,6 +81,11 @@ texto aprovado e nunca inventa regra.
    botão Assumir, desfecho e "Devolver para a IA". Silêncio após assumir
    (`human_takeover_minutes`) e `PARAR` (opt-out) como no SPEC.
 5. **Fora do escopo** (emprego, receita…): resposta fixa dizendo que atende turismo.
+6. **Dados da agência (D126):** horário de atendimento, Instagram, e-mail e "quem são vocês" vêm
+   do Perfil da agência (Painel → Configurações → Perfil; os três canais aparecem só para
+   agência de passeios). O horário vem com "Fora desse horário, sua mensagem fica registrada e a
+   equipe responde assim que voltar." (nada de resposta imediata). O que não estiver cadastrado,
+   a equipe passa. O alerta de promoção/golpe cita o Instagram oficial quando cadastrado.
 
 ### 4.1 Perguntas sobre os passeios (D108)
 
@@ -135,6 +142,9 @@ assunto (`app/domain/tour_topics.py`, regex sobre o texto sem acento) e responde
 - **Kaya Ecoturismo (piloto)** — 7 passeios transcritos dos textos da agência (D107).
 
 As duas ficam ativas, marcadas como demonstração, só com passeios e com o chat do site ligado.
+`make sync-kaya` leva à conta da Kaya que já existe o catálogo revisado (descrições e os 7 links
+do catálogo oficial do WhatsApp) e o perfil (horário, Instagram, e-mail, apresentação), sem
+apagar conversas nem mexer em outras agências.
 O comando imprime a URL `https://<PUBLIC_BASE_URL>/experimente/<chave>` de cada uma.
 
 ## 7. Retomada, passagem e página inicial

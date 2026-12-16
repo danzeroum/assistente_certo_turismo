@@ -504,6 +504,7 @@
 | `tests/unit/domain/test_state.py` | Estado da conversa (`conversation.state_json`) e mescla da extração (RF04). |
 | `tests/unit/domain/test_telegram_polish.py` | D062: fotos/link do imóvel em foco sem IA, `/start` do Telegram sem IA e sem mexer no |
 | `tests/unit/domain/test_tenant_admin.py` | Regras puras da gestão de imobiliárias pelo operador (D084). |
+| `tests/unit/domain/test_tour_channels.py` | PR 6b (D126): link de fotos do passeio e canais oficiais da agência, sempre do cadastro. |
 | `tests/unit/domain/test_tour_chat.py` | Conversa de turismo no motor real (FakeLLM), sem banco (D106). |
 | `tests/unit/domain/test_tour_groups.py` | Grupo fechado e lista de interesse (D109): reconhecimento, etapas e resumo, tudo em código. |
 | `tests/unit/domain/test_tour_humanized.py` | PR 6 (D125): textos de turismo humanizados, ícones funcionais e nota única. |

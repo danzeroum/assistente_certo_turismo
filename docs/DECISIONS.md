@@ -3730,3 +3730,56 @@ com teste; a IA continua só extraindo intenção e escrevendo frases sem númer
   - Reescrever "visita" no texto da Kaya: a revisão só corrige a escrita, preservando o texto.
   - Colocar a nota depois do fechamento da busca: a chamada para o próximo passo fica por
     último.
+
+## D126 · Canais oficiais e link de fotos do passeio (PR 6b)
+
+- **Contexto:** a Kaya tem catálogo oficial no WhatsApp Business (um link `wa.me/p/...` por
+  passeio), horário de atendimento, Instagram e e-mail. O viajante pergunta "tem fotos?", "qual
+  o horário?", "quando o consultor responde?" e "qual o Instagram de vocês?".
+- **Decisão:**
+  - **Fotos:**
+    - reaproveitar `photos_url` (coluna `link_fotos` da planilha, já validada como `https://`),
+      sem migração;
+    - mostrar só na ficha (TOUR_DETAIL), como `📸 *Ver fotos do passeio:* <link>`, antes da
+      nota; nas listas nunca;
+    - sem link, ou com link que não seja `https://` sem espaço, a linha some.
+  - **Links no front:**
+    - o `/demo/` transforma só `https://` em `<a target="_blank" rel="noopener noreferrer">`,
+      com escape do endereço e do texto;
+    - pontuação final fica fora do link;
+    - o webchat já fazia o mesmo com nós DOM.
+  - **Perfil da agência:**
+    - `instagram`, `contact_email` e `about` entram no JSONB `institutional_profile`, sem
+      migração;
+    - o Instagram aceita `@perfil` ou o link e é guardado como `https://www.instagram.com/perfil`;
+    - o e-mail é conferido e guardado em minúsculas;
+    - erro de formato tem mensagem própria no painel e na CLI.
+  - **Tópicos opcionais:**
+    - os novos tópicos são opcionais, e a ausência não entra na lista de "não cadastrado" das
+      respostas institucionais;
+    - no painel, só aparecem para agência de passeios. Por isso a imobiliária não muda, e um
+      campo fora do formulário é mantido ao salvar.
+  - **Conversa (turismo):**
+    - perguntas sobre a agência (horário de atendimento, quando o consultor responde, Instagram,
+      e-mail, "quem são vocês") têm rota determinística, `agency_info`;
+    - as expressões são estritas: "que horas sai a trilha?" e "vi vocês no Instagram, que
+      passeios…" seguem para os passeios;
+    - o horário vem com "Fora desse horário, sua mensagem fica registrada e a equipe responde
+      assim que voltar.", sem prometer resposta imediata;
+    - campo não cadastrado: "a equipe da agência te passa certinho";
+    - o alerta de promoção/golpe cita o Instagram oficial de forma orientativa, sem dizer se a
+      postagem é verdadeira.
+  - **Kaya:**
+    - os 7 links e o perfil (horário, região, Instagram, e-mail e o propósito "explorar para
+      conhecer e conhecer para cuidar") entram no seed;
+    - `make sync-kaya` também atualiza o perfil, só quando muda, e grava `settings_changed`
+      com `via: sync-kaya`.
+  - **Privacidade:**
+    - o telefone da agência no link é mascarado antes de qualquer texto ir à IA (`mask_pii`);
+    - o texto ao viajante sai do template, sem passar pela IA.
+- **Alternativas descartadas:**
+  - Coluna nova `catalog_url`: duplicaria `photos_url`.
+  - Link de fotos nas listas: polui a lista enxuta da D125.
+  - `logo_url` no cabeçalho do `/demo/`: a CSP só aceita imagem da própria origem, e abrir para
+    domínio externo é decisão à parte.
+  - Rota por palavra solta ("instagram", "horário"): sequestraria pedidos de passeio.
