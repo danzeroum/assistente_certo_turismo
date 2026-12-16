@@ -98,7 +98,8 @@ def test_hero_mock_shows_the_conversation_and_the_team_card(panel: PanelClient) 
     offer = TourOffer(tour, tour.price_per_person_cents, 3, total, over_budget=False)
     lines = [line for line in render_tour_card(offer).split("\n") if not line.startswith("Fotos:")]
     bubble = re.sub(r"\*([^*]+)\*", r"<strong>\1</strong>", "<br>".join(lines))
-    assert f'<p class="fala assistente">{bubble}<br>' in figure and TOUR_LEGAL_NOTICE in figure
+    note = f"<em>{TOUR_LEGAL_NOTICE.strip('_')}</em>"  # D125: a nota única, em itálico
+    assert f'<p class="fala assistente">{bubble}<br>' in figure and note in figure
     order = {"modality": "passeio", "guests": 3, "check_in": "2027-01-20",
              "neighborhood": "Ilhabela"}  # fmt: skip
     card = (ROOT / "app" / "web" / "templates" / "panel" / "_handoff_card.html").read_text()

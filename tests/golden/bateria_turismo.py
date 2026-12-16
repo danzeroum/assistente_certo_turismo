@@ -531,12 +531,22 @@ def _easy(catalog: Catalog, code: str) -> bool:
     return bool(prop and prop.tour_level in EASY_LEVELS)
 
 
+def _without_agency_story(text: str, catalog: Catalog) -> str:
+    """Tira só o parágrafo "Sobre a experiência" que repete, letra por letra, o texto da própria
+    agência no catálogo (D125: "após a visita aos atrativos" é da Kaya). O resto da resposta,
+    escrito pelo assistente, segue na varredura de vocabulário."""
+    for prop in catalog.properties:
+        if prop.public_notes:
+            text = text.replace(prop.public_notes, "")
+    return text
+
+
 def universal_failures(
     scenario: Scenario, step: Step, result: TurnResult, catalog: Catalog
 ) -> list[Failure]:
     text = result.text
     failures: list[Failure] = []
-    leaked = {m.lower() for m in REAL_ESTATE.findall(text)} - {
+    leaked = {m.lower() for m in REAL_ESTATE.findall(_without_agency_story(text, catalog))} - {
         t.lower() for t in scenario.allow_terms
     }
     if leaked:

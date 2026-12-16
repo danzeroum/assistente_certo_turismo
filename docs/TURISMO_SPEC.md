@@ -67,10 +67,13 @@ texto aprovado e nunca inventa regra.
    pedidos, com vagas para o grupo. Com valor informado, o total do grupo precisa caber; se
    nada couber, mostra os 3 mais próximos acima, marcados. Ordem: mais barato primeiro (ou o
    mais caro, se pedido).
-3. **Ficha (Jinja):** título, código, categoria, destino, duração, ponto de encontro, valor por
-   pessoa e total do grupo, inclui, requisitos e sempre:
-   *"Sujeito à confirmação de disponibilidade e condições climáticas."* + aviso legal de que a
-   reserva só vale após a confirmação do consultor.
+3. **Cards e ficha (Jinja, D125):** na lista da busca, card enxuto (nome, categoria, destino,
+   nível com ícone, duração, valor por pessoa e total do grupo), sem o código. A ficha completa
+   (pelo número da opção) traz "Sobre a experiência" (coluna `descricao`; sem ela, os
+   destaques), o bloco com ícones (📊 Nível, 📏 Percurso, ⏳ Duração, 💰 Valor, ✅ Incluso,
+   📍 Ponto de encontro), crianças, fotos e `Ref.: <código>` no rodapé. Toda mensagem com valores
+   ou ficha leva uma única nota em itálico: *"Valores referência do cadastro; nossa equipe valida
+   vaga e condições do tempo antes de fechar o passeio."*
 4. **Passagem ao consultor** quando o viajante quer reservar/fechar, negociar ou pedir preço de
    grupo, pagar, cancelar, reclamar, pede roteiro personalizado ou uma pessoa. Mesma fila,
    botão Assumir, desfecho e "Devolver para a IA". Silêncio após assumir

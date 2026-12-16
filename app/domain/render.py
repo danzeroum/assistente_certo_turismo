@@ -15,7 +15,7 @@ from typing import Any, Final
 
 from jinja2 import Environment, StrictUndefined, select_autoescape
 
-from app.domain import money
+from app.domain import money, tour_style
 from app.domain.catalog import (
     TOUR_CATEGORY_LABELS,
     TOUR_LEVEL_LABELS,
@@ -268,11 +268,8 @@ def _monthly_total(prop: PropertyData) -> int | None:
 def render_brief(prop: PropertyData, enabled: Sequence[Modality]) -> str:
     """Imóvel citado pelo código, sem busca antes (D060): título, tipo/bairro e o preço de cada
     modalidade atendida, todos do cadastro aprovado, + aviso legal."""
-    if prop.offers(Modality.PASSEIO):
-        card = _BRIEF.render(
-            p=prop, details=_tour_details(prop), prices=_brief_prices(prop, enabled)
-        ).strip()
-        return f"{card}\n{TOUR_CONDITIONS}\n\n{TOUR_LEGAL_NOTICE}"
+    if prop.offers(Modality.PASSEIO):  # PR 6 (D125): a mesma ficha rica do menu
+        return render_tour_detail(prop, prices=True)
     card = _BRIEF.render(
         p=prop, details=_listing_details(prop), prices=_brief_prices(prop, enabled)
     ).strip()
@@ -587,8 +584,8 @@ INFO_FALLBACK: Final = (
 )
 _BACK_TO_SEARCH: Final = "Se quiser, sigo com a busca ou agendo uma visita."
 TOUR_INFO_FALLBACK: Final = (
-    "Essa informação não consta no cadastro da agência; a equipe confirma com você. Se quiser, "
-    "chamo um consultor, e enquanto isso sigo com a busca de passeios."
+    "Essa eu ainda não tenho anotada aqui, mas a equipe da agência te responde certinho. Se "
+    "quiser, chamo um consultor; enquanto isso, sigo te mostrando os passeios."
 )
 _TOUR_BACK_TO_SEARCH: Final = "Se quiser, sigo com a busca de passeios ou chamo um consultor."
 
@@ -715,6 +712,26 @@ def question_for(missing: Sequence[str]) -> str:
 def intro(assistant_name: str, tenant_name: str, privacy_url: str) -> str:
     """RF02: toda primeira resposta se identifica como assistente virtual e traz o aviso."""
     return f"Olá! Sou {_who(assistant_name, tenant_name)}. Aviso de privacidade: {privacy_url}"
+
+
+def tour_intro(assistant_name: str, tenant_name: str, privacy_url: str, *, warm: bool) -> str:
+    """RF02 na agência de turismo (PR 6, D125): saudação acolhedora (com um emoji relacional só
+    quando `warm`: nunca em assunto sensível) e o aviso de privacidade, discreto, logo abaixo."""
+    greeting = "Olá! 🌿" if warm else "Olá!"
+    return (
+        f"{greeting} Sou {_who(assistant_name, tenant_name)}. Que bom ter você por aqui!\n"
+        f"Aviso de privacidade: {privacy_url}"
+    )
+
+
+def tour_handoff(tenant_name: str, *, chosen: bool) -> str:
+    """Passagem na agência de turismo (PR 6, D125): o nome da agência vem do cadastro. Com um
+    passeio escolhido ("Quero reservar"), a comemoração; sem escolha, só o combinado."""
+    lead = "Boa escolha! 🎉" if chosen else "Combinado!"
+    return (
+        f"{lead} Já deixei tudo anotado aqui e passei para a equipe da {tenant_name} continuar "
+        "com você por aqui."
+    )
 
 
 def _who(assistant_name: str, tenant_name: str) -> str:
@@ -1224,12 +1241,11 @@ VISIT_NOTHING_TO_CANCEL: Final = (
 
 # --- Passeios, pacotes e roteiros (D106) -----------------------------------------------
 
-TOUR_CONDITIONS: Final = "Sujeito à confirmação de disponibilidade e condições climáticas."
-"""Vai em toda ficha de passeio: o sistema não controla vagas, horários nem o tempo."""
-TOUR_LEGAL_NOTICE: Final = (
-    "Valores por pessoa do cadastro da agência; a reserva só vale depois da confirmação do "
-    "consultor."
-)
+TOUR_LEGAL_NOTICE: Final = tour_style.TOUR_NOTE
+"""PR 6 (D125): a nota única em itálico, uma vez por mensagem com valores ou ficha, junta o que
+antes eram duas frases repetidas por card ("Sujeito à confirmação de disponibilidade e
+condições climáticas" e "a reserva só vale depois da confirmação do consultor"): o sistema não
+controla vagas nem o tempo, e quem fecha o passeio é a equipe."""
 TOUR_QUESTIONS: Final = {
     "both": (
         "Para qual data seria o passeio e para quantas pessoas, contando as crianças? "
@@ -1245,8 +1261,8 @@ TOUR_PACE_NOTE: Final = {
 }
 """D109: a ordem da busca seguiu o perfil dito; o viajante vê por que a lista começa assim."""
 TOUR_NO_RESULTS: Final = (
-    "Não encontrei passeios na nossa base para esse pedido. Se quiser, mude o destino, o tipo "
-    "de passeio ou o número de pessoas, ou peça para falar com um consultor."
+    "Nenhum passeio casou com esse pedido agora. Se quiser, mude o destino, o tipo de passeio "
+    "ou o número de pessoas, ou digite *menu* para ver todas as opções."
 )
 TOUR_ACKNOWLEDGE: Final = (
     "Fico à disposição! Se algum passeio interessar, me diga qual que eu chamo um consultor "
@@ -1343,7 +1359,7 @@ TOUR_NEED_REFERENCE: Final = (
     "De qual passeio você está falando? Pode me dizer o número da opção ou o código."
 )
 TOUR_ATTRIBUTE_UNKNOWN: Final = (
-    "Essa informação não consta no cadastro do passeio; a equipe da agência confirma com você. "
+    "Essa eu ainda não tenho anotada aqui, mas a equipe da agência te responde certinho. "
     "Quer que eu chame um consultor?"
 )
 TOUR_ADDRESS_POLICY: Final = (
@@ -1368,90 +1384,103 @@ TOUR_PRIVACY_REFUSAL: Final = (
 )
 
 _TOUR_CARD = _env.from_string(
-    """*{{ p.title }}* ({{ p.code }})
+    """*{{ p.title }}*
 {% if details %}
 {{ details }}
 {% endif %}
 {% if p.duration %}
-Duração: {{ p.duration }}
+⏳ Duração: {{ p.duration }}
 {% endif %}
-{% if p.highlights %}
-Destaques: {{ p.highlights }}
-{% endif %}
-{% if p.meeting_point %}
-Ponto de encontro: {{ p.meeting_point }}
-{% endif %}
-Valor: {{ price }}
-{% if p.includes %}
-Inclui: {{ p.includes }}
-{% endif %}
-{% if p.requirements %}
-Requisitos: {{ p.requirements }}
-{% endif %}
-{% if p.children_info %}
-Crianças: {{ p.children_info }}
-{% endif %}
+💰 Valor: {{ price }}
 {% if o.over_budget %}
 Acima do valor informado.
-{% endif %}
-{% if p.photos_url %}
-Fotos: {{ p.photos_url }}
-{% endif %}
-{{ conditions }}"""
+{% endif %}"""
 )
+"""Card enxuto das listas da busca (PR 6, D125): nome, nível, duração e valor. O resto da ficha
+fica a um número de distância; o código do passeio não aparece na lista."""
 
 
-def _tour_details(prop: PropertyData) -> str:
+def _tour_details(prop: PropertyData, *, level: bool = True) -> str:
     parts = [TOUR_CATEGORY_LABELS[prop.tour_category]] if prop.tour_category else []
     if prop.neighborhood:
         parts.append(prop.neighborhood)
-    if prop.tour_level:
-        parts.append(f"Nível {TOUR_LEVEL_LABELS[prop.tour_level].lower()}")
+    if level and prop.tour_level:
+        icon = tour_style.LEVEL_ICONS.get(prop.tour_level)
+        named = f"Nível {TOUR_LEVEL_LABELS[prop.tour_level].lower()}"
+        parts.append(f"{icon} {named}" if icon else named)
     return " · ".join(parts)
+
+
+def _group_price(offer: TourOffer) -> str:
+    return group_price_text(
+        offer.price_per_person_cents, plural(offer.people, "pessoa", "pessoas"),
+        offer.total_cents,
+    )  # fmt: skip
 
 
 def render_tour_card(offer: TourOffer) -> str:
     return _TOUR_CARD.render(
         p=offer.property, o=offer, details=_tour_details(offer.property),
-        price=group_price_text(
-            offer.price_per_person_cents, plural(offer.people, "pessoa", "pessoas"),
-            offer.total_cents,
-        ),
-        conditions=TOUR_CONDITIONS,
+        price=_group_price(offer),
     ).strip()  # fmt: skip
 
 
 _TOUR_DETAIL = _env.from_string(
-    """*{{ p.title }}* ({{ p.code }})
+    """*{{ p.title }}*
 {% if details %}
 {{ details }}
 {% endif %}
-{% if p.duration %}
-Duração: {{ p.duration }}
+{% if about %}
+
+*Sobre a experiência*
+{{ about }}
 {% endif %}
-{% if p.highlights %}
-Destaques: {{ p.highlights }}
-{% endif %}
-{% if p.meeting_point %}
-Ponto de encontro: {{ p.meeting_point }}
-{% endif %}
-{% if price %}
-Valor: {{ price }}
-{% endif %}
-{% if p.includes %}
-Inclui: {{ p.includes }}
+
+{% if level %}
+📊 Nível: {{ level }}
 {% endif %}
 {% if p.requirements %}
-Requisitos: {{ p.requirements }}
+{{ route }}: {{ p.requirements }}
+{% endif %}
+{% if p.duration %}
+⏳ Duração: {{ p.duration }}
+{% endif %}
+{% if price %}
+💰 Valor: {{ price }}
+{% endif %}
+{% if p.includes %}
+✅ Incluso: {{ p.includes }}
+{% endif %}
+{% if p.meeting_point %}
+📍 Ponto de encontro: {{ p.meeting_point }}
 {% endif %}
 {% if p.children_info %}
 Crianças: {{ p.children_info }}
 {% endif %}
+{% if over_budget %}
+Acima do valor informado.
+{% endif %}
 {% if p.photos_url %}
 Fotos: {{ p.photos_url }}
 {% endif %}
-{{ conditions }}"""
+
+{{ note }}
+{{ ref }}"""
 )
+"""Ficha completa (PR 6, D125): "Sobre a experiência" (texto da agência; sem texto, os
+destaques; sem nenhum, some), o bloco técnico com os ícones do mapa fechado, a nota única em
+itálico e o código discreto no rodapé."""
+
+
+def _tour_detail_text(prop: PropertyData, price: str | None, *, over_budget: bool) -> str:
+    level = TOUR_LEVEL_LABELS[prop.tour_level] if prop.tour_level else None
+    route = tour_style.route_label(prop.requirements) if prop.requirements else ""
+    text = _TOUR_DETAIL.render(
+        p=prop, details=_tour_details(prop, level=False), about=prop.public_notes or prop.highlights,
+        level=level, route=route, price=price, over_budget=over_budget,
+        note=tour_style.TOUR_NOTE, ref=tour_style.reference(prop.code),
+    )  # fmt: skip
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def render_tour_detail(prop: PropertyData, *, prices: bool) -> str:
@@ -1459,9 +1488,7 @@ def render_tour_detail(prop: PropertyData, *, prices: bool) -> str:
     cadastro (se a agência mostra) e nunca o total do grupo, que pede data e pessoas."""
     cents = prop.price_per_person_cents
     price = unit_price_text(cents) if prices and cents is not None else None
-    return _TOUR_DETAIL.render(
-        p=prop, details=_tour_details(prop), price=price, conditions=TOUR_CONDITIONS
-    ).strip()
+    return _tour_detail_text(prop, price, over_budget=False)
 
 
 TOUR_ESTIMATE_CAVEAT: Final = "estimativa pelo cadastro; o consultor confirma valor e vaga"
@@ -1470,21 +1497,18 @@ TOUR_ESTIMATE_CAVEAT: Final = "estimativa pelo cadastro; o consultor confirma va
 def tour_handoff_estimate(offer: TourOffer) -> str:
     """Total estimado no resumo da passagem (PR 5c, A10): o mesmo formatador da ficha (D118),
     sempre com a ressalva de que quem confirma é o consultor."""
-    price = group_price_text(
-        offer.price_per_person_cents, plural(offer.people, "pessoa", "pessoas"),
-        offer.total_cents,
-    )  # fmt: skip
-    return f"{price} ({TOUR_ESTIMATE_CAVEAT})"
+    return f"{_group_price(offer)} ({TOUR_ESTIMATE_CAVEAT})"
 
 
 def render_tour_quote(offer: TourOffer, tour_date: date) -> str:
     """Ficha de um passeio escolhido no menu com data e pessoas (PR 4): sem o "1)" das listas
-    (os números da tela são as ações), com o total calculado pelo código e o aviso legal."""
-    return "\n\n".join([f"Para {br_date(tour_date)}:", render_tour_card(offer), TOUR_LEGAL_NOTICE])
+    (os números da tela são as ações), com o total calculado pelo código e a nota única."""
+    card = _tour_detail_text(offer.property, _group_price(offer), over_budget=offer.over_budget)
+    return f"Para {br_date(tour_date)}:\n\n{card}"
 
 
 def render_tours(outcome: TourOutcome, tour_date: date | None) -> str:
-    """Fichas numeradas de passeio (o viajante pode dizer "o segundo") + aviso legal, sempre.
+    """Cards numerados de passeio (o viajante pode dizer "o segundo") + a nota única, sempre.
     Valores, data e códigos só daqui: o LLM nunca os escreve (D106)."""
     header = []
     if tour_date is not None:

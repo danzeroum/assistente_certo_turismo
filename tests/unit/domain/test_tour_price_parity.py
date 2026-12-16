@@ -29,7 +29,7 @@ _UNIT = re.compile(r"R\$ [\d.]+,\d{2} por pessoa")
 
 def _price_in(text: str, tour: PropertyData) -> str:
     """Valor por pessoa do passeio: na linha dele (listas) ou na linha "Valor:" da ficha."""
-    line = next(line for line in text.splitlines() if f"({tour.code})" in line)
+    line = next(line for line in text.splitlines() if f"*{tour.title}*" in line)
     found = _UNIT.search(line) or _UNIT.search(text.split("Valor:", 1)[-1])
     assert found is not None, line
     return found.group(0)

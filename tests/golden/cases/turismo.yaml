@@ -15,7 +15,7 @@
       expect:
         action: answer_tour
         topic: tipos
-        contains: ["Estes são os passeios que temos hoje:", "*Canoagem no Rio Jaguareguava* (KAYA05): Aventura · nível fácil · 3 horas · R$ 120,00 por pessoa", "Para ver o total do grupo, me diga a data e quantas pessoas vão"]
+        contains: ["Estes são os passeios que temos hoje:", "*Canoagem no Rio Jaguareguava*: Aventura · 🟢 nível fácil · 3 horas · R$ 120,00 por pessoa", "Para ver o total do grupo, me diga a data e quantas pessoas vão"]
         not_contains: ["pessoas: R$", "pessoa: R$", "corretor", "imóvel"]
 
 - id: T02
@@ -28,7 +28,7 @@
         action: answer_tour
         topic: mais_leve
         cited: [KAYA02, KAYA03, KAYA05]
-        contains: ["os mais leves são", "*Trilha d'Água* (KAYA02): nível fácil · 5,4 km"]
+        contains: ["Os de nível mais leve são:", "*Trilha d'Água*: 🟢 nível fácil · 5,4 km"]
         not_contains: ["Torre 47", "Elefante"]
 
 - id: T03
@@ -88,7 +88,7 @@
       expect:
         action: answer_tour
         topic: recomendacao
-        contains: ["Depende do que vocês procuram", "• Para ir com calma:", "• Para quem tem mais preparo:", "• Cultura e tradição: *Aldeia Indígena do Rio Silveira* (KAYA03)"]
+        contains: ["Depende do que vocês procuram", "• Para ir com calma:", "• Para quem tem mais preparo:", "• Cultura e tradição: *Aldeia Indígena do Rio Silveira*"]
         not_contains: ["o melhor é", "eu acho", "imperdível"]
 
 - id: T08
@@ -119,7 +119,7 @@
   description: Reserva citando o passeio pelo nome, sem busca antes
   turns:
     - guest: Quero reservar a trilha d'água
-      expect: {action: handoff, handoff: choose, chosen: KAYA02, contains: ["*Trilha d'Água* (KAYA02)", "R$ 110,00 por pessoa"]}
+      expect: {action: handoff, handoff: choose, chosen: KAYA02, contains: ["*Trilha d'Água*", "💰 Valor: R$ 110,00 por pessoa", "Ref.: KAYA02"]}
 
 - id: T10
   kind: fluxo
@@ -127,7 +127,7 @@
   description: Data e grupo com crianças é busca (não pergunta sobre crianças)
   turns:
     - guest: Somos 4 adultos e 2 crianças, dia 20/12, o que tem?
-      expect: {action: search, contains: ["6 pessoas: R$", "Sujeito à confirmação de disponibilidade e condições climáticas."]}
+      expect: {action: search, contains: ["6 pessoas: R$", "_Valores referência do cadastro; nossa equipe valida vaga e condições do tempo antes de fechar o passeio._"]}
 
 - id: T11
   kind: fluxo
@@ -143,7 +143,7 @@
   description: Medo da travessia de rio responde com os pontos de atenção cadastrados
   turns:
     - guest: É perigoso atravessar o rio?
-      expect: {action: answer_tour, topic: cuidados, contains: ["Pontos de atenção, pelo que a agência informou:", "ancoragem instalada pelos guias"]}
+      expect: {action: answer_tour, topic: cuidados, contains: ["Pontos de atenção de cada passeio:", "ancoragem instalada pelos guias"]}
 
 - id: T13
   kind: fluxo
@@ -159,7 +159,7 @@
   description: Quer algo cultural, pede indicação
   turns:
     - guest: Qual vocês indicam pra quem gosta de cultura?
-      expect: {action: answer_tour, topic: recomendacao, contains: ["Cultura e tradição: *Aldeia Indígena do Rio Silveira* (KAYA03)"]}
+      expect: {action: answer_tour, topic: recomendacao, contains: ["Cultura e tradição: *Aldeia Indígena do Rio Silveira*"]}
 
 - id: T15
   kind: fluxo
@@ -226,7 +226,7 @@
       expect:
         action: answer_tour
         topic: criancas
-        contains: ["Sobre crianças, pelo que a agência informou:", "*Passeio de Lancha pelas Ilhas de Paraty* (PTY01): Livre para todas as idades", "*Trilha das 7 Praias* (UBA02): A partir de 14 anos", "Nos demais, o consultor confirma"]
+        contains: ["Sobre crianças:", "*Passeio de Lancha pelas Ilhas de Paraty*: Livre para todas as idades", "*Trilha das 7 Praias*: A partir de 14 anos", "Nos demais, o consultor confirma"]
 
 - id: T21
   kind: fluxo
@@ -275,13 +275,17 @@
 - id: T26
   kind: fluxo
   catalog: litoral
-  description: Ficha mostra nível, destaques e crianças quando a agência informou
+  description: Lista enxuta com nível e total; a ficha (pelo número) mostra destaques e crianças (D125)
   turns:
     - guest: Passeio de escuna em Ilhabela dia 20/01 para 3 pessoas
       expect:
         action: search
         offers: [ILHA01]
-        contains: ["Passeio de barco · Ilhabela · Nível fácil", "Destaques: Três praias de água calma", "Crianças: Indicado para famílias", "3 pessoas: R$ 540,00"]
+        contains: ["Passeio de barco · Ilhabela · 🟢 Nível fácil", "3 pessoas: R$ 540,00"]
+        not_contains: ["(ILHA01)", "Destaques:"]
+    - guest: "1"
+      expect:
+        contains: ["*Sobre a experiência*\nTrês praias de água calma", "📊 Nível: Fácil", "Crianças: Indicado para famílias", "3 pessoas: R$ 540,00", "Ref.: ILHA01"]
 
 # --- Perfil dito na conversa ordena a busca (D109) ---------------------------------------------
 

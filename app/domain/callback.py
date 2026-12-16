@@ -33,6 +33,7 @@ _DECLINE: Final = (
 # com "por aqui" num canal sem retorno.
 _WITHOUT_RETURN: Final = (
     (", que continua o atendimento por aqui.", "."),
+    (" continuar com você por aqui.", " continuar com você."),  # passagem de turismo (D125)
     (" Um consultor vai continuar a conversa com você por aqui.",
      " Um consultor vai continuar o atendimento."),
     (", que continua por aqui.", "."),

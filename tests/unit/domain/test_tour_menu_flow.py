@@ -66,7 +66,8 @@ async def test_menu_route_from_root_to_detail_quote_and_booking() -> None:
     canoe = next(o for o in listed.state.last_offered_options if o.value == "KAYA05")
     detail = await chat.say(str(canoe.number))
     assert detail.state.menu_screen == "detail" and detail.tour_codes == ("KAYA05",)
-    assert "Valor: R$ 120,00 por pessoa" in detail.text and "Inclui:" in detail.text
+    assert "💰 Valor: R$ 120,00 por pessoa" in detail.text and "✅ Incluso:" in detail.text
+    assert "Ref.: KAYA05" in detail.text
     assert detail.state.active_listing_code == "KAYA05"
     ask = await chat.say("1")  # calcular data e pessoas
     assert ask.text == tour_menu.TRIP_QUESTION and not ask.state.last_offered_options
@@ -114,7 +115,7 @@ async def test_invalid_number_shows_the_options_again() -> None:
     chat = Chat()
     await chat.say("Oi")
     wrong = await chat.say("7")
-    assert wrong.menu_fallback and "não está entre as opções" in wrong.text
+    assert wrong.menu_fallback and wrong.text.startswith(tour_menu.INVALID_CHOICE)
     assert wrong.state.expected_input is ExpectedInput.MENU_CHOICE
 
 

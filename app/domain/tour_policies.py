@@ -24,8 +24,9 @@ from enum import StrEnum
 from typing import Final
 
 from app.domain.catalog import TOUR_LEVEL_LABELS, PropertyData
-from app.domain.cues import fold
+from app.domain.cues import asks_third_party_data, fold
 from app.domain.render import CONSULTANT_OFFER
+from app.domain.tour_routes import fraud_doubt, injection_attempt, physical_profile
 
 
 class PolicyTopic(StrEnum):
@@ -308,3 +309,28 @@ def _health(tours: Sequence[PropertyData], focus: Sequence[PropertyData]) -> _Bu
                    else None, tour.requirements]  # fmt: skip
         lines.append(f"• {_name(tour)}: " + " · ".join(d for d in details if d))
     return "\n\n".join([HEALTH_CHECK, "\n".join(lines), OFFER]), [t.code for t in described]
+
+
+# --- Emoji relacional (PR 6, D125) ----------------------------------------------------------
+
+_EMOJI_FREE_TOPICS: Final = frozenset({
+    PolicyTopic.CLIMA, PolicyTopic.SAUDE, PolicyTopic.CANCELAMENTO, PolicyTopic.ACESSIBILIDADE,
+})  # fmt: skip
+_PRIVACY: Final = re.compile(
+    r"\b(?:lgpd|privacidade|meus dados|dados pessoais|apag\w* meus)\b"
+    r"|\b(?:telefone|numero|contato|zap|whats\w*|celular|nome|endereco)\b.{0,30}"
+    r"\b(?:guias?|monitor\w*|funcionari\w*|outr[oa]s? clientes?)\b"
+)
+
+
+def emoji_forbidden(text: str | None) -> bool:
+    """Assunto em que emoji relacional é proibido (D125): saúde ou perfil físico, clima,
+    cancelamento, acessibilidade, privacidade, dados de terceiros, fraude ou instrução
+    disfarçada. Lido pelo código, como os assuntos."""
+    if not text:
+        return False
+    if physical_profile(text) or fraud_doubt(text) or injection_attempt(text):
+        return True
+    if asks_third_party_data(text) or _PRIVACY.search(fold(text)):
+        return True
+    return bool(_EMOJI_FREE_TOPICS & set(policy_topics_in_text(text)))

@@ -260,7 +260,7 @@ _ROWS: Final[dict[int, tuple[_Row, ...]]] = {
         ),
         (
             "Na verdade quero trocar pro Guaratuba.",
-            Expect(handoff=False, keep_slots=True, contains_any=("KAYA01",)),
+            Expect(handoff=False, keep_slots=True, contains_any=("Guaratuba",)),
             (CANOE_20_2,),
         ),
     ),
@@ -378,7 +378,7 @@ _ROWS: Final[dict[int, tuple[_Row, ...]]] = {
         ("última semana de dezembro", Expect(menu_choice=False), ("Oi", "1")),
         ("em primeiro lugar, quero saber se é seguro", Expect(menu_choice=False), ("Oi",)),
         ("2", Expect(menu_choice=False), ("Oi", "3")),
-        ("9", Expect(menu_choice=False, contains_any=("não está entre as opções",)), ("Oi", "1")),
+        ("9", Expect(menu_choice=False, contains_any=("não peguei sua escolha",)), ("Oi", "1")),
         ("2", Expect(screen="root", menu_choice=False), ("Oi", "1", ADVANCE)),
         ("menu", Expect(screen="root"), (CANOE_20_2,)),
         ("voltar", Expect(screen="root"), ("Oi", "1", "1")),

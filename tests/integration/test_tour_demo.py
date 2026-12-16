@@ -90,8 +90,8 @@ async def test_try_page_chat_card_and_consultant_handoff(
     await worker.drain()
     got = _poll_site(panel, key, token)
     answer = got["mensagens"][-1]["texto"]
-    assert "Opções para 20/12/2026:" in answer and "(PTY0" in answer
-    assert render.TOUR_CONDITIONS in answer and "por pessoa" in answer
+    assert "Opções para 20/12/2026:" in answer and "(PTY0" not in answer  # D125: sem código
+    assert render.TOUR_LEGAL_NOTICE in answer and "por pessoa" in answer
     assert "corretor" not in answer.lower() and "imóvel" not in answer.lower()
     # PR 4: a lista da busca vira botões (o texto numerado continua na mensagem).
     assert got["opcoes"] and got["opcoes"][0]["enviar"] == "1"

@@ -44,7 +44,7 @@
   </div>
   {#- Exemplo fictício, visto do WhatsApp da agência (D096): o viajante à esquerda e o que a
       agência envia à direita, como no app. O balão do assistente repete a ficha que o código monta
-      (`render.render_tour_card`, sem a linha do link de fotos, e `TOUR_LEGAL_NOTICE`). O cartão
+      (`render.render_tour_card` e a nota única `TOUR_LEGAL_NOTICE`, em itálico; D125). O cartão
       de baixo repete `panel/_handoff_card.html` com uma passagem aberta como o consultor a vê antes
       de assumir: resumo de `summary_text`, motivo de `reason_label`, valor de `option_estimate` e o
       aviso do cartão. O teste de integração confere esses textos contra o código. -#}
@@ -53,7 +53,7 @@
     <div class="landing-conversa" aria-hidden="true">
       <p class="fala hospede">Oi! Tem passeio de escuna em Ilhabela dia 20/01 pra 3 pessoas?</p>
       <p class="fala-autor">Assistente</p>
-      <p class="fala assistente"><strong>Escuna Volta à Ilha</strong> (ILHA01)<br>Passeio de barco · Ilhabela · Nível fácil<br>Duração: 6 horas<br>Destaques: Três praias de água calma com paradas para banho<br>Ponto de encontro: Píer da Vila, Ilhabela<br>Valor: R$ 180,00 por pessoa · 3 pessoas: R$ 540,00<br>Inclui: Paradas para banho em 3 praias, frutas e água a bordo<br>Requisitos: Levar protetor solar<br>Crianças: Indicado para famílias; crianças até 5 anos não pagam<br>Sujeito à confirmação de disponibilidade e condições climáticas.<br><span class="aviso-valor">Valores por pessoa do cadastro da agência; a reserva só vale depois da confirmação do consultor.</span></p>
+      <p class="fala assistente"><strong>Escuna Volta à Ilha</strong><br>Passeio de barco · Ilhabela · 🟢 Nível fácil<br>⏳ Duração: 6 horas<br>💰 Valor: R$ 180,00 por pessoa · 3 pessoas: R$ 540,00<br><span class="aviso-valor"><em>Valores referência do cadastro; nossa equipe valida vaga e condições do tempo antes de fechar o passeio.</em></span></p>
       <p class="fala hospede">Quero esse. Como faço pra reservar?</p>
     </div>
     <div class="landing-tela-barra"><span>Conversas para a equipe</span><span>Hoje</span></div>

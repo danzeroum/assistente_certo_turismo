@@ -152,6 +152,7 @@
 | `app/domain/tour_price.py` | Preço de passeio em texto: uma função só para todas as rotas (PR 4, emenda à D108/D115). |
 | `app/domain/tour_refine.py` | Refinamento de uma lista de passeios já mostrada (D114, R3). Puro, sem I/O. |
 | `app/domain/tour_routes.py` | Roteamento determinístico de turismo (PR 5b). Puro, sem I/O. |
+| `app/domain/tour_style.py` | Estilo das mensagens de turismo (PR 6, D125). Puro, sem I/O nem LLM. |
 | `app/domain/tour_themes.py` | Sinônimos de turismo (D117, R5): "algo na água", "aquático", "remar" viram um tema lido pelo |
 | `app/domain/tour_topics.py` | Perguntas sobre os passeios respondidas pelo catálogo (D108). Puro, sem I/O. |
 | `app/domain/tours.py` | Busca de passeios, pacotes e roteiros (D106). Puro, sem I/O. |
@@ -505,6 +506,7 @@
 | `tests/unit/domain/test_tenant_admin.py` | Regras puras da gestão de imobiliárias pelo operador (D084). |
 | `tests/unit/domain/test_tour_chat.py` | Conversa de turismo no motor real (FakeLLM), sem banco (D106). |
 | `tests/unit/domain/test_tour_groups.py` | Grupo fechado e lista de interesse (D109): reconhecimento, etapas e resumo, tudo em código. |
+| `tests/unit/domain/test_tour_humanized.py` | PR 6 (D125): textos de turismo humanizados, ícones funcionais e nota única. |
 | `tests/unit/domain/test_tour_levels.py` | Todos os passeios agrupados por nível (D115, R4): assunto pelo código, grupos pelo nível |
 | `tests/unit/domain/test_tour_menu.py` | Navegação híbrida de turismo (PR 4): telas fixas, leitura estrita de número e ordinal, |
 | `tests/unit/domain/test_tour_menu_flow.py` | Navegação híbrida no motor real (FakeLLM, sem banco; PR 4): a cascata humano → pergunta de |

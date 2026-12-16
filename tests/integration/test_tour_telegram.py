@@ -109,16 +109,16 @@ async def test_tour_journey_with_callback_phone_and_handoff(
     assert "Estes são os passeios que temos hoje:" in kinds and "por pessoa" in kinds
     assert "pessoas: R$" not in kinds
     calm = await chat.say("Qual é o mais tranquilo?")
-    assert "os mais leves são" in calm and "Torre 47" not in calm
+    assert "Os de nível mais leve são:" in calm and "Torre 47" not in calm
     children = await chat.say("Dá pra levar criança?")
     assert "ainda não informou a orientação para crianças" in children  # Kaya não informou
 
     found = await chat.say("Somos 4 pessoas, dia 20/12")
     assert render.TOUR_PACE_NOTE[TourPace.LEVE] in found
     assert "Opções para 20/12/2026:" in found and "4 pessoas: R$" in found
-    assert render.TOUR_CONDITIONS in found and render.TOUR_LEGAL_NOTICE in found
-    assert found.index("(KAYA01)") < found.index("Valores por pessoa")
-    assert "(KAYA07)" not in found  # a trilha difícil mais barata não abre a lista
+    assert found.count(render.TOUR_LEGAL_NOTICE) == 1
+    assert found.index("*Poço do Limão") < found.index(render.TOUR_LEGAL_NOTICE)
+    assert "Torre 47" not in found  # a trilha difícil mais barata não abre a lista
 
     booked = await chat.say("Quero reservar a canoagem")
     # D083: no Telegram o consultor não continua "por aqui": pede um contato de retorno.
