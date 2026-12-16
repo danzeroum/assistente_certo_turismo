@@ -18,6 +18,14 @@ MAX_FIELD: Final = 200
 ProfileText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_FIELD)]
 
 
+_INSTAGRAM: Final = re.compile(
+    r"^(?:@|https://(?:www\.)?instagram\.com/)([A-Za-z0-9._]{1,30})/?$", re.IGNORECASE
+)
+_EMAIL: Final = re.compile(r"^[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+$")
+INSTAGRAM_ERROR: Final = "Instagram: use @perfil ou o link https://www.instagram.com/perfil."
+EMAIL_ERROR: Final = "E-mail: use um endereço completo, como contato@agencia.com.br."
+
+
 class InstitutionalProfile(BaseModel):
     """Texto livre aprovado pela imobiliária; campo vazio = não cadastrado."""
 
@@ -28,11 +36,33 @@ class InstitutionalProfile(BaseModel):
     contact_phone: ProfileText | None = None
     creci: ProfileText | None = None
     service_region: ProfileText | None = None
+    instagram: ProfileText | None = None
+    """PR 6b (D126): perfil oficial ("@kayaecoturismo" ou o link); guardado como link https."""
+    contact_email: ProfileText | None = None
+    about: ProfileText | None = None
+    """Quem é a agência, em uma frase aprovada por ela ("quem são vocês?")."""
 
     @field_validator("*", mode="after")
     @classmethod
     def _blank_is_none(cls, value: str | None) -> str | None:
         return value or None
+
+    @field_validator("instagram", mode="after")
+    @classmethod
+    def _instagram_link(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        found = _INSTAGRAM.match(value)
+        if found is None:
+            raise ValueError(INSTAGRAM_ERROR)
+        return f"https://www.instagram.com/{found.group(1)}"
+
+    @field_validator("contact_email", mode="after")
+    @classmethod
+    def _email(cls, value: str | None) -> str | None:
+        if value is not None and not _EMAIL.match(value):
+            raise ValueError(EMAIL_ERROR)
+        return value.lower() if value else None
 
     def stored(self) -> dict[str, str]:
         """Só os campos preenchidos (o JSONB do tenant)."""
@@ -45,6 +75,9 @@ class InfoTopic:
     label: str
     cues: tuple[str, ...]
     """Palavras (sem acento) que, na pergunta ou na chave da aba Regras, indicam o assunto."""
+    optional: bool = False
+    """PR 6b (D126): sem cadastro, o assunto some em silêncio (não vira "confirmo com a
+    equipe"): assim os campos novos não mudam a resposta de quem não os preencheu."""
 
 
 INFO_TOPICS: Final = (
@@ -60,6 +93,16 @@ INFO_TOPICS: Final = (
     InfoTopic("service_region", "Região atendida", (
         "regiao", "regioes", "cidades", "bairros", "atuam", "atendem em", "area de atuacao",
     )),
+    InfoTopic("instagram", "Instagram oficial", (
+        "instagram", "rede social", "redes sociais",
+    ), optional=True),
+    InfoTopic("contact_email", "E-mail oficial", (
+        "email", "e-mail", "e mail",
+    ), optional=True),
+    InfoTopic("about", "Sobre a agência", (
+        "quem sao voces", "sobre a agencia", "sobre voces", "fale da agencia",
+        "conhecer a agencia", "proposito da agencia",
+    ), optional=True),
 )  # fmt: skip
 FIELDS: Final = tuple(t.field for t in INFO_TOPICS)
 
@@ -104,7 +147,7 @@ def institutional_lines(
         )
         if rule is not None:
             lines.append(_sentence(f"{rule[0][:1].upper()}{rule[0][1:]}", rule[1]))
-        else:
+        elif not topic.optional:
             missing.append(topic.label.lower())
     return lines, missing
 
@@ -155,3 +198,15 @@ def cities_out_of_region(
     local = {fold(place) for place in places}
     outside = [c for c in named if fold(c) not in region and fold(c) not in local]
     return outside if outside and len(outside) == len(named) else []
+
+
+def profile_error(errors: list[Any]) -> str:
+    """Mensagem do painel para um perfil recusado: o formato do Instagram ou do e-mail, senão o
+    limite de tamanho."""
+    for error in errors:
+        field = error.get("loc", ("",))[0]
+        if field == "instagram":
+            return f"Não salvei. {INSTAGRAM_ERROR}"
+        if field == "contact_email":
+            return f"Não salvei. {EMAIL_ERROR}"
+    return f"Não salvei: cada campo do perfil aceita até {MAX_FIELD} caracteres."

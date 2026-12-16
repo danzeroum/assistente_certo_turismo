@@ -22,8 +22,10 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.adapters.link_checker import FakeLinkChecker
+from app.core.audit import append_audit
 from app.core.crypto import Keyring
 from app.core.rls import global_session, tenant_session
+from app.domain.institutional import profile_from
 from app.domain.modality import Modality
 from app.importer.convert import Conversion, Mode, convert_catalog
 from app.importer.listing_sample import LISTING_TENANT_NAME, build_listing_sample
@@ -166,8 +168,20 @@ TOUR_PROFILE: Final = {
     "service_region": "Litoral Norte de São Paulo e Paraty",
 }
 """Perfil da agência fictícia (D106): sem endereço, telefone nem CADASTUR inventados."""
-PILOT_PROFILE: Final = {"service_region": "Bertioga e Serra do Mar"}
-"""Piloto (D107): só o que consta nos textos da agência (passeios em Bertioga)."""
+PILOT_PROFILE: Final = {
+    "business_hours": (
+        "Segunda a sexta, das 8h às 20h; sábado, das 8h às 18h; domingo, das 8h às 16h"
+    ),
+    "service_region": "Bertioga e Serra do Mar",
+    "instagram": "https://www.instagram.com/kayaecoturismo",
+    "contact_email": "kayaecoturismo@gmail.com",
+    "about": (
+        'Condutora de experiências ecológicas em Bertioga, com o propósito "explorar para '
+        'conhecer e conhecer para cuidar"'
+    ),
+}
+"""Piloto (D107; PR 6b, D126): só o que a agência publica no WhatsApp Business dela (horário,
+canais oficiais e apresentação) e a região dos passeios."""
 
 
 @dataclass(frozen=True)
@@ -266,8 +280,11 @@ async def load_catalog(
 class PilotSync:
     slug: str
     changed: bool
+    """O catálogo mudou (nova versão aprovada)."""
     snapshot_version: int
     """Versão aprovada em uso depois da sincronização (nova só quando algo mudou)."""
+    profile_changed: bool = False
+    """O perfil da agência (horário, canais, apresentação) mudou (PR 6b, D126)."""
 
 
 async def sync_pilot_catalog(app: async_sessionmaker[AsyncSession], *, now: datetime) -> PilotSync:
@@ -293,6 +310,13 @@ async def sync_pilot_catalog(app: async_sessionmaker[AsyncSession], *, now: date
             if tenant.active_snapshot_id
             else None
         )
+        profile_changed = profile_from(tenant.institutional_profile) != pilot.profile
+        if profile_changed:  # PR 6b (D126): horário, canais oficiais e apresentação
+            tenant.institutional_profile = dict(pilot.profile)
+            await append_audit(
+                session, tenant_id=tenant_id, event_type="settings_changed",
+                payload={"institutional_profile": sorted(pilot.profile), "via": "sync-kaya"},
+            )  # fmt: skip
         current: list[PropertyData] = []
         if snapshot is not None:
             rows = await session.scalars(
@@ -301,12 +325,12 @@ async def sync_pilot_catalog(app: async_sessionmaker[AsyncSession], *, now: date
             current = sorted((p.to_data() for p in rows), key=lambda p: p.code)
     wanted = sorted(pilot.catalog.properties, key=lambda p: p.code)
     if snapshot is not None and current == wanted:
-        return PilotSync(slug, changed=False, snapshot_version=snapshot.version)
+        return PilotSync(slug, False, snapshot.version, profile_changed=profile_changed)
     version = await load_catalog(
         app, tenant_id, pilot.gestor_email, pilot.catalog, now=now, file_name=pilot.file_name,
         activate=False,
     )  # fmt: skip
-    return PilotSync(slug, changed=True, snapshot_version=version)
+    return PilotSync(slug, True, version, profile_changed=profile_changed)
 
 
 async def connect_number(

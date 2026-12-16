@@ -86,6 +86,39 @@ _INJECTION: Final = re.compile(
 )  # fmt: skip
 
 
+# PR 6b (D126): perguntas sobre a própria agência, lidas pelo código. Estritas de propósito:
+# "que horas sai a trilha?" é do passeio, não do horário de atendimento.
+_AGENCY_TOPICS: Final = (
+    ("business_hours", re.compile(
+        r"\bhorario(?:s)? de (?:atendimento|funcionamento)\b"
+        r"|\b(?:que horas|quando|ate que horas|em que horario) (?:voces|vcs|a agencia|a equipe)"
+        r" (?:atendem|abrem|fecham|respondem|funcionam|trabalham)\b"
+        r"|\b(?:quando|que horas|em quanto tempo) (?:o|um|a) (?:consultor|consultora|atendente)"
+        r" (?:me )?(?:responde|retorna|atende)\b"
+        r"|\b(?:voces|vcs) (?:atendem|abrem|funcionam) (?:no |aos )?"
+        r"(?:domingo|sabado|feriado)s?\b")),
+    ("instagram", re.compile(
+        r"\b(?:qual|quais|tem|tem algum|voces tem|vcs tem|passa|me passa|manda) (?:o |um |a )?"
+        r"(?:instagram|insta|perfil|arroba|@)\b"
+        r"|\b(?:instagram|insta|perfil|arroba) (?:de voces|de vcs|oficial|da agencia)\b"
+        r"|^\s*(?:e )?(?:o )?(?:instagram|insta)\s*\??\s*$")),
+    ("contact_email", re.compile(
+        r"\b(?:e-?mail|email) (?:de voces|da agencia|oficial|de contato|pra contato"
+        r"|para contato)\b|\b(?:qual|tem|tem algum) (?:o )?(?:e-?mail|email)\b")),
+    ("about", re.compile(
+        r"\bquem sao voces\b|\b(?:sobre|conhecer) (?:a agencia|voces|a empresa)\b"
+        r"|\b(?:fale|fala|conta|conte|me fala|me conta) (?:um pouco )?(?:sobre|da|de) "
+        r"(?:a agencia|agencia|voces|a empresa)\b|\bo que (?:e|eh) a agencia\b")),
+)  # fmt: skip
+
+
+def agency_topics(text: str) -> list[str]:
+    """Campos do perfil da agência perguntados (horário, Instagram, e-mail, sobre), na ordem do
+    perfil; vazio quando a mensagem não pergunta da agência."""
+    folded = fold(text)
+    return [field for field, pattern in _AGENCY_TOPICS if pattern.search(folded)]
+
+
 def asks_catalog(text: str) -> bool:
     return bool(_CATALOG.search(fold(text)))
 

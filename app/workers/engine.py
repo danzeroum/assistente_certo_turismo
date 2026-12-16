@@ -133,6 +133,7 @@ from app.domain.tour_policies import (
 from app.domain.tour_price import unit_price_enabled
 from app.domain.tour_refine import Refinement, excluded_by_name, refine, refinement_in_text
 from app.domain.tour_routes import (
+    agency_topics,
     asks_catalog,
     asks_identity,
     fraud_doubt,
@@ -1403,7 +1404,8 @@ class ConversationEngine:
 
     def _tour_route(self, ctx: TurnContext, text: str | None) -> TurnResult | None:
         """Rotas determinísticas de turismo antes da IA (PR 5b): injeção de instrução (C3),
-        identidade (C2), dúvida de golpe (A1) e pedido do catálogo inteiro (A2)."""
+        identidade (C2), dúvida de golpe (A1), perguntas sobre a agência (PR 6b, D126) e pedido
+        do catálogo inteiro (A2)."""
         if not _tours(ctx) or not text:
             return None
         if injection_attempt(text):
@@ -1418,7 +1420,18 @@ class ConversationEngine:
             return TurnResult(reply, ctx.state, telemetry_intent="identity")
         if fraud_doubt(text):
             log.info("alerta_antifraude")
-            return TurnResult(render.TOUR_FRAUD_ALERT, ctx.state, telemetry_intent="fraud_alert")
+            alert = render.tour_fraud_alert(ctx.institutional_profile)
+            return TurnResult(alert, ctx.state, telemetry_intent="fraud_alert")
+        return self._agency_or_catalog(ctx, text)
+
+    def _agency_or_catalog(self, ctx: TurnContext, text: str) -> TurnResult | None:
+        """Perguntas sobre a agência (PR 6b, D126: horário, canais oficiais e "quem são
+        vocês", do cadastro) ou o pedido do catálogo inteiro (A2)."""
+        topics = agency_topics(text)
+        if topics:
+            rules = ctx.catalog.rules if ctx.catalog else {}
+            reply = render.tour_agency_answer(ctx.institutional_profile, rules, topics)
+            return TurnResult(reply, ctx.state, telemetry_intent="agency_info")
         if asks_catalog(text):
             return self._catalog_screen(ctx, ctx.state, only_easy=False)
         return None
